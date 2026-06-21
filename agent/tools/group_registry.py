@@ -54,14 +54,19 @@ def _load_group_sources() -> dict[str, list[Function]]:
     from agent.tools.qloop_tools import QLOOP_TOOLS
     from agent.tools.evolution_tools import EVOLUTION_TOOLS
     from agent.tools.web_tools import WEB_TOOLS
+    from agent.tools.control_tools import (
+        CASE_CONTROL_TOOLS,
+        ARTIFACT_CONTROL_TOOLS,
+        SIMULATION_STATUS_TOOLS,
+    )
     from agent.planning import PLANNING_TOOLS
 
     debug_read_tools = _select_by_name(DEBUG_TOOLS, {"read_file"})
 
     return {
-        "case": [],
-        "artifact": [],
-        "simulation_status": [],
+        "case": _flatten(CASE_CONTROL_TOOLS),
+        "artifact": _flatten(ARTIFACT_CONTROL_TOOLS),
+        "simulation_status": _flatten(SIMULATION_STATUS_TOOLS),
         "plan": _flatten(PLANNING_TOOLS),
         "knowledge": _flatten(KNOWLEDGE_TOOLS),
         "data": _flatten(

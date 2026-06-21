@@ -9,8 +9,18 @@ from agent.tools.group_registry import (
     get_tool_group_mapping,
     get_tool_names_for_groups,
 )
+from agent.tools.control_tools import (
+    ARTIFACT_CONTROL_TOOLS,
+    CASE_CONTROL_TOOLS,
+    CONTROL_TOOLS,
+    SIMULATION_STATUS_TOOLS,
+)
 
 __all__ = [
+    "ARTIFACT_CONTROL_TOOLS",
+    "CASE_CONTROL_TOOLS",
+    "CONTROL_TOOLS",
+    "SIMULATION_STATUS_TOOLS",
     "collect_all_grouped_tools",
     "collect_tools_for_groups",
     "get_tool_group_mapping",

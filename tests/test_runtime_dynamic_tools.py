@@ -22,9 +22,13 @@ def _make_agent(tmp_path: Path) -> WpaAgent:
 
 
 def test_tool_group_registry_does_not_expose_everything_for_wrf():
-    wrf_names = set(get_tool_names_for_groups(["wrf", "data", "plan", "knowledge"]))
+    wrf_names = set(get_tool_names_for_groups([
+        "case", "artifact", "wrf", "data", "plan", "knowledge",
+    ]))
     all_names = {tool.name for tool in collect_all_grouped_tools()}
 
+    assert "create_case" in wrf_names
+    assert "register_artifact" in wrf_names
     assert "generate_namelist" in wrf_names
     assert "run_wrf" in wrf_names
     assert "query_knowledge" in wrf_names
@@ -49,6 +53,8 @@ def test_prepare_runtime_wrf_selects_wrf_tools_and_skill_context(tmp_path: Path)
     agent._prepare_runtime("我想运行WRF模拟")
 
     assert agent._last_preparation.intent == "wrf_simulation"
+    assert "create_case" in agent._tools
+    assert "register_artifact" in agent._tools
     assert "generate_namelist" in agent._tools
     assert "run_wrf" in agent._tools
     assert "run_palm" not in agent._tools
