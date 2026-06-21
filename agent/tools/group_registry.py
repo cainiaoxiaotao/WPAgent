@@ -69,6 +69,8 @@ def _load_group_sources() -> dict[str, list[Function]]:
     from agent.tools.remote_control_tools import REMOTE_CONTROL_TOOLS
     from agent.tools.wrf_control_tools import WRF_CONTROL_TOOLS
     from agent.tools.palm_control_tools import PALM_CONTROL_TOOLS
+    from agent.tools.report_control_tools import REPORT_CONTROL_TOOLS
+    from agent.tools.experience_control_tools import EXPERIENCE_CONTROL_TOOLS
 
     debug_read_tools = _select_by_name(DEBUG_TOOLS, {"read_file"})
 
@@ -144,11 +146,13 @@ def _load_group_sources() -> dict[str, list[Function]]:
         "remote": _flatten(REMOTE_CONTROL_TOOLS),
         "web": _flatten(WEB_TOOLS),
         "plot": _flatten(
+            REPORT_CONTROL_TOOLS
+            +
             EXECUTION_TOOLS
             + debug_read_tools
             + _select_by_name(WRF_TOOLS, {"generate_plots", "extract_metrics"})
         ),
-        "evolution": _flatten(EVOLUTION_TOOLS),
+        "evolution": _flatten(EXPERIENCE_CONTROL_TOOLS + EVOLUTION_TOOLS),
     }
 
 
