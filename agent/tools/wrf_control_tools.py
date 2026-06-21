@@ -49,6 +49,18 @@ def _parse_json_object(raw: str, field_name: str) -> dict[str, Any]:
     return parsed
 
 
+def _parse_json_list(raw: str, field_name: str) -> list[Any]:
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{field_name} 不是合法 JSON: {exc}") from exc
+    if not isinstance(parsed, list):
+        raise ValueError(f"{field_name} 必须是 JSON array")
+    return parsed
+
+
 @tool(name="generate_namelist", show_result=True)
 def _handle_generate_namelist(
     project_id: str,
@@ -148,8 +160,155 @@ def _handle_run_wrf(
         return _error(exc)
 
 
+@tool(name="check_wrf_job", show_result=True)
+def _handle_check_wrf_job(
+    project_id: str,
+    case_id: str,
+    job_id: str = "",
+) -> str:
+    """检查 WRF job 状态，并登记 monitoring artifact。"""
+    try:
+        _validate_id(project_id, "project_id")
+        _validate_id(case_id, "case_id")
+        if job_id:
+            _validate_id(job_id, "job_id")
+        result = WrfControlEngine.check_job(
+            project_id=project_id,
+            case_id=case_id,
+            job_id=job_id or None,
+        )
+        return _json_response(result)
+    except Exception as exc:
+        return _error(exc)
+
+
+@tool(name="collect_wrf_outputs", show_result=True)
+def _handle_collect_wrf_outputs(
+    project_id: str,
+    case_id: str,
+    job_id: str = "",
+    session_id: str = "",
+    cleanup_remote_large_files: bool = True,
+) -> str:
+    """收集已完成 WRF run 的输出并登记 artifact。
+
+    本工具负责本地归档和 manifest/report 生成。真实远程下载和删除应通过
+    remote_control 受控执行后，再由本工具登记本地文件。
+    """
+    try:
+        _validate_id(project_id, "project_id")
+        _validate_id(case_id, "case_id")
+        if job_id:
+            _validate_id(job_id, "job_id")
+        if session_id:
+            _validate_id(session_id, "session_id")
+        result = WrfControlEngine.collect_outputs(
+            project_id=project_id,
+            case_id=case_id,
+            job_id=job_id or None,
+            session_id=session_id or None,
+            cleanup_remote_large_files=cleanup_remote_large_files,
+        )
+        return _json_response(result)
+    except Exception as exc:
+        return _error(exc)
+
+
+@tool(name="validate_wrf_output", show_result=True)
+def _handle_validate_wrf_output(
+    project_id: str,
+    case_id: str,
+    wrfout_artifact_ids_json: str = "",
+    reference_artifact_ids_json: str = "",
+    require_l3: bool = True,
+    validation_artifact_id: str = "",
+) -> str:
+    """执行 WRF 输出 L1/L2/L3 gate 验证，并登记 validation artifact。"""
+    try:
+        _validate_id(project_id, "project_id")
+        _validate_id(case_id, "case_id")
+        if validation_artifact_id:
+            _validate_id(validation_artifact_id, "validation_artifact_id")
+        wrfout_ids = [str(item) for item in _parse_json_list(wrfout_artifact_ids_json, "wrfout_artifact_ids_json")]
+        ref_ids = [str(item) for item in _parse_json_list(reference_artifact_ids_json, "reference_artifact_ids_json")]
+        for artifact_id in wrfout_ids + ref_ids:
+            _validate_id(artifact_id, "artifact_id")
+        result = WrfControlEngine.validate_output(
+            project_id=project_id,
+            case_id=case_id,
+            wrfout_artifact_ids=wrfout_ids or None,
+            reference_artifact_ids=ref_ids or None,
+            require_l3=require_l3,
+            validation_artifact_id=validation_artifact_id or None,
+        )
+        return _json_response(result)
+    except Exception as exc:
+        return _error(exc)
+
+
+@tool(name="diagnose_wrf_failure", show_result=True)
+def _handle_diagnose_wrf_failure(
+    project_id: str,
+    case_id: str,
+    failure_source: str = "",
+    error_summary_json: str = "",
+    diagnosis_artifact_id: str = "",
+) -> str:
+    """诊断 WRF 生命周期中的失败，并生成 diagnosis artifact 和 issue candidate。"""
+    try:
+        _validate_id(project_id, "project_id")
+        _validate_id(case_id, "case_id")
+        if diagnosis_artifact_id:
+            _validate_id(diagnosis_artifact_id, "diagnosis_artifact_id")
+        result = WrfControlEngine.diagnose_failure(
+            project_id=project_id,
+            case_id=case_id,
+            failure_source=failure_source or None,
+            error_summary=_parse_json_object(error_summary_json, "error_summary_json"),
+            diagnosis_artifact_id=diagnosis_artifact_id or None,
+        )
+        return _json_response(result)
+    except Exception as exc:
+        return _error(exc)
+
+
+@tool(name="prepare_wrf_retry", show_result=True)
+def _handle_prepare_wrf_retry(
+    project_id: str,
+    case_id: str,
+    diagnosis_artifact_id: str = "",
+    retry_id: str = "",
+    user_confirmed: bool = False,
+    max_attempts: int = 3,
+) -> str:
+    """根据 diagnosis artifact 生成受控 WRF retry plan。"""
+    try:
+        _validate_id(project_id, "project_id")
+        _validate_id(case_id, "case_id")
+        if diagnosis_artifact_id:
+            _validate_id(diagnosis_artifact_id, "diagnosis_artifact_id")
+        if retry_id:
+            _validate_id(retry_id, "retry_id")
+        result = WrfControlEngine.prepare_retry(
+            project_id=project_id,
+            case_id=case_id,
+            diagnosis_artifact_id=diagnosis_artifact_id or None,
+            retry_id=retry_id or None,
+            user_confirmed=user_confirmed,
+            max_attempts=max(1, int(max_attempts)),
+        )
+        return _json_response(result)
+    except Exception as exc:
+        return _error(exc)
+
+
 WRF_CONTROL_TOOLS = [
     _handle_generate_namelist,
     _handle_validate_namelist,
     _handle_run_wrf,
+    _handle_check_wrf_job,
+    _handle_collect_wrf_outputs,
+    _handle_validate_wrf_output,
+    _handle_diagnose_wrf_failure,
+    _handle_prepare_wrf_retry,
 ]

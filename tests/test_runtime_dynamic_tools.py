@@ -37,10 +37,14 @@ def test_tool_group_registry_does_not_expose_everything_for_wrf():
     assert "register_artifact" in wrf_names
     assert "create_job" in wrf_names
     assert "ssh_execute" in wrf_names
-    assert "check_wrf_job" not in wrf_names
+    assert "check_wrf_job" in wrf_names
+    assert "collect_wrf_outputs" in wrf_names
+    assert "validate_wrf_output" in wrf_names
     assert "decompose_task" not in wrf_names
     assert "generate_namelist" in wrf_names
     assert "run_wrf" in wrf_names
+    assert "download_trial" not in wrf_names
+    assert "validate_wrf" not in wrf_names
     assert "query_knowledge" in wrf_names
     assert "run_palm" not in wrf_names
     assert len(wrf_names) < len(all_names)
@@ -68,10 +72,14 @@ def test_prepare_runtime_wrf_selects_wrf_tools_and_skill_context(tmp_path: Path)
     assert "register_artifact" in agent._tools
     assert "create_job" in agent._tools
     assert "ssh_execute" in agent._tools
-    assert "check_wrf_job" not in agent._tools
+    assert "check_wrf_job" in agent._tools
+    assert "collect_wrf_outputs" in agent._tools
+    assert "validate_wrf_output" in agent._tools
     assert "decompose_task" not in agent._tools
     assert "generate_namelist" in agent._tools
     assert "run_wrf" in agent._tools
+    assert "download_trial" not in agent._tools
+    assert "validate_wrf" not in agent._tools
     assert "run_palm" not in agent._tools
     assert "## Skill: simulation-planning" in agent._provider.config.system_prompt
     assert "## Skill: wrf-namelist-generation" in agent._provider.config.system_prompt
