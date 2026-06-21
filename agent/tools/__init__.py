@@ -18,6 +18,7 @@ from agent.tools.control_tools import (
 from agent.tools.plan_control_tools import PLAN_CONTROL_TOOLS
 from agent.tools.job_control_tools import JOB_CONTROL_TOOLS
 from agent.tools.remote_control_tools import REMOTE_CONTROL_TOOLS
+from agent.tools.wrf_control_tools import WRF_CONTROL_TOOLS
 
 __all__ = [
     "ARTIFACT_CONTROL_TOOLS",
@@ -27,6 +28,7 @@ __all__ = [
     "PLAN_CONTROL_TOOLS",
     "REMOTE_CONTROL_TOOLS",
     "SIMULATION_STATUS_TOOLS",
+    "WRF_CONTROL_TOOLS",
     "collect_all_grouped_tools",
     "collect_tools_for_groups",
     "get_tool_group_mapping",

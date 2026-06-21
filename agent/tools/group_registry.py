@@ -67,6 +67,7 @@ def _load_group_sources() -> dict[str, list[Function]]:
     from agent.tools.plan_control_tools import PLAN_CONTROL_TOOLS
     from agent.tools.job_control_tools import JOB_CONTROL_TOOLS
     from agent.tools.remote_control_tools import REMOTE_CONTROL_TOOLS
+    from agent.tools.wrf_control_tools import WRF_CONTROL_TOOLS
 
     debug_read_tools = _select_by_name(DEBUG_TOOLS, {"read_file"})
 
@@ -95,9 +96,16 @@ def _load_group_sources() -> dict[str, list[Function]]:
             )
         ),
         "wrf": _flatten(
-            _exclude_by_name(
+            WRF_CONTROL_TOOLS
+            + _exclude_by_name(
                 WRF_TOOLS,
-                {"check_remote_env", "check_wrf_job"},
+                {
+                    "run_wrf",
+                    "generate_namelist",
+                    "validate_namelist_config",
+                    "check_remote_env",
+                    "check_wrf_job",
+                },
             )
             + VALIDATION_TOOLS
             + QLOOP_TOOLS
