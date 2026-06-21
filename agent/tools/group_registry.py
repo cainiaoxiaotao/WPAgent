@@ -68,6 +68,7 @@ def _load_group_sources() -> dict[str, list[Function]]:
     from agent.tools.job_control_tools import JOB_CONTROL_TOOLS
     from agent.tools.remote_control_tools import REMOTE_CONTROL_TOOLS
     from agent.tools.wrf_control_tools import WRF_CONTROL_TOOLS
+    from agent.tools.palm_control_tools import PALM_CONTROL_TOOLS
 
     debug_read_tools = _select_by_name(DEBUG_TOOLS, {"read_file"})
 
@@ -115,9 +116,26 @@ def _load_group_sources() -> dict[str, list[Function]]:
             + QLOOP_TOOLS
         ),
         "palm": _flatten(
-            _exclude_by_name(
+            PALM_CONTROL_TOOLS
+            + _exclude_by_name(
                 PALM_TOOLS,
-                {"check_palm_env", "check_palm_job", "list_wrf_trials"},
+                {
+                    "generate_palmpy_config",
+                    "run_palmpy",
+                    "generate_wrf4palm_config",
+                    "run_wrf4palm",
+                    "generate_palm_namelist",
+                    "run_palm",
+                    "check_palm_env",
+                    "check_palm_job",
+                    "download_palm_trial",
+                    "inspect_palm_output",
+                    "validate_palm_output",
+                    "validate_palm_era5",
+                    "list_wrf_trials",
+                    "prepare_wrf4palm_data",
+                    "diagnose_palm_log",
+                },
             )
             + VALIDATION_TOOLS
             + QLOOP_TOOLS
