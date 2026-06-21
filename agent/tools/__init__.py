@@ -15,11 +15,13 @@ from agent.tools.control_tools import (
     CONTROL_TOOLS,
     SIMULATION_STATUS_TOOLS,
 )
+from agent.tools.plan_control_tools import PLAN_CONTROL_TOOLS
 
 __all__ = [
     "ARTIFACT_CONTROL_TOOLS",
     "CASE_CONTROL_TOOLS",
     "CONTROL_TOOLS",
+    "PLAN_CONTROL_TOOLS",
     "SIMULATION_STATUS_TOOLS",
     "collect_all_grouped_tools",
     "collect_tools_for_groups",

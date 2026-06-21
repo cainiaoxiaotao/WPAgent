@@ -59,7 +59,7 @@ def _load_group_sources() -> dict[str, list[Function]]:
         ARTIFACT_CONTROL_TOOLS,
         SIMULATION_STATUS_TOOLS,
     )
-    from agent.planning import PLANNING_TOOLS
+    from agent.tools.plan_control_tools import PLAN_CONTROL_TOOLS
 
     debug_read_tools = _select_by_name(DEBUG_TOOLS, {"read_file"})
 
@@ -67,7 +67,7 @@ def _load_group_sources() -> dict[str, list[Function]]:
         "case": _flatten(CASE_CONTROL_TOOLS),
         "artifact": _flatten(ARTIFACT_CONTROL_TOOLS),
         "simulation_status": _flatten(SIMULATION_STATUS_TOOLS),
-        "plan": _flatten(PLANNING_TOOLS),
+        "plan": _flatten(PLAN_CONTROL_TOOLS),
         "knowledge": _flatten(KNOWLEDGE_TOOLS),
         "data": _flatten(
             DATA_TOOLS

@@ -40,18 +40,25 @@ from agent.evolution.trace_store import TraceRecorder
 from app.capabilities.task_routing import RouterInput, RuntimePreparation
 from agent.tools.group_registry import collect_tools_for_groups
 
-# 运行时强制约束：plan 校验和自动追踪
+# 运行时强制约束：plan 校验和自动追踪。旧 _PLAN_STATE 仅作为迁移期兜底。
 from agent.planning.planner import _PLAN_STATE
 from agent.planning.tracker import auto_complete_step, build_next_step_hint
+from app.common.plan import PlanManager
 
 
 MAX_TOOL_ROUNDS = 99999
 """单次 run() 中最多工具调用轮数。防止无限循环。"""
 
-# 不需要 plan 就可以直接调用的工具（规划类 + 信息收集类）
-# 执行类工具必须先有 decompose_task 创建的活跃 plan
+# 不需要 plan 就可以直接调用的工具（状态管理类 + 信息收集类）
+# 执行类工具必须先有 active plan。
 _ALWAYS_ALLOWED_TOOLS = {
-    # 规划
+    # 新架构：case / plan / artifact / status
+    "create_case", "get_case_info", "list_cases", "update_case_status",
+    "create_plan", "get_plan", "list_plans", "get_active_plan",
+    "update_plan_step", "update_plan_status", "reflect_on_plan",
+    "register_artifact", "get_artifact", "list_artifacts", "verify_artifact",
+    "get_case_status", "get_workflow_status",
+    # 旧规划工具迁移期兜底
     "decompose_task", "get_plan_status", "update_step_status", "reflect_on_completion",
     # 信息收集
     "query_knowledge", "search_knowledge", "list_knowledge",
@@ -256,6 +263,8 @@ class WpaAgent:
         self._current_tool_name: str | None = None
         self._trace_recorder: TraceRecorder | None = None
         self._last_preparation = None
+        self._active_project_id: str | None = None
+        self._active_case_id: str | None = None
 
     # ── 事件发送 ──────────────────────────────────────────────────────────
 
@@ -296,6 +305,8 @@ class WpaAgent:
 
         # 重置中断标志
         self._interrupted.clear()
+        if project_id:
+            self._active_project_id = project_id
 
         # 基于用户输入动态选择 Skill 和 tool group
         self._prepare_runtime(user_input_str)
@@ -432,10 +443,68 @@ class WpaAgent:
         if self._mode == "qa":
             self._provider.config.system_prompt = (
                 self._active_system_prompt
-                + "\n\n## 当前模式：问答\n仅回答用户问题，不要调用任何工具。如果需要查看计划状态，可以使用 get_plan_status。"
+                + "\n\n## 当前模式：问答\n仅回答用户问题，不要调用执行类工具。如果需要查看状态，可以使用 get_active_plan 或 get_case_status。"
             )
         else:
             self._provider.config.system_prompt = self._active_system_prompt
+
+    def _remember_ids_from_mapping(self, data: dict | None) -> None:
+        """从 tool input/result 中记录当前 project_id/case_id。"""
+        if not isinstance(data, dict):
+            return
+        project_id = data.get("project_id")
+        case_id = data.get("case_id")
+        if isinstance(project_id, str) and project_id:
+            self._active_project_id = project_id
+        if isinstance(case_id, str) and case_id:
+            self._active_case_id = case_id
+        for key in ("case", "plan", "artifact"):
+            nested = data.get(key)
+            if isinstance(nested, dict):
+                self._remember_ids_from_mapping(nested)
+
+    def _has_active_execution_plan(self, tool_input: dict | None = None) -> bool:
+        """判断执行类工具是否有可依附的 active plan。"""
+        if any(p.get("status") == "in_progress" for p in _PLAN_STATE.values()):
+            return True
+
+        tool_input = tool_input or {}
+        project_id = tool_input.get("project_id") or self._active_project_id
+        case_id = tool_input.get("case_id") or self._active_case_id
+        if not project_id or not case_id:
+            return False
+
+        try:
+            return PlanManager.get_active_plan(str(project_id), str(case_id)) is not None
+        except Exception:
+            return False
+
+    def _build_runtime_progress_hint(self) -> str:
+        """构建新 plan 优先的进度提示。"""
+        if self._active_project_id and self._active_case_id:
+            try:
+                plan = PlanManager.get_active_plan(
+                    self._active_project_id,
+                    self._active_case_id,
+                )
+                if plan:
+                    completed = sum(1 for s in plan.stages if s.status == "completed")
+                    failed = sum(1 for s in plan.stages if s.status == "failed")
+                    total = len(plan.stages)
+                    parts = [
+                        f"计划 {plan.plan_id}: {completed}/{total} 个 stage 完成",
+                    ]
+                    if failed:
+                        parts.append(f"{failed} 个 stage 失败")
+                    if plan.current_stage:
+                        parts.append(f"当前 stage: {plan.current_stage}")
+                    return " | ".join(parts)
+            except Exception:
+                pass
+
+        if _PLAN_STATE:
+            return build_next_step_hint(dict(_PLAN_STATE))
+        return ""
 
     # ── 手动工具调用循环 ──────────────────────────────────────────────────
 
@@ -580,7 +649,7 @@ class WpaAgent:
                     return "【用户中断】"
 
                 # QA 模式保护：问答模式下只允许查看计划状态
-                if self._mode == "qa" and tc.name not in ("get_plan_status",):
+                if self._mode == "qa" and tc.name not in ("get_active_plan", "get_case_status"):
                     self._emit("tool_skip", {"tool": tc.name, "reason": "问答模式"})
                     warn(f"问答模式下跳过工具: {tc.name}")
                     self._messages.append(self._make_tool_msg(
@@ -590,17 +659,13 @@ class WpaAgent:
 
                 # Plan 校验：执行类工具需要活跃 plan（Rule A）
                 if tc.name not in _ALWAYS_ALLOWED_TOOLS:
-                    _has_active = any(
-                        p.get("status") == "in_progress"
-                        for p in _PLAN_STATE.values()
-                    )
-                    if not _has_active:
+                    if not self._has_active_execution_plan(tc.input):
                         self._emit("tool_skip", {"tool": tc.name, "reason": "无活跃 plan"})
                         warn(f"无活跃 plan，拒绝执行: {tc.name}")
                         self._messages.append(self._make_tool_msg(
                             tc, json.dumps({
                                 "status": "rejected",
-                                "reason": "没有活跃的计划。请先调用 **decompose_task** 将任务分解为步骤，然后再按步骤执行具体工具。",
+                                "reason": "没有活跃的计划。请先调用 create_case 和 create_plan 创建 case 级 active plan，然后再执行具体工具。",
                             }, ensure_ascii=False),
                         ))
                         continue
@@ -668,6 +733,14 @@ class WpaAgent:
                 except Exception:
                     pass  # 摘要失败不影响主流程
 
+                self._remember_ids_from_mapping(tc.input)
+                try:
+                    _result_for_ids = json.loads(result_str)
+                    if isinstance(_result_for_ids, dict):
+                        self._remember_ids_from_mapping(_result_for_ids)
+                except Exception:
+                    pass
+
                 self._messages.append(self._make_tool_msg(tc, result_str))
 
                 # 发送工具结束事件
@@ -708,7 +781,7 @@ class WpaAgent:
                 return "【用户中断】"
 
             # 本轮全部工具执行完毕 → 注入 plan 进度和下一步提示（Rule C）
-            _next_hint = build_next_step_hint(dict(_PLAN_STATE))
+            _next_hint = self._build_runtime_progress_hint()
             if _next_hint:
                 self._messages.append(Message(
                     role="user",

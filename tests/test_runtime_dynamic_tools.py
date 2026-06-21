@@ -7,6 +7,11 @@ from pathlib import Path
 from agent.output import init_output
 from agent.runtime import WpaAgent
 from agent.tools import collect_all_grouped_tools, get_tool_names_for_groups
+from app.common.state import StateManager
+from app.common.project import ProjectManager
+from app.common.case import CaseManager
+from app.common.plan import PlanManager
+from app.common.models import Plan, StageState
 
 
 def _make_agent(tmp_path: Path) -> WpaAgent:
@@ -28,7 +33,9 @@ def test_tool_group_registry_does_not_expose_everything_for_wrf():
     all_names = {tool.name for tool in collect_all_grouped_tools()}
 
     assert "create_case" in wrf_names
+    assert "create_plan" in wrf_names
     assert "register_artifact" in wrf_names
+    assert "decompose_task" not in wrf_names
     assert "generate_namelist" in wrf_names
     assert "run_wrf" in wrf_names
     assert "query_knowledge" in wrf_names
@@ -54,7 +61,9 @@ def test_prepare_runtime_wrf_selects_wrf_tools_and_skill_context(tmp_path: Path)
 
     assert agent._last_preparation.intent == "wrf_simulation"
     assert "create_case" in agent._tools
+    assert "create_plan" in agent._tools
     assert "register_artifact" in agent._tools
+    assert "decompose_task" not in agent._tools
     assert "generate_namelist" in agent._tools
     assert "run_wrf" in agent._tools
     assert "run_palm" not in agent._tools
@@ -90,3 +99,25 @@ def test_set_mode_preserves_active_skill_context(tmp_path: Path):
     agent.set_mode("normal")
     assert "## Skill: simulation-planning" in agent._provider.config.system_prompt
     assert "当前模式：问答" not in agent._provider.config.system_prompt
+
+
+def test_runtime_plan_gate_accepts_new_active_plan(tmp_path: Path):
+    StateManager._projects_root = tmp_path / "projects"
+    StateManager._projects_root.mkdir()
+    try:
+        ProjectManager.create_project("proj")
+        CaseManager.create_case("proj", "case_001")
+        PlanManager.create_plan("proj", "case_001", Plan(
+            plan_id="plan_001",
+            case_id="case_001",
+            project_id="proj",
+            stages=[StageState(stage="wrf-execution", skill="wrf-execution")],
+        ))
+
+        agent = _make_agent(tmp_path)
+        agent._active_project_id = "proj"
+        agent._active_case_id = "case_001"
+
+        assert agent._has_active_execution_plan({}) is True
+    finally:
+        StateManager._projects_root = None

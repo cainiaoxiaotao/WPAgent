@@ -71,10 +71,21 @@ class PlanManager:
                 stage.status = status
                 if note:
                     stage.note = note
-                if status == "running" and stage.started_at is None:
+                if status in ("running", "in_progress") and stage.started_at is None:
                     stage.started_at = now
+                if status in ("running", "in_progress"):
+                    plan.current_stage = stage.stage
                 if status in ("completed", "failed", "skipped"):
                     stage.completed_at = now
+                    if plan.current_stage == stage.stage:
+                        plan.current_stage = next(
+                            (
+                                s.stage for s in plan.stages
+                                if s.status == "pending"
+                            ),
+                            None,
+                        )
+                stage.updated_at = now
                 break
 
         plan.updated_at = now
