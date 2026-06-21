@@ -28,13 +28,16 @@ def _make_agent(tmp_path: Path) -> WpaAgent:
 
 def test_tool_group_registry_does_not_expose_everything_for_wrf():
     wrf_names = set(get_tool_names_for_groups([
-        "case", "artifact", "wrf", "data", "plan", "knowledge",
+        "case", "artifact", "wrf", "data", "plan", "job", "remote", "knowledge",
     ]))
     all_names = {tool.name for tool in collect_all_grouped_tools()}
 
     assert "create_case" in wrf_names
     assert "create_plan" in wrf_names
     assert "register_artifact" in wrf_names
+    assert "create_job" in wrf_names
+    assert "ssh_execute" in wrf_names
+    assert "check_wrf_job" not in wrf_names
     assert "decompose_task" not in wrf_names
     assert "generate_namelist" in wrf_names
     assert "run_wrf" in wrf_names
@@ -63,6 +66,9 @@ def test_prepare_runtime_wrf_selects_wrf_tools_and_skill_context(tmp_path: Path)
     assert "create_case" in agent._tools
     assert "create_plan" in agent._tools
     assert "register_artifact" in agent._tools
+    assert "create_job" in agent._tools
+    assert "ssh_execute" in agent._tools
+    assert "check_wrf_job" not in agent._tools
     assert "decompose_task" not in agent._tools
     assert "generate_namelist" in agent._tools
     assert "run_wrf" in agent._tools

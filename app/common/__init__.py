@@ -7,6 +7,7 @@
 from app.common.state import StateManager, PathEscapeError
 from app.common.project import ProjectManager
 from app.common.case import CaseManager
+from app.common.context import RuntimeContextManager
 from app.common.artifact import ArtifactManager
 from app.common.plan import PlanManager
 from app.common.job import JobManager
@@ -30,6 +31,7 @@ __all__ = [
     "StateManager",
     "ProjectManager",
     "CaseManager",
+    "RuntimeContextManager",
     "ArtifactManager",
     "PlanManager",
     "JobManager",

@@ -19,6 +19,7 @@ from app.capabilities.simulation_planning import (
     list_plan_templates,
 )
 from app.common.case import CaseManager
+from app.common.context import RuntimeContextManager
 from app.common.event_bus import EventBus
 from app.common.models import Plan, StageState
 from app.common.plan import PlanManager
@@ -148,6 +149,7 @@ def _handle_create_plan(
             stages=stages,
         )
         PlanManager.create_plan(project_id, case_id, plan)
+        context = RuntimeContextManager.set_active_plan(project_id, case_id, plan_id)
         if description:
             CaseManager.update_case_state(
                 project_id,
@@ -168,6 +170,7 @@ def _handle_create_plan(
         return _json_response({
             "status": "ok",
             "plan": _summarize_plan(plan),
+            "runtime_context": context,
             "available_templates": list_plan_templates(),
         })
     except Exception as exc:

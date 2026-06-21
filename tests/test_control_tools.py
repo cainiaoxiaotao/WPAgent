@@ -153,6 +153,13 @@ def test_control_tool_groups_are_registered():
     artifact_names = set(get_tool_names_for_groups(["artifact"]))
     status_names = set(get_tool_names_for_groups(["simulation_status"]))
 
-    assert {"create_case", "get_case_info", "list_cases", "update_case_status"} <= case_names
+    assert {
+        "create_case",
+        "get_case_info",
+        "list_cases",
+        "set_active_case",
+        "get_active_case",
+        "update_case_status",
+    } <= case_names
     assert {"register_artifact", "get_artifact", "list_artifacts", "verify_artifact"} <= artifact_names
     assert {"get_case_status", "get_workflow_status"} <= status_names

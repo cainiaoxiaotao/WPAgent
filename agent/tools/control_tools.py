@@ -14,6 +14,7 @@ from agno.tools import tool
 
 from app.common.artifact import ArtifactManager
 from app.common.case import CaseManager
+from app.common.context import RuntimeContextManager
 from app.common.event_bus import EventBus
 from app.common.job import JobManager
 from app.common.models import Artifact
@@ -74,13 +75,18 @@ def _handle_create_case(
         metadata = _parse_json_object(metadata_json, "metadata_json")
         ProjectManager.create_project(project_id)
         case = CaseManager.create_case(project_id, case_id, metadata)
+        context = RuntimeContextManager.set_active_case(project_id, case_id)
         EventBus.emit(
             "case.created",
             {"case": case.to_dict()},
             project_id=project_id,
             case_id=case_id,
         )
-        return _json_response({"status": "ok", "case": case.to_dict()})
+        return _json_response({
+            "status": "ok",
+            "case": case.to_dict(),
+            "runtime_context": context,
+        })
     except Exception as exc:
         return _error(exc)
 
@@ -108,6 +114,47 @@ def _handle_list_cases(project_id: str) -> str:
             "status": "ok",
             "project_id": project_id,
             "case_ids": CaseManager.list_cases(project_id),
+        })
+    except Exception as exc:
+        return _error(exc)
+
+
+@tool(name="set_active_case", show_result=True)
+def _handle_set_active_case(project_id: str, case_id: str) -> str:
+    """设置 project 当前 active case。后续工具可据此恢复任务上下文。"""
+    try:
+        _validate_id(project_id, "project_id")
+        _validate_id(case_id, "case_id")
+        case = CaseManager.get_case(project_id, case_id)
+        if case is None:
+            return _json_response({"status": "not_found", "case": None})
+        context = RuntimeContextManager.set_active_case(project_id, case_id)
+        EventBus.emit(
+            "case.activated",
+            {"case_id": case_id},
+            project_id=project_id,
+            case_id=case_id,
+        )
+        return _json_response({"status": "ok", "runtime_context": context})
+    except Exception as exc:
+        return _error(exc)
+
+
+@tool(name="get_active_case", show_result=True)
+def _handle_get_active_case(project_id: str) -> str:
+    """读取 project 当前 active case。"""
+    try:
+        _validate_id(project_id, "project_id")
+        context = RuntimeContextManager.get_context(project_id)
+        case = None
+        case_id = context.get("active_case_id")
+        if case_id:
+            loaded = CaseManager.get_case(project_id, str(case_id))
+            case = loaded.to_dict() if loaded else None
+        return _json_response({
+            "status": "ok",
+            "runtime_context": context,
+            "case": case,
         })
     except Exception as exc:
         return _error(exc)
@@ -311,6 +358,8 @@ CASE_CONTROL_TOOLS = [
     _handle_create_case,
     _handle_get_case_info,
     _handle_list_cases,
+    _handle_set_active_case,
+    _handle_get_active_case,
     _handle_update_case_status,
 ]
 

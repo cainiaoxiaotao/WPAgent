@@ -43,6 +43,7 @@ from agent.tools.group_registry import collect_tools_for_groups
 # 运行时强制约束：plan 校验和自动追踪。旧 _PLAN_STATE 仅作为迁移期兜底。
 from agent.planning.planner import _PLAN_STATE
 from agent.planning.tracker import auto_complete_step, build_next_step_hint
+from app.common.context import RuntimeContextManager
 from app.common.plan import PlanManager
 
 
@@ -58,6 +59,9 @@ _ALWAYS_ALLOWED_TOOLS = {
     "update_plan_step", "update_plan_status", "reflect_on_plan",
     "register_artifact", "get_artifact", "list_artifacts", "verify_artifact",
     "get_case_status", "get_workflow_status",
+    "set_active_case", "get_active_case",
+    "create_job", "get_job_status", "list_jobs", "update_job_status", "cancel_job",
+    "remote_connection_status", "check_remote_env",
     # 旧规划工具迁移期兜底
     "decompose_task", "get_plan_status", "update_step_status", "reflect_on_completion",
     # 信息收集
@@ -307,6 +311,13 @@ class WpaAgent:
         self._interrupted.clear()
         if project_id:
             self._active_project_id = project_id
+            try:
+                context = RuntimeContextManager.get_context(project_id)
+                active_case_id = context.get("active_case_id")
+                if active_case_id:
+                    self._active_case_id = str(active_case_id)
+            except Exception:
+                pass
 
         # 基于用户输入动态选择 Skill 和 tool group
         self._prepare_runtime(user_input_str)
@@ -458,10 +469,13 @@ class WpaAgent:
             self._active_project_id = project_id
         if isinstance(case_id, str) and case_id:
             self._active_case_id = case_id
-        for key in ("case", "plan", "artifact"):
+        for key in ("case", "plan", "artifact", "runtime_context"):
             nested = data.get(key)
             if isinstance(nested, dict):
                 self._remember_ids_from_mapping(nested)
+        active_case_id = data.get("active_case_id")
+        if isinstance(active_case_id, str) and active_case_id:
+            self._active_case_id = active_case_id
 
     def _has_active_execution_plan(self, tool_input: dict | None = None) -> bool:
         """判断执行类工具是否有可依附的 active plan。"""

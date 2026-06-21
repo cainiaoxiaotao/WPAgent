@@ -26,6 +26,11 @@ def _select_by_name(tools: list, names: set[str]) -> list[Function]:
     return [tool for tool in _flatten(tools) if tool.name in names]
 
 
+def _exclude_by_name(tools: list, names: set[str]) -> list[Function]:
+    """从工具列表中排除指定名称。"""
+    return [tool for tool in _flatten(tools) if tool.name not in names]
+
+
 def _dedupe(tools: list[Function]) -> list[Function]:
     """按工具名称去重，保留首次出现顺序。"""
     seen: set[str] = set()
@@ -60,6 +65,8 @@ def _load_group_sources() -> dict[str, list[Function]]:
         SIMULATION_STATUS_TOOLS,
     )
     from agent.tools.plan_control_tools import PLAN_CONTROL_TOOLS
+    from agent.tools.job_control_tools import JOB_CONTROL_TOOLS
+    from agent.tools.remote_control_tools import REMOTE_CONTROL_TOOLS
 
     debug_read_tools = _select_by_name(DEBUG_TOOLS, {"read_file"})
 
@@ -87,16 +94,24 @@ def _load_group_sources() -> dict[str, list[Function]]:
                 },
             )
         ),
-        "wrf": _flatten(WRF_TOOLS + VALIDATION_TOOLS + QLOOP_TOOLS),
-        "palm": _flatten(PALM_TOOLS + VALIDATION_TOOLS + QLOOP_TOOLS),
-        "job": _select_by_name(
-            WRF_TOOLS + PALM_TOOLS,
-            {"check_wrf_job", "check_palm_job", "list_trials", "list_wrf_trials"},
+        "wrf": _flatten(
+            _exclude_by_name(
+                WRF_TOOLS,
+                {"check_remote_env", "check_wrf_job"},
+            )
+            + VALIDATION_TOOLS
+            + QLOOP_TOOLS
         ),
-        "remote": _select_by_name(
-            WRF_TOOLS + PALM_TOOLS,
-            {"check_remote_env", "check_palm_env"},
+        "palm": _flatten(
+            _exclude_by_name(
+                PALM_TOOLS,
+                {"check_palm_env", "check_palm_job", "list_wrf_trials"},
+            )
+            + VALIDATION_TOOLS
+            + QLOOP_TOOLS
         ),
+        "job": _flatten(JOB_CONTROL_TOOLS),
+        "remote": _flatten(REMOTE_CONTROL_TOOLS),
         "web": _flatten(WEB_TOOLS),
         "plot": _flatten(
             EXECUTION_TOOLS
