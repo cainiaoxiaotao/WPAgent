@@ -1,0 +1,32 @@
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel
+
+
+class ServiceError(BaseModel):
+    code: str
+    message: str
+    recoverable: bool = False
+    retry_hint: str | None = None
+    log_tail: list[str] = []
+
+
+class ErrorCodes:
+    CONFIG_INVALID = "CONFIG_INVALID"
+    ARTIFACT_NOT_FOUND = "ARTIFACT_NOT_FOUND"
+    ARTIFACT_REUSE_REJECTED = "ARTIFACT_REUSE_REJECTED"
+    PROVIDER_NOT_FOUND = "PROVIDER_NOT_FOUND"
+    PROVIDER_RUN_FAILED = "PROVIDER_RUN_FAILED"
+    TASK_NOT_FOUND = "TASK_NOT_FOUND"
+    TASK_FAILED = "TASK_FAILED"
+    TASK_CANCELLED = "TASK_CANCELLED"
+    SERVICE_NOT_REGISTERED = "SERVICE_NOT_REGISTERED"
+    WORKFLOW_INVALID = "WORKFLOW_INVALID"
+    NODE_EXECUTION_FAILED = "NODE_EXECUTION_FAILED"
+    VALIDATION_FAILED = "VALIDATION_FAILED"
+    PATCH_REJECTED = "PATCH_REJECTED"
+    CAMPAIGN_NOT_FOUND = "CAMPAIGN_NOT_FOUND"
+    MAX_TRIALS_EXCEEDED = "MAX_TRIALS_EXCEEDED"
+    UNRECOVERABLE = "UNRECOVERABLE"

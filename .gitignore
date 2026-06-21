@@ -1,0 +1,74 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+
+# Test cache
+.pytest_cache/
+.pytest_cache/*
+.coverage
+htmlcov/
+
+# Claude
+.claude/
+
+# Config with secrets (API key, server IP, etc.)
+config/user_config.yaml
+config/*.yaml.example
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Data (large runtime files: ERA5 downloads, WPS static, etc.)
+data/
+!data/.gitkeep
+
+# Generated outputs (trial runs, charts, results)
+trials/
+results/
+charts/
+
+# Evolution runtime state
+knowledge/candidates/*.json
+knowledge/skill_archive/
+
+# Binary WRF output files
+*.wrfout*
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/*.local
+frontend/*.exe
+
+# Logs
+*.log
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temp / debug artifacts at root
+_check.txt
+_dir_list.txt
+configs_dump.txt
+explore_result.txt
+namelist_input_content.txt
+namelist_wps_content.txt
+test_save.txt
+user_config_content.txt
+
+# Notebook checkpoints
+.ipynb_checkpoints/

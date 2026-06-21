@@ -1,0 +1,24 @@
+{
+  "source": "cdwl",
+  "data_dir": "data/sources/radar",
+  "station": {
+    "lat": 30.540155,
+    "lon": 104.314474,
+    "alt": 819.8
+  },
+  "files_parsed": 237,
+  "files_failed": 0,
+  "total_csvs": 241,
+  "time_profiles": 237,
+  "time_range": {
+    "start": "2026-05-22T00:03:09",
+    "end": "2026-05-23T23:49:38"
+  },
+  "height_config": {
+    "interval_m": 50,
+    "max_m": 3000
+  },
+  "output_files": [
+    "D:\\workspace_2026\\20260518_WPAgent\\code\\V4\\data\\sources\\radar\\radar_20260523_234938.obs"
+  ]
+}

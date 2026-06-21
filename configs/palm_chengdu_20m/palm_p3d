@@ -1,0 +1,110 @@
+!-- INITIALIZATION PARAMETER NAMELIST
+!-------------------------------------------------------------------------------
+ &initialization_parameters
+
+    nx                   = 50,
+    ny                   = 50,
+    nz                   = 20,
+
+    dx                   = 20,
+    dy                   = 20,
+    dz                   = 10.0,
+    dz_stretch_factor    = 1.15,
+    dz_stretch_level     = 200.0,
+    dz_max               = 100.0,
+
+    constant_flux_layer  = .T.,
+    fft_method           = 'fftw',
+    humidity             = .T.,
+    q_surface            = 0.01,
+    initializing_actions = 'read_from_file set_constant_profiles',
+    roughness_length     = 0.1,
+    check_realistic_q    = .FALSE.,
+    origin_date_time     = '2025-01-08 04:00:00 +00',
+    topography           = 'read_from_file',
+    topography_grid_convention = 'cell_center',
+    cycle_number           = 0,
+    longitude            = 104.0548,
+    latitude             = 30.6555,
+
+ / ! end of inipar namelist
+
+
+!-------------------------------------------------------------------------------
+!-- RUNTIME PARAMETER NAMELIST
+!-------------------------------------------------------------------------------
+ &runtime_parameters
+
+    end_time              = 10800,
+    create_disturbances   = .T.,
+    dt_run_control        = 0.0,
+    dt_dots               = 60.0,
+    skip_time_dopr        = 0.0,
+    dt_dopr               = 60.0,
+    averaging_interval_pr = 60.0,
+    dt_averaging_input_pr = 0.0,
+    data_output_pr        = 'u', 'v', 'w', 'theta',
+    do3d_at_begin         = .T.,
+    do2d_at_begin         = .T.,
+    dt_data_output        = 60.0,
+    dt_data_output_av     = 60.0,
+    averaging_interval    = 60.0,
+    dt_averaging_input    = 0.0,
+    section_xy            = 0,
+    data_output           = 'u',  'u_av', 'v',  'v_av', 'w',  'w_av', 'theta', 'theta_av',
+
+ / ! end of d3par namelist
+
+
+!-------------------------------------------------------------------------------
+!-- RADIATION MODEL PARAMETER NAMELIST
+!-------------------------------------------------------------------------------
+  &radiation_parameters
+
+     radiation_scheme = 'rrtmg',
+     albedo_type = 5,
+     constant_albedo = .F.,
+     dt_radiation = 60.0,
+     surface_reflections = .T.,
+     localized_raytracing = .T.,
+     nrefsteps = 3,
+
+  /
+
+!-------------------------------------------------------------------------------
+!-- LAND SURFACE MODEL PARAMETER NAMELIST
+!-------------------------------------------------------------------------------
+ &land_surface_parameters
+
+    constant_roughness     = .T.,
+    aero_resist_kray       = .T.,
+    surface_type           = 'read_from_file',
+    vegetation_type        = 2,
+    soil_type              = 3,
+    conserve_water_content = .T.,
+    root_fraction          = 0.49, 0.26, 0.25, 0.0, 0.0, 0.0, 0.0, 0.0,
+    soil_temperature       = 300.15, 300.0, 300.0, 300.0, 300.0, 300.0, 300.0, 300.0,
+    soil_moisture          = 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30,
+    deep_soil_temperature  = 300.0,
+
+ / ! end of lsm_par namelist
+
+
+!-------------------------------------------------------------------------------
+!-- URBAN SURFACE MODEL PARAMETER NAMELIST
+!-------------------------------------------------------------------------------
+ &urban_surface_parameters
+
+    switch_off_module = .F.,
+    building_type     = 1,
+
+ / ! end of urban_surface_par namelist
+
+
+!-------------------------------------------------------------------------------
+!-- PLANT CANOPY MODEL PARAMETER NAMELIST
+!-------------------------------------------------------------------------------
+! &plant_canopy_parameters
+!    canopy_mode       = 'read_from_file',
+!    canopy_drag_coeff = 0.3,
+! /

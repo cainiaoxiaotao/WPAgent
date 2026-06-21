@@ -1,0 +1,24 @@
+id: custom_gis
+name: 用户自定义 GIS 数据
+description: 用户自己准备的本地 GIS 文件（SHP / GeoJSON / GPKG 格式）。
+  通过 register_source 自动注册，需在 params 中提供 file_path 指向本地文件。
+category: local
+handler: gis.local_shp
+capabilities:
+  - local_file
+  - shp_support
+  - geojson_support
+  - gpkg_support
+limitations:
+  - 文件需预先放置在本地可访问路径
+  - SHP 文件需包含配套的 .shx / .dbf / .prj 文件
+parameters:
+  file_path:
+    type: string
+    required: true
+    description: 本地 GIS 文件路径，支持 .shp / .geojson / .json / .gpkg 格式
+  target_crs:
+    type: string
+    required: false
+    default: "EPSG:4326"
+    description: 输出坐标系（推荐 EPSG:4326，PALMPY 可处理重投影）

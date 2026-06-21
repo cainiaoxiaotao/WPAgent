@@ -1,0 +1,27 @@
+id: gfs
+name: GFS Forecast (Global Forecast System)
+description: NOAA GFS 全球预报系统，提供 0.25° 全球网格预报场。
+  可作为 WRF 的替代初始场和边界条件（用于实时/预报场景）。
+category: online
+handler: wrf_input.gfs
+capabilities:
+  - global_reanalysis
+  - 0.25_degree
+  - forecast
+limitations:
+  - 预报时效有限（最长 16 天）
+  - 同化质量低于 ERA5 再分析
+  - 需通过网络下载 GRIB 文件
+parameters:
+  start_date:
+    type: string
+    required: true
+    description: 起始日期 "YYYY-MM-DD HH:MM"
+  end_date:
+    type: string
+    required: true
+    description: 结束日期 "YYYY-MM-DD HH:MM"
+  bbox:
+    type: string
+    required: true
+    description: 边界框 "min_lon,min_lat,max_lon,max_lat"

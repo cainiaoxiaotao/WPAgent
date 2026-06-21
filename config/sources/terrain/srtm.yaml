@@ -1,0 +1,21 @@
+id: srtm
+name: SRTM DEM (Shuttle Radar Topography Mission)
+description: NASA SRTM 数字高程模型，~30m 全球覆盖。从 AWS Terrain Tiles 获取瓦片后合并。
+category: online
+handler: terrain.srtm
+capabilities:
+  - dem_30m
+  - global_coverage
+limitations:
+  - 城市区域可能有建筑/树冠造成的正偏差
+  - 水体区域可能出现空洞（需插值填补）
+parameters:
+  bbox:
+    type: string
+    required: true
+    description: 边界框 "min_lon,min_lat,max_lon,max_lat"
+  resolution:
+    type: string
+    required: false
+    default: "30m"
+    description: 分辨率 30m / 90m

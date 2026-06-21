@@ -1,0 +1,539 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-06-18T09:33:33.883691+00:00",
+  "parameters": {
+    "max_dom": {
+      "value": 4,
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "start_year": {
+      "value": [
+        2026,
+        2026,
+        2026,
+        2026
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "start_month": {
+      "value": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "start_day": {
+      "value": [
+        22,
+        22,
+        22,
+        22
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "start_hour": {
+      "value": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "end_year": {
+      "value": [
+        2026,
+        2026,
+        2026,
+        2026
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "end_month": {
+      "value": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "end_day": {
+      "value": [
+        23,
+        23,
+        23,
+        23
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "end_hour": {
+      "value": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "run_hours": {
+      "value": 24,
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "interval_seconds": {
+      "value": 3600,
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "time_step": {
+      "value": 108,
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "e_we": {
+      "value": [
+        59,
+        70,
+        61,
+        46
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "e_sn": {
+      "value": [
+        49,
+        55,
+        46,
+        46
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "e_vert": {
+      "value": 45,
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "dx": {
+      "value": [
+        27000,
+        9000,
+        3000,
+        1000
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "dy": {
+      "value": [
+        27000,
+        9000,
+        3000,
+        1000
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "parent_grid_ratio": {
+      "value": [
+        1,
+        3,
+        3,
+        3
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "i_parent_start": {
+      "value": [
+        1,
+        19,
+        25,
+        23
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "j_parent_start": {
+      "value": [
+        1,
+        16,
+        21,
+        16
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "parent_time_step_ratio": {
+      "value": [
+        1,
+        3,
+        3,
+        3
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "mp_physics": {
+      "value": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "bl_pbl_physics": {
+      "value": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "sf_sfclay_physics": {
+      "value": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "sf_surface_physics": {
+      "value": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "ra_lw_physics": {
+      "value": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "ra_sw_physics": {
+      "value": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "cu_physics": {
+      "value": [
+        3,
+        3,
+        0,
+        0
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "num_soil_layers": {
+      "value": 4,
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "history_interval": {
+      "value": [
+        60,
+        60,
+        60,
+        60
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "frames_per_outfile": {
+      "value": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "io_form_history": {
+      "value": 2,
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "io_form_restart": {
+      "value": 2,
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "io_form_input": {
+      "value": 2,
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "io_form_boundary": {
+      "value": 2,
+      "source_type": "user",
+      "source_id": "",
+      "reason": "用户或调用方明确提供",
+      "evidence": [],
+      "confidence": 1.0
+    },
+    "run_days": {
+      "value": 0,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    },
+    "p_top_requested": {
+      "value": 5000,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    },
+    "num_metgrid_levels": {
+      "value": 38,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    },
+    "num_metgrid_soil_levels": {
+      "value": 4,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    },
+    "sf_urban_physics": {
+      "value": 0,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    },
+    "radt": {
+      "value": 1,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    },
+    "bldt": {
+      "value": 0,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    },
+    "cudt": {
+      "value": 5,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    },
+    "diff_opt": {
+      "value": 1,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    },
+    "km_opt": {
+      "value": 4,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    },
+    "khdif": {
+      "value": 0,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    },
+    "kvdif": {
+      "value": 0,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    },
+    "moist_adv_opt": {
+      "value": 1,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    },
+    "scalar_adv_opt": {
+      "value": 1,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    },
+    "dzbot": {
+      "value": 20,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    },
+    "dzstretch_s": {
+      "value": 1.2,
+      "source_type": "default",
+      "source_id": "",
+      "reason": "代码内置回退值",
+      "evidence": [],
+      "confidence": 0.5
+    }
+  }
+}

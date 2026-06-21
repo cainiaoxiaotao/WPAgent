@@ -1,0 +1,22 @@
+id: esri
+name: ESRI Sentinel-2 Land Cover
+description: ESRI 基于 Sentinel-2 10m 遥感影像的全球土地覆盖分类（2020-2024 逐年）。
+  从 ArcGIS ImageServer 获取 GeoTIFF，含 10 类地表分类。
+category: online
+handler: landuse.esri
+capabilities:
+  - lc_10class
+  - 10m_resolution
+limitations:
+  - 分类精度约 85%，城市/植被边界可能模糊
+  - 逐年版本之间可能有不一致
+parameters:
+  bbox:
+    type: string
+    required: true
+    description: 边界框 "min_lon,min_lat,max_lon,max_lat"
+  year:
+    type: integer
+    required: false
+    default: 2024
+    description: 数据年份 2020-2024

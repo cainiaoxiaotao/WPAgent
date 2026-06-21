@@ -1,0 +1,51 @@
+# CDWL 激光雷达数据源定义
+id: cdwl
+name: CDWL 激光雷达
+handler: radar.cdwl
+category: local
+description: >-
+  CDWL 激光雷达 PPI 扇面数据。
+  以 CSV 文件存储，每文件为单方位角 PPI 扫描（6°仰角），
+  含径向风速 (v) 和反演水平风速 (wind_speed/wind_direction)。
+  WRF FDDA 模式下先转换为 WPAgent 风廓线中间格式，再生成 OBS_DOMAIN。
+capabilities:
+  - ppi_to_obs    # PPI 扇面 → WRF obs nudging 格式转换
+  - wind_profile  # 可提取站点上空风廓线
+  - radar_validation  # 可提供独立验证数据
+parameters:
+  data_dir:
+    type: string
+    required: true
+    description: CDWL CSV 文件所在目录
+  station_lat:
+    type: float
+    required: false
+    description: 站点纬度（缺省从 CSV 元数据行自动读取）
+  station_lon:
+    type: float
+    required: false
+    description: 站点经度（缺省从 CSV 元数据行自动读取）
+  station_alt:
+    type: float
+    required: false
+    description: 站点海拔（缺省从 CSV 元数据行自动读取）
+  time_start:
+    type: string
+    required: false
+    description: ISO 格式起始时间，如 "2026-05-21T18:00:00"
+  time_end:
+    type: string
+    required: false
+    description: ISO 格式结束时间
+  height_interval:
+    type: integer
+    required: false
+    description: 输出高度层间隔（m），默认 50
+  max_height:
+    type: integer
+    required: false
+    description: 最大高度（m），默认 500
+limitations:
+  - 仅 6° 仰角 PPI 扇面扫描，垂直覆盖约 5-320m AGL
+  - 反演水平风场依赖均匀风场假设
+  - 不能满足 PALM 动态输入所需的全三维温湿压场

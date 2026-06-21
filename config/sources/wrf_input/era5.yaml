@@ -1,0 +1,27 @@
+id: era5
+name: ERA5 Reanalysis
+description: ECMWF ERA5 全球再分析资料，提供完整的气压层和表面场。
+  作为 WRF 的初始场和边界条件输入。
+category: online
+handler: wrf_input.era5
+capabilities:
+  - global_reanalysis
+  - pressure_levels
+  - surface_fields
+limitations:
+  - 时间分辨率 1 小时
+  - 空间分辨率 ~0.25°
+  - 需提前下载到本地数据目录
+parameters:
+  start_date:
+    type: string
+    required: true
+    description: 起始日期 "YYYY-MM-DD HH:MM"
+  end_date:
+    type: string
+    required: true
+    description: 结束日期 "YYYY-MM-DD HH:MM"
+  bbox:
+    type: string
+    required: true
+    description: 边界框 "min_lon,min_lat,max_lon,max_lat"

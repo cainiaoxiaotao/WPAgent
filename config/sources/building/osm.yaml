@@ -1,0 +1,18 @@
+id: osm
+name: OpenStreetMap Building Footprints
+description: 全球 OSM 建筑足迹，通过 Overpass API 获取。包含 building 标签的 way 和 relation，
+  留有 height / building:levels 等原始标签作为属性。
+category: online
+handler: building.osm
+capabilities:
+  - footprint
+  - height_approx
+limitations:
+  - HEIGHT_TOP 字段缺失，PALMPY 会警告但不阻塞（报错字段不存在，正常跳过）
+  - 建筑轮廓精度依赖 OSM 贡献质量，部分区域可能不完整
+  - 无 building_type 分类
+parameters:
+  bbox:
+    type: string
+    required: true
+    description: 边界框 "min_lon,min_lat,max_lon,max_lat"
