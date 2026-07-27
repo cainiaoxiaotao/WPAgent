@@ -96,14 +96,14 @@ export function DocsDialog({ open, onClose }: DocsDialogProps) {
           ) : (
             categories.map((cat) => (
               <div key={cat.category} className="py-2">
-                <div className="px-4 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground/60">
+                <div className="px-4 pb-1.5 pt-1 text-sm font-semibold text-foreground">
                   {cat.label}
                 </div>
                 {cat.files.map((file) => (
                   <button
                     key={file.filename}
                     onClick={() => handleSelect(cat.category, file.filename)}
-                    className={`w-full text-left px-4 py-1.5 text-sm transition-colors ${
+                    className={`w-full text-left px-4 py-1.5 text-[13px] leading-5 transition-colors ${
                       activeDoc?.category === cat.category && activeDoc?.filename === file.filename
                         ? 'bg-muted text-foreground font-medium'
                         : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'

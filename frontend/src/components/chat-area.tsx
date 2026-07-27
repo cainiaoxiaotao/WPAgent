@@ -1,10 +1,11 @@
 import { useChatStore } from '../store/chat'
 import { Message } from './message'
 import { InputBox } from './input-box'
-import { ProgressBar } from './progress-bar'
 import { LogBox, type LogEntry } from './log-box'
 import { useLayoutEffect, useRef } from 'react'
 import type { Message as MessageType } from '../types'
+
+const toolLogViewMode: 'classic' | 'raw' = 'raw'
 
 /* ── 日志分组辅助函数 ──────────────────── */
 
@@ -64,7 +65,7 @@ function makeLogEntry(content: string): LogEntry {
 type Segment =
   | { type: 'message'; message: MessageType }
   | { type: 'log-group'; entries: LogEntry[] }
-  | { type: 'message-with-log'; entries: LogEntry[]; summary: MessageType; textContent?: string }
+  | { type: 'message-with-log'; entries: LogEntry[]; summary: MessageType; textContent?: string; rawLogContent?: string }
 
 function statusToIcon(status: string): string {
   switch (status) {
@@ -115,30 +116,33 @@ function buildSegments(messages: MessageType[]): Segment[] {
         entries: makeLogEntries(msg.toolCalls || []),
         summary: { ...msg, content: msg.finalSummary.replace(/【完成】\s*$/, '') },
         textContent: msg.toolContent,
+        rawLogContent: msg.rawLogContent,
       })
       continue
     }
 
     // ── 实时日志框：正在流式输出的 assistant 消息有 toolCalls 就显示 ──
-    if (msg.isStreaming && msg.toolCalls?.length) {
+    if (msg.isStreaming && (msg.toolCalls?.length || msg.rawLogContent)) {
       flushLog()
       segs.push({
         type: 'message-with-log',
         entries: makeLogEntries(msg.toolCalls || []),
         summary: { ...msg, content: '' },
         textContent: msg.toolContent,
+        rawLogContent: msg.rawLogContent,
       })
       continue
     }
 
     // ── 断联回退分支：有 toolCalls 但无 finalSummary 且非流式 ──
-    if (!msg.isStreaming && msg.toolCalls?.length && !msg.finalSummary) {
+    if (!msg.isStreaming && (msg.toolCalls?.length || msg.rawLogContent) && !msg.finalSummary) {
       flushLog()
       segs.push({
         type: 'message-with-log',
         entries: makeLogEntries(msg.toolCalls || []),
         summary: { ...msg, content: msg.content || '' },
         textContent: msg.toolContent,
+        rawLogContent: msg.rawLogContent,
       })
       continue
     }
@@ -187,28 +191,28 @@ function EmptyState() {
 }
 
 function MessagesList() {
-  const session = useChatStore((s) => {
-    const id = s.currentSessionId
-    return s.sessions.find((se) => se.id === id)
+  const conversation = useChatStore((s) => {
+    const id = s.currentConversationId
+    return s.conversations.find((item) => item.conversationId === id)
   })
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
-    if (session?.messages.length) {
+    if (conversation?.messages.length) {
       bottomRef.current?.scrollIntoView({ behavior: 'auto' })
     }
-  }, [session?.messages.length, session?.messages[session.messages.length - 1]?.content, session?.messages[session.messages.length - 1]?.toolContent, session?.messages[session.messages.length - 1]?.finalSummary, session?.messages[session.messages.length - 1]?.toolCalls?.length])
+  }, [conversation?.messages.length, conversation?.messages[conversation.messages.length - 1]?.content, conversation?.messages[conversation.messages.length - 1]?.toolContent, conversation?.messages[conversation.messages.length - 1]?.finalSummary, conversation?.messages[conversation.messages.length - 1]?.rawLogContent, conversation?.messages[conversation.messages.length - 1]?.toolCalls?.length])
 
-  if (!session || session.messages.length === 0) return <EmptyState />
+  if (!conversation || conversation.messages.length === 0) return <EmptyState />
 
-  const segments = buildSegments(session.messages)
+  const segments = buildSegments(conversation.messages)
 
   return (
     <div className="flex-1 overflow-y-auto">
       <div className="mx-auto max-w-5xl py-4">
         {segments.map((seg, i) => {
           if (seg.type === 'log-group') {
-            return <LogBox key={`log-${i}`} entries={seg.entries} />
+            return <LogBox key={`log-${i}`} entries={seg.entries} mode={toolLogViewMode} />
           }
           if (seg.type === 'message-with-log') {
             return (
@@ -219,7 +223,12 @@ function MessagesList() {
                   className="h-7 w-7 shrink-0 rounded-full"
                 />
                 <div className="max-w-full text-foreground min-w-0">
-                  <LogBox entries={seg.entries} textContent={seg.textContent} />
+                  <LogBox
+                    entries={seg.entries}
+                    textContent={seg.textContent}
+                    rawLogContent={seg.rawLogContent}
+                    mode={toolLogViewMode}
+                  />
                   <Message message={seg.summary} hideAvatar />
                 </div>
               </div>
@@ -237,7 +246,6 @@ export function ChatArea() {
   return (
     <div className="flex h-full flex-col bg-background">
       <MessagesList />
-      <ProgressBar />
       <InputBox />
     </div>
   )

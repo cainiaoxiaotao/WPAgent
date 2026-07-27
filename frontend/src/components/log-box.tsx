@@ -15,6 +15,10 @@ interface LogBoxProps {
   entries: LogEntry[]
   /** 工具循环期间的 AI 中间文本（无 per-entry log 时显示在底部） */
   textContent?: string
+  /** readable.log 原始文本 */
+  rawLogContent?: string
+  /** 日志框显示模式：classic 为原工具事件视图，raw 为终端日志视图 */
+  mode?: 'classic' | 'raw'
 }
 
 const statusConfig: Record<string, { label: string; class: string }> = {
@@ -33,7 +37,7 @@ function iconBg(icon: string): string {
   }
 }
 
-export function LogBox({ entries, textContent }: LogBoxProps) {
+export function LogBox({ entries, textContent, rawLogContent, mode = 'classic' }: LogBoxProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null)
 
@@ -45,9 +49,27 @@ export function LogBox({ entries, textContent }: LogBoxProps) {
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
-  }, [entries, expandedIndex])
+  }, [entries, expandedIndex, rawLogContent])
 
   const hasPerEntryLogs = entries.some(e => e.log)
+
+  if (mode === 'raw' && rawLogContent) {
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-2 md:px-8">
+        <div className="overflow-hidden rounded-lg border dark:border-gray-700/60 border-border shadow-sm">
+          <div className="flex items-center justify-between bg-[#22c55e]/10 dark:bg-[#22c55e]/15 px-3 py-1.5 text-xs font-medium text-[#22c55e] border-b dark:border-gray-700/60 border-border">
+            <span>▶ 执行日志</span>
+            <span>terminal</span>
+          </div>
+          <div ref={scrollRef} className="max-h-[34rem] overflow-y-auto overflow-x-auto scrollbar-hide dark:bg-black/80 bg-muted/80">
+            <pre className="whitespace-pre-wrap break-words px-3 py-2 font-mono text-[11px] leading-relaxed text-foreground/85">
+              {rawLogContent}
+            </pre>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   if (entries.length === 0) return null
 

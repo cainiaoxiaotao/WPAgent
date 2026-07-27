@@ -98,4 +98,17 @@
   .docs-content a { color: hsl(var(--primary)); text-decoration: underline; }
   .docs-content a:hover { opacity: 0.8; }
   .docs-content img { max-width: 100%; height: auto; border-radius: 0.375rem; margin: 0.75rem 0; }
+
+  /* Chat markdown code blocks: outer <pre> owns the frame; highlight.js only colors tokens. */
+  .markdown-content pre code.hljs,
+  .markdown-content pre .hljs {
+    background: transparent;
+    padding: 0;
+  }
+
+  .markdown-content pre code {
+    background: transparent;
+    padding: 0;
+    border-radius: 0;
+  }
 }

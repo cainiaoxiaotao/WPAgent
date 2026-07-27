@@ -87,22 +87,11 @@ function MarkdownContent({ content, isStreaming, messageId }: { content: string;
   let taskIdx = -1
 
   function saveContent(newContent: string) {
-    const { sessions, currentSessionId } = useChatStore.getState()
-    const updated = sessions.map((s: any) => {
-      if (s.id !== currentSessionId) return s
-      return {
-        ...s,
-        messages: s.messages.map((m: any) =>
-          m.id === messageId ? { ...m, content: newContent } : m,
-        ),
-      }
-    })
-    useChatStore.setState({ sessions: updated })
-    localStorage.setItem('wpagent_sessions', JSON.stringify(updated))
+    useChatStore.getState().updateMessageContent(messageId, newContent)
   }
 
   return (
-    <div className="space-y-1">
+    <div className="markdown-content space-y-1">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkBreaks]}
         rehypePlugins={[rehypeRaw, rehypeHighlight]}
@@ -127,11 +116,21 @@ function MarkdownContent({ content, isStreaming, messageId }: { content: string;
             if (isInline) {
               return <code className="rounded dark:bg-black/30 bg-muted-foreground/20 px-1 text-sm" {...props}>{children}</code>
             }
-            const codeString = String(children).replace(/\n$/, '')
-            return <CodeBlock code={codeString} lang={className?.replace('language-', '') || ''} />
+            return (
+              <code
+                className={cn(className, 'text-xs leading-relaxed')}
+                {...props}
+              >
+                {children}
+              </code>
+            )
           },
           pre({ children }) {
-            return <>{children}</>
+            return (
+              <pre className="my-2 overflow-x-auto rounded-md border border-border bg-[#2f2f2f] p-3">
+                {children}
+              </pre>
+            )
           },
           ul({ children }) {
             return <ul className="list-disc pl-5 text-sm space-y-0.5 my-1">{children}</ul>
@@ -232,31 +231,6 @@ function MarkdownContent({ content, isStreaming, messageId }: { content: string;
           />
         </div>
       )}
-    </div>
-  )
-}
-
-function CodeBlock({ code, lang }: { code: string; lang: string }) {
-  const [copied, setCopied] = useState(false)
-
-  return (
-    <div className="my-2 overflow-hidden rounded-md border border-border dark:bg-black/40 bg-muted">
-      {lang && (
-        <div className="flex items-center justify-between border-b border-border px-3 py-1 text-[10px] text-muted-foreground">
-          <span>{lang}</span>
-          <button
-            onClick={() => {
-              navigator.clipboard.writeText(code)
-              setCopied(true)
-              setTimeout(() => setCopied(false), 1500)
-            }}
-            className="hover:text-foreground transition-colors"
-          >
-            {copied ? '已复制' : '复制'}
-          </button>
-        </div>
-      )}
-      <pre className="overflow-x-auto p-3 text-xs leading-relaxed"><code>{code}</code></pre>
     </div>
   )
 }

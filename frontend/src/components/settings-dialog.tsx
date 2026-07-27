@@ -9,9 +9,9 @@ interface SettingsDialogProps {
 
 function ConfigRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-1.5">
-      <span className="w-20 shrink-0 text-sm text-muted-foreground font-mono">{label}</span>
-      <div className="flex-1">{children}</div>
+    <div className="grid grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)] items-center gap-x-6 gap-y-1">
+      <span className="min-w-0 break-words text-sm text-muted-foreground font-mono leading-snug">{label}</span>
+      <div className="min-w-0">{children}</div>
     </div>
   )
 }
@@ -114,7 +114,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
               <TextInput
                 value={userConfig.ai.apiKey}
                 onSave={(v) => updateConfig({ ai: { ...userConfig.ai, apiKey: v } })}
-                placeholder="sk-..."
+                placeholder="YOUR_API_KEY"
                 type="password"
               />
             </ConfigRow>
@@ -143,14 +143,14 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
               <TextInput
                 value={userConfig.server.username}
                 onSave={(v) => updateConfig({ server: { ...userConfig.server, username: v } })}
-                placeholder="zuofengtao"
+                placeholder="user"
               />
             </ConfigRow>
             <ConfigRow label="host">
               <TextInput
                 value={userConfig.server.host}
                 onSave={(v) => updateConfig({ server: { ...userConfig.server, host: v } })}
-                placeholder="10.130.2.13"
+                placeholder="example.host"
               />
             </ConfigRow>
             <ConfigRow label="port">
@@ -170,7 +170,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
               <TextInput
                 value={userConfig.wrf.home}
                 onSave={(v) => updateConfig({ wrf: { ...userConfig.wrf, home: v } })}
-                placeholder="/home/zuofengtao/Project/20260506_WRFAuto_server"
+                placeholder="/home/user/wpagent-project"
               />
             </ConfigRow>
             <ConfigRow label="wps_dir">
@@ -205,7 +205,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
               <TextInput
                 value={userConfig.palm.home}
                 onSave={(v) => updateConfig({ palm: { ...userConfig.palm, home: v } })}
-                placeholder="/home/zuofengtao/Project/20260506_WRFAuto_server/PALM"
+                placeholder="/home/user/palm"
               />
             </ConfigRow>
             <ConfigRow label="palmpy_dir">
@@ -271,28 +271,56 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
               <TextInput
                 value={userConfig.data.local_path}
                 onSave={(v) => updateConfig({ data: { ...userConfig.data, local_path: v } })}
-                placeholder="D:/workspace_2026/20260518_WPAgent/code/V4/data/downloads/era5"
+                placeholder="data/sources/era5"
               />
             </ConfigRow>
             <ConfigRow label="remote_path">
               <TextInput
                 value={userConfig.data.remote_path}
                 onSave={(v) => updateConfig({ data: { ...userConfig.data, remote_path: v } })}
-                placeholder="/home/zuofengtao/Project/20260506_WRFAuto_server/data/ERA5"
+                placeholder="/home/user/wpagent-project/data/era5"
               />
             </ConfigRow>
             <ConfigRow label="palmpy_input_dir_remote">
               <TextInput
                 value={userConfig.data.palmpy_input_dir_remote}
                 onSave={(v) => updateConfig({ data: { ...userConfig.data, palmpy_input_dir_remote: v } })}
-                placeholder="/home/zuofengtao/Project/20260506_WRFAuto_server/data/PALM_INPUT"
+                placeholder="/home/user/wpagent-project/data/palm_input"
               />
             </ConfigRow>
             <ConfigRow label="palmpy_input_dir_local">
               <TextInput
                 value={userConfig.data.palmpy_input_dir_local}
                 onSave={(v) => updateConfig({ data: { ...userConfig.data, palmpy_input_dir_local: v } })}
-                placeholder="D:/workspace_2026/20260518_WPAgent/code/V4/data/palm_prep/inputs"
+                placeholder="data/palm_prep/inputs"
+              />
+            </ConfigRow>
+          </div>
+        </div>
+
+        {/* Web 搜索 */}
+        <div className="py-3">
+          <SectionTitle>Web 搜索</SectionTitle>
+          <div className="space-y-2">
+            <ConfigRow label="search_provider">
+              <TextInput
+                value={userConfig.web.search_provider}
+                onSave={(v) => updateConfig({ web: { ...userConfig.web, search_provider: v } })}
+                placeholder="tavily"
+              />
+            </ConfigRow>
+            <ConfigRow label="search_api_key">
+              <TextInput
+                value={userConfig.web.search_api_key}
+                onSave={(v) => updateConfig({ web: { ...userConfig.web, search_api_key: v } })}
+                placeholder="YOUR_SEARCH_API_KEY"
+                type="password"
+              />
+            </ConfigRow>
+            <ConfigRow label="max_results">
+              <NumberInput
+                value={userConfig.web.max_results}
+                onSave={(v) => updateConfig({ web: { ...userConfig.web, max_results: v } })}
               />
             </ConfigRow>
           </div>

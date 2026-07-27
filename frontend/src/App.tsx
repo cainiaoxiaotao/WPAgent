@@ -97,6 +97,18 @@ function App() {
           palmpy_input_dir_local: data.palmpy_input_dir_local || '',
         }
       }
+      const web = backendConfig.web
+      if (web) {
+        merged.web = {
+          enabled: web.enabled ?? true,
+          search_provider: web.search_provider || 'tavily',
+          search_api_key: web.search_api_key || '',
+          timeout_seconds: web.timeout_seconds ?? 30,
+          max_results: web.max_results ?? 5,
+          max_page_chars: web.max_page_chars ?? 20000,
+          max_page_bytes: web.max_page_bytes ?? 2000000,
+        }
+      }
       updateConfig(merged)
     }).catch(() => {
       // Backend not available — use local config

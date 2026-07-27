@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  evaluateEvolutionCandidate,
-  fetchEvolutionCandidates,
-  fetchEvolutionSkills,
-  fetchTraces,
-  publishEvolutionCandidate,
-  rejectEvolutionCandidate,
-  rollbackEvolutionSkill,
+  fetchAgentRuns,
+  fetchEvolution,
+  postEvolutionAction,
 } from '../lib/api'
+import { useChatStore } from '../store/chat'
 import type {
   AgentTraceSummary,
   EvolutionCandidate,
@@ -48,6 +45,8 @@ function JsonSummary({ value }: { value: Record<string, unknown> }) {
 }
 
 export function EvolutionDialog({ open, onClose }: EvolutionDialogProps) {
+  const currentProjectId = useChatStore((s) => s.currentProjectId)
+  const currentConversationId = useChatStore((s) => s.currentConversationId)
   const [tab, setTab] = useState<Tab>('candidates')
   const [candidates, setCandidates] = useState<EvolutionCandidate[]>([])
   const [skills, setSkills] = useState<EvolutionSkill[]>([])
@@ -59,15 +58,17 @@ export function EvolutionDialog({ open, onClose }: EvolutionDialogProps) {
   const refresh = useCallback(async () => {
     setLoading(true)
     const [nextCandidates, nextSkills, nextTraces] = await Promise.all([
-      fetchEvolutionCandidates(),
-      fetchEvolutionSkills(),
-      fetchTraces(),
+      fetchEvolution('candidates'),
+      fetchEvolution('skills'),
+      currentProjectId && currentConversationId
+        ? fetchAgentRuns(currentProjectId, currentConversationId)
+        : Promise.resolve([]),
     ])
     setCandidates(nextCandidates)
     setSkills(nextSkills)
     setTraces(nextTraces)
     setLoading(false)
-  }, [])
+  }, [currentProjectId, currentConversationId])
 
   useEffect(() => {
     if (open) void refresh()
@@ -180,7 +181,7 @@ export function EvolutionDialog({ open, onClose }: EvolutionDialogProps) {
                     disabled={actionId === candidate.id || candidate.status === 'published' || candidate.status === 'rejected'}
                     onClick={() => void runAction(
                       candidate.id,
-                      () => evaluateEvolutionCandidate(candidate.id),
+                      () => postEvolutionAction('candidates', candidate.id, 'evaluate'),
                       '评测完成，结果已写入候选记录。',
                     )}
                   >
@@ -193,7 +194,7 @@ export function EvolutionDialog({ open, onClose }: EvolutionDialogProps) {
                       if (!window.confirm('确认发布这个候选为生产 Skill？发布后可能影响后续参数补全。')) return
                       void runAction(
                         candidate.id,
-                        () => publishEvolutionCandidate(candidate.id),
+                        () => postEvolutionAction('candidates', candidate.id, 'publish', { confirm: true }),
                         '候选已发布为生产 Skill。',
                       )
                     }}
@@ -209,7 +210,7 @@ export function EvolutionDialog({ open, onClose }: EvolutionDialogProps) {
                       if (!reason) return
                       void runAction(
                         candidate.id,
-                        () => rejectEvolutionCandidate(candidate.id, reason),
+                        () => postEvolutionAction('candidates', candidate.id, 'reject', { reason }),
                         '候选已拒绝。',
                       )
                     }}
@@ -248,7 +249,7 @@ export function EvolutionDialog({ open, onClose }: EvolutionDialogProps) {
                     disabled={actionId === skill.id}
                     onClick={() => {
                       if (!window.confirm('确认回滚到上一个已归档版本？')) return
-                      void runAction(skill.id, () => rollbackEvolutionSkill(skill.id), 'Skill 已回滚。')
+                      void runAction(skill.id, () => postEvolutionAction('skills', skill.id, 'rollback', { confirm: true }), 'Skill 已回滚。')
                     }}
                   >
                     回滚
@@ -264,12 +265,12 @@ export function EvolutionDialog({ open, onClose }: EvolutionDialogProps) {
             {traces.length === 0 ? (
               <div className="p-10 text-center text-sm text-muted-foreground">暂无结构化 Trace。</div>
             ) : traces.map((trace) => (
-              <div key={`${trace.project_id}/${trace.run_id}`} className="flex items-center gap-4 border-b border-border px-4 py-3 last:border-b-0">
+              <div key={`${trace.project_id}/${trace.conversation_id}/${trace.agent_run_id}`} className="flex items-center gap-4 border-b border-border px-4 py-3 last:border-b-0">
                 <StatusBadge status={trace.status} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm text-foreground">{trace.user_input || '无用户输入摘要'}</div>
                   <div className="mt-1 text-[11px] text-muted-foreground">
-                    {trace.project_id} · {trace.run_id} · {trace.tool_call_count} 次工具调用
+                    {trace.project_id} · {trace.conversation_id} · {trace.agent_run_id} · {trace.tool_call_count} 次工具调用
                   </div>
                 </div>
                 <time className="shrink-0 text-xs text-muted-foreground">

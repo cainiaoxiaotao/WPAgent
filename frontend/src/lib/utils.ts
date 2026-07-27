@@ -1,12 +1,32 @@
 import { clsx, type ClassValue } from 'clsx'
-import type { ModelConfig, ServerConfig, WrfConfig, LocalConfig, DataConfig, PalmConfig, UserConfig } from '../types'
+import type {
+  ModelConfig,
+  ServerConfig,
+  WrfConfig,
+  LocalConfig,
+  DataConfig,
+  PalmConfig,
+  UserConfig,
+  WebConfig,
+} from '../types'
 
 export function cn(...inputs: ClassValue[]) {
   return clsx(inputs)
 }
 
 export function generateId(): string {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+  const now = new Date()
+  const pad = (value: number) => value.toString().padStart(2, '0')
+  const timestamp = [
+    now.getFullYear(),
+    pad(now.getMonth() + 1),
+    pad(now.getDate()),
+  ].join('') + '_' + [
+    pad(now.getHours()),
+    pad(now.getMinutes()),
+    pad(now.getSeconds()),
+  ].join('')
+  return `${timestamp}_${Math.random().toString(16).slice(2, 8)}`
 }
 
 export const DEFAULT_MODEL_CONFIG: ModelConfig = {
@@ -53,6 +73,16 @@ export const DEFAULT_PALM_CONFIG: PalmConfig = {
   wrf4palm_dir: 'WRF4PALM',
 }
 
+export const DEFAULT_WEB_CONFIG: WebConfig = {
+  enabled: true,
+  search_provider: 'tavily',
+  search_api_key: '',
+  timeout_seconds: 30,
+  max_results: 5,
+  max_page_chars: 20000,
+  max_page_bytes: 2000000,
+}
+
 export const DEFAULT_USER_CONFIG: UserConfig = {
   ai: DEFAULT_MODEL_CONFIG,
   server: DEFAULT_SERVER_CONFIG,
@@ -60,4 +90,5 @@ export const DEFAULT_USER_CONFIG: UserConfig = {
   palm: DEFAULT_PALM_CONFIG,
   local: DEFAULT_LOCAL_CONFIG,
   data: DEFAULT_DATA_CONFIG,
+  web: DEFAULT_WEB_CONFIG,
 }
