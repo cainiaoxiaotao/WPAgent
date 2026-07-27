@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from agent.tools.obsgrid_tools import _parse_little_r_reports
-from agent.tools.wrf_tools import _active_obs_domains
+from agent.tools.obsgrid.tools import _parse_little_r_reports
+from agent.tools.wrf.tools import _active_obs_domains
 from app.data_sources.handlers.radar.little_r import write_little_r_file
 from app.data_sources.handlers.radar.obs_domain import (
     validate_obs_domain,

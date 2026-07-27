@@ -48,6 +48,6 @@ dobuildings_3d = False
 ### 执行方式
 由于 generate_palmpy_config 不支持所有 ini 参数覆盖，需在远程手动创建完整的 palmpy.ini 文件，然后直接执行：
 ```bash
-cd /home/zuofengtao/codex-managed/palmpy
+cd /home/user/codex-managed/palmpy
 python3 "static generator/make_static.py" /path/to/palmpy.ini
 ```

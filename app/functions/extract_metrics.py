@@ -73,80 +73,273 @@ _PROFILE_VARS = {
 
 
 def _extract_domain(trial_dir: Path, d: int) -> dict:
-    """Extract all metrics for one domain."""
+    """Extract all available times for one domain without making judgments."""
     files = sorted(trial_dir.glob(f"wrfout_d{d:02d}_*"))
     if not files:
         return {"error": "no wrfout files found", "readable": False}
 
-    result: dict[str, Any] = {"file": files[0].name, "readable": False}
+    result: dict[str, Any] = {
+        "file": files[0].name,
+        "files": [path.name for path in files],
+        "file_count": len(files),
+        "readable": False,
+    }
+    per_time: list[dict[str, Any]] = []
+    accumulators: dict[str, dict[str, Any]] = {}
+    unreadable_files: list[str] = []
+    grid: dict[str, int] = {}
+    last_dataset = None
 
-    # Try reading with netCDF4 backends
-    ds = _open_dataset(files[0])
-    if ds is None:
-        result["error"] = "unreadable by all backends"
+    for path in files:
+        ds = _open_dataset(path)
+        if ds is None:
+            unreadable_files.append(path.name)
+            continue
+        try:
+            if not grid:
+                grid = {
+                    "west_east": _dimension_size(ds, "west_east"),
+                    "south_north": _dimension_size(ds, "south_north"),
+                    "bottom_top": _dimension_size(ds, "bottom_top"),
+                }
+            time_count = max(1, _dimension_size(ds, "Time"))
+            timestamps = _dataset_timestamps(ds, path, time_count)
+            for time_index in range(time_count):
+                surface, arrays = _surface_at_time(ds, time_index)
+                per_time.append({
+                    "timestamp": timestamps[time_index],
+                    "file": path.name,
+                    "time_index": time_index,
+                    "surface": surface,
+                })
+                for name, values in arrays.items():
+                    _update_accumulator(
+                        accumulators,
+                        name,
+                        values,
+                        surface[name].get("units", ""),
+                    )
+            if last_dataset is not None:
+                last_dataset.close()
+            last_dataset = ds
+            ds = None
+        finally:
+            if ds is not None:
+                ds.close()
+
+    if not per_time:
+        result.update({
+            "error": "unreadable by all backends",
+            "unreadable_files": unreadable_files,
+        })
         return result
 
-    result["readable"] = True
-    result["grid"] = {
-        "west_east": int(ds.sizes.get("west_east", 0)),
-        "south_north": int(ds.sizes.get("south_north", 0)),
-        "bottom_top": int(ds.sizes.get("bottom_top", 0)),
+    surface = {
+        name: _finalize_accumulator(values)
+        for name, values in accumulators.items()
     }
-    result["time_steps"] = int(ds.sizes.get("Time", 1))
+    result.update({
+        "readable": True,
+        "all_files_readable": not unreadable_files,
+        "unreadable_files": unreadable_files,
+        "grid": grid,
+        "dimensions": grid,
+        "time_steps": len(per_time),
+        "time_range": {
+            "start": per_time[0]["timestamp"],
+            "end": per_time[-1]["timestamp"],
+        },
+        "per_time": per_time,
+        "surface": surface,
+        "initial_surface": per_time[0]["surface"],
+        "final_surface": per_time[-1]["surface"],
+        "total_nan_cells": sum(
+            values.get("nan_count", 0)
+            for values in surface.values()
+        ),
+    })
 
-    # Surface variables
-    surface = {}
-    for var, desc in _SURFACE_VARS.items():
-        if var in ds.variables:
-            v = ds.variables[var][:].astype(np.float64)
-            surface[var] = {
-                "mean": round(float(np.nanmean(v)), 2),
-                "min": round(float(np.nanmin(v)), 2),
-                "max": round(float(np.nanmax(v)), 2),
-                "std": round(float(np.nanstd(v)), 2),
-                "nan_count": int(np.sum(np.isnan(v))),
-                "units": desc.split("(")[-1].rstrip(")"),
-            }
-
-    # Derived wind speed
-    if "U10" in ds.variables and "V10" in ds.variables:
-        u10 = ds["U10"][:].astype(np.float64)
-        v10 = ds["V10"][:].astype(np.float64)
-        ws = np.sqrt(u10**2 + v10**2)
-        surface["WSPD10"] = {
-            "mean": round(float(np.nanmean(ws)), 2),
-            "max": round(float(np.nanmax(ws)), 2),
-            "units": "m/s",
-        }
-
-    # Total NaN count across surface vars
-    total_nan = sum(v.get("nan_count", 0) for v in surface.values())
-    result["surface"] = surface
-    result["total_nan_cells"] = total_nan
-
-    # Vertical profile at domain center
-    if all(v in ds.variables for v in ["T", "U", "V"]):
-        nx = result["grid"]["west_east"]
-        ny = result["grid"]["south_north"]
-        cx, cy = nx // 2, ny // 2
-        last_t = -1  # last time step
-
-        profile = {}
-        for var in ["T", "U", "V", "W", "QVAPOR"]:
-            if var in ds.variables:
-                v = ds.variables[var][last_t, :, cy, cx].astype(np.float64)
-                if var == "T":
-                    v = v + 300.0  # perturbation → full temperature
-                profile[var] = {
-                    "levels": len(v),
-                    "mean": round(float(np.nanmean(v)), 2),
-                    "min": round(float(np.nanmin(v)), 2),
-                    "max": round(float(np.nanmax(v)), 2),
-                }
-        result["profile_center"] = profile
-
-    ds.close()
+    if last_dataset is not None:
+        try:
+            result["profile_center"] = _center_profile(last_dataset, grid)
+        finally:
+            last_dataset.close()
     return result
+
+
+def _dimension_size(dataset: Any, name: str) -> int:
+    """Return one dimension size for xarray or netCDF4 datasets."""
+    sizes = getattr(dataset, "sizes", None)
+    if sizes is not None:
+        return int(sizes.get(name, 0))
+    dimensions = getattr(dataset, "dimensions", {})
+    dimension = dimensions.get(name)
+    return len(dimension) if dimension is not None else 0
+
+
+def _stats(values: np.ndarray, units: str = "") -> dict[str, Any]:
+    """Return stable descriptive statistics for one numeric array."""
+    array = np.asarray(values, dtype=np.float64)
+    finite = array[np.isfinite(array)]
+    if finite.size == 0:
+        return {
+            "mean": None,
+            "min": None,
+            "max": None,
+            "std": None,
+            "nan_count": int(array.size),
+            "count": 0,
+            "units": units,
+        }
+    return {
+        "mean": round(float(np.mean(finite)), 6),
+        "min": round(float(np.min(finite)), 6),
+        "max": round(float(np.max(finite)), 6),
+        "std": round(float(np.std(finite)), 6),
+        "nan_count": int(array.size - finite.size),
+        "count": int(finite.size),
+        "units": units,
+    }
+
+
+def _surface_at_time(
+    dataset: Any,
+    time_index: int,
+) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
+    """Extract surface arrays and statistics for one output time."""
+    arrays: dict[str, np.ndarray] = {}
+    surface: dict[str, Any] = {}
+    for name, description in _SURFACE_VARS.items():
+        if name not in dataset.variables:
+            continue
+        values = np.asarray(
+            dataset.variables[name][time_index],
+            dtype=np.float64,
+        )
+        units = description.split("(")[-1].rstrip(")")
+        arrays[name] = values
+        surface[name] = _stats(values, units)
+
+    if "U10" in arrays and "V10" in arrays:
+        wind_speed = np.hypot(arrays["U10"], arrays["V10"])
+        arrays["WSPD10"] = wind_speed
+        surface["WSPD10"] = _stats(wind_speed, "m/s")
+    return surface, arrays
+
+
+def _update_accumulator(
+    accumulators: dict[str, dict[str, Any]],
+    name: str,
+    values: np.ndarray,
+    units: str,
+) -> None:
+    """Merge one array into streaming all-time statistics."""
+    array = np.asarray(values, dtype=np.float64)
+    finite = array[np.isfinite(array)]
+    current = accumulators.setdefault(name, {
+        "sum": 0.0,
+        "sum_squares": 0.0,
+        "count": 0,
+        "nan_count": 0,
+        "min": None,
+        "max": None,
+        "units": units,
+    })
+    current["nan_count"] += int(array.size - finite.size)
+    if finite.size == 0:
+        return
+    current["sum"] += float(np.sum(finite))
+    current["sum_squares"] += float(np.sum(finite * finite))
+    current["count"] += int(finite.size)
+    finite_min = float(np.min(finite))
+    finite_max = float(np.max(finite))
+    current["min"] = (
+        finite_min
+        if current["min"] is None
+        else min(current["min"], finite_min)
+    )
+    current["max"] = (
+        finite_max
+        if current["max"] is None
+        else max(current["max"], finite_max)
+    )
+
+
+def _finalize_accumulator(values: dict[str, Any]) -> dict[str, Any]:
+    """Convert streaming moments into the public metric structure."""
+    count = int(values["count"])
+    if count == 0:
+        return {
+            "mean": None,
+            "min": None,
+            "max": None,
+            "std": None,
+            "nan_count": int(values["nan_count"]),
+            "count": 0,
+            "units": values["units"],
+        }
+    mean = values["sum"] / count
+    variance = max(0.0, values["sum_squares"] / count - mean * mean)
+    return {
+        "mean": round(float(mean), 6),
+        "min": round(float(values["min"]), 6),
+        "max": round(float(values["max"]), 6),
+        "std": round(float(np.sqrt(variance)), 6),
+        "nan_count": int(values["nan_count"]),
+        "count": count,
+        "units": values["units"],
+    }
+
+
+def _dataset_timestamps(
+    dataset: Any,
+    path: Path,
+    time_count: int,
+) -> list[str]:
+    """Read WRF timestamps, with a filename fallback for one-time files."""
+    if "Times" in dataset.variables:
+        raw = np.asarray(dataset.variables["Times"][:])
+        timestamps: list[str] = []
+        for row in raw:
+            flat = np.asarray(row).reshape(-1)
+            if flat.dtype.kind == "S":
+                value = b"".join(flat.tolist()).decode("ascii", errors="replace")
+            else:
+                value = "".join(str(item) for item in flat.tolist())
+            timestamps.append(value.strip().replace("\x00", ""))
+        if len(timestamps) == time_count:
+            return timestamps
+
+    match = re.search(
+        r"(\d{4}-\d{2}-\d{2})_(\d{2})[:_](\d{2})[:_](\d{2})$",
+        path.name,
+    )
+    if match and time_count == 1:
+        date, hour, minute, second = match.groups()
+        return [f"{date}_{hour}:{minute}:{second}"]
+    return [f"{path.name}#{index}" for index in range(time_count)]
+
+
+def _center_profile(dataset: Any, grid: dict[str, int]) -> dict[str, Any]:
+    """Extract the final-time vertical profile at the domain center."""
+    if not all(name in dataset.variables for name in ["T", "U", "V"]):
+        return {}
+    cx = grid.get("west_east", 0) // 2
+    cy = grid.get("south_north", 0) // 2
+    profile: dict[str, Any] = {}
+    for name in ["T", "U", "V", "W", "QVAPOR"]:
+        if name not in dataset.variables:
+            continue
+        values = np.asarray(
+            dataset.variables[name][-1, :, cy, cx],
+            dtype=np.float64,
+        )
+        if name == "T":
+            values = values + 300.0
+        stats = _stats(values)
+        stats["levels"] = len(values)
+        profile[name] = stats
+    return profile
 
 
 # ── log extraction ─────────────────────────────────────────────────────

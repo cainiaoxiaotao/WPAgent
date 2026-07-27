@@ -181,8 +181,8 @@ def _connect():
         pass
     srv = _Srv()
     srv.connection = _Srv()
-    srv.connection.username = server_cfg.get("username", "zuofengtao")
-    srv.connection.host = server_cfg.get("host", "10.130.2.13")
+    srv.connection.username = server_cfg.get("username", "user")
+    srv.connection.host = server_cfg.get("host", "example.host")
     return exe, srv
 
 

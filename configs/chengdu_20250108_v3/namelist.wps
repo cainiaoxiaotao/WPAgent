@@ -24,7 +24,7 @@
  truelat1             = 30.0
  truelat2             = 60.0
  stand_lon            = 104.07
- geog_data_path       = '/home/zuofengtao/Build_WRF/WPS_GEOG/geog'
+ geog_data_path       = '/home/user/Build_WRF/WPS_GEOG/geog'
 /
 
 &ungrib

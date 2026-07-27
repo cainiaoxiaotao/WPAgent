@@ -18,6 +18,34 @@ python3 palmpy_run.py palmpy.ini
 
 ---
 
+## 工具参数与 INI 字段的边界
+
+调用 `generate_palmpy_config` 时，传入的是 WPAgent 的规范 JSON 参数，不是
+`palmpy.ini` 内部字段。工具负责把规范参数转换为 INI，并根据中心点和网格推导
+投影、原点及域宽。
+
+| 工具参数 | 生成的 INI 内容 |
+|----------|-----------------|
+| `project_slug` | `casename` |
+| `palmpy_mapdialect` | `mapdialect` |
+| `palmpy_dhm_local_path` | 校验并上传 DEM；文件名写入 `dhm` |
+| `palmpy_landuse_local_path` | 校验并上传土地利用；文件名写入 `bb` |
+| `palmpy_building_local_path` | 校验并上传建筑数据；文件名写入 `gebaeudefoots` |
+| `palm_nx/ny`、`palm_dx_m/dy_m` | 推导 `xlen/ylen` 和 `xres/yres` |
+| `center_lat/center_lon` | 推导当地 UTM、`xmin/ymin` |
+| `end_time` | `simtime`，单位为秒 |
+| `palm_zmax`、`palm_dz_m` | `zmax`、`zres` |
+
+不得把 `casename`、`mapdialect`、`simtime`、`inputfilepath`、
+`input_crs_epsg`、`dhm`、`bb`、`gebaeudefoots`、`xlen/ylen`、
+`xmin/ymin`、`xres/yres` 等原始 INI 字段传给工具。未知参数会直接失败，
+不会再被静默忽略。
+
+固定顺序为：生成 ConfigVersion → 校验并自动激活 → 按 ConfigVersion 上传
+GIS 输入 → 运行 PALMPY。不得通过 SSH 临时创建 `palmpy.ini` 绕过该流程。
+
+---
+
 ## 配置结构
 
 ```
@@ -61,7 +89,7 @@ python3 palmpy_run.py palmpy.ini
 | inputfilepath | str | **必填** GIS 输入文件所在目录，各文件路径拼接此前缀 |
 | outpath | str | 输出目录（自动创建） |
 | tmp | str | 临时文件目录（自动创建） |
-| input_crs_epsg | int | 输入 GIS 数据的 EPSG 投影编码（成都: 32648） |
+| input_crs_epsg | int | 输入 GIS 数据的米制投影编码。由模拟中心自动选择当地 UTM，例如成都为 32648、北京为 32650，不应写死。 |
 | orthoimage | str | 正射影像文件名（可选） |
 | dhm | str | **DEM 高程栅格文件**（GeoTIFF / ASC） |
 | bb | str | **土地利用/地表覆盖 shapefile** |
@@ -150,6 +178,8 @@ xmin_child % xres_parent == 0（源码 `checknestcoordsvalid` 函数检查）。
 注意：mapdialect 仅影响分类数值映射，与地理投影无关。
 投影由 `input_crs_epsg` 单独控制。
 
+`EPSG:4326` 的单位是经纬度角度，不能直接用于 PALM 的 `xlen`、`xmin`、`xres` 等米制网格参数。标准流程是根据中心经纬度自动选择当地 UTM，将全部 GIS 输入统一重投影后，再生成 `palmpy.ini`。
+
 ---
 
 ## 输入文件命名规则
@@ -185,76 +215,33 @@ xmin_child % xres_parent == 0（源码 `checknestcoordsvalid` 函数检查）。
 
 ---
 
-## 典型配置示例
-
-### 成都 2km 域（参考 chengdu_2km.in）
+## 规范调用示例
 
 ```json
 {
-  "project_slug": "chengdu_2km",
-  "origin_time": "2024-01-01 00:00:00 +00",
-  "palm_nx": 200, "palm_ny": 200,
-  "palm_dx_m": 10, "palm_dy_m": 10,
-  "end_time": 14400,
-  "palmpy_mapdialect": "DM01AVZH24",
-  "palmpy_input_crs_epsg": 32648,
-  "palmpy_origin_x": 409307,
-  "palmpy_origin_y": 3391713,
-  "palm_zmax": 5000,
-  "veg_height_bot": 1,
-  "set_vmag": 2,
-  "enable_terrain": true,
-  "enable_landcover": true,
-  "enable_pavement": true,
-  "enable_canopy": true,
-  "enable_buildings_2d": true,
-  "enable_buildings_3d": false,
-  "bulkvegclass": 3,
-  "bulkpavclass": 1
-}
-```
-
-### 成都高分辨率 2m 域（参考 chengdu_224_100m.in）
-
-```json
-{
-  "project_slug": "chengdu_224_100m",
-  "origin_time": "2024-01-01 00:00:00 +00",
-  "palm_nx": 600, "palm_ny": 400,
-  "palm_dx_m": 2, "palm_dy_m": 2,
-  "palm_zmax": 50,
-  "end_time": 14400,
-  "palmpy_mapdialect": "DM01AVZH24",
-  "palmpy_input_crs_epsg": 32648,
-  "palmpy_origin_x": 402164,
-  "palmpy_origin_y": 3383624,
-  "veg_height_bot": 1,
-  "set_vmag": 2,
-  "enable_terrain": true,
-  "enable_landcover": true,
-  "enable_buildings_2d": true,
-  "enable_buildings_3d": false,
-  "enable_canopy": true,
-  "enable_pavement": true
-}
-```
-
-### 成都风场模拟（参考 chengdu_wind.in）
-
-```json
-{
-  "project_slug": "chengdu_wind",
-  "origin_time": "2025-05-04 00:00:00",
-  "palm_nx": 60, "palm_ny": 60,
-  "palm_dx_m": 10, "palm_dy_m": 10,
+  "project_slug": "chengdu_palm",
+  "origin_time": "2026-05-22 12:00:00 +00",
+  "palm_nx": 199,
+  "palm_ny": 199,
+  "palm_dx_m": 10,
+  "palm_dy_m": 10,
+  "center_lat": 30.54,
+  "center_lon": 104.31,
   "palm_zmax": 300,
-  "end_time": 82000,
+  "palm_dz_m": 5,
+  "end_time": 10800,
   "palmpy_mapdialect": "DM01AVZH24",
-  "palmpy_input_crs_epsg": 32648,
-  "palmpy_origin_x": 409643,
-  "palmpy_origin_y": 3391999,
-  "veg_height_bot": 1,
-  "set_vmag": 2
+  "palmpy_dhm_local_path": "D:/project/artifacts/dem_utm.tif",
+  "palmpy_landuse_local_path": "D:/project/artifacts/landuse_utm.tif",
+  "palmpy_building_local_path": "D:/project/artifacts/buildings_utm.geojson",
+  "palmpy_veg_height_bot": 1,
+  "palmpy_set_vmag": 2,
+  "enable_terrain": true,
+  "enable_landcover": true,
+  "enable_buildings_2d": true,
+  "enable_buildings_3d": false,
+  "enable_canopy": false,
+  "enable_pavement": false
 }
 ```
 

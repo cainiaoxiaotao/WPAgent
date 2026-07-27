@@ -839,12 +839,12 @@
       "evidence": [],
       "confidence": 1.0
     },
-    "auxinput11_interval": {
+    "auxinput11_interval_s": {
       "value": [
-        1800,
-        1800,
-        1800,
-        1800
+        180,
+        180,
+        180,
+        180
       ],
       "source_type": "user",
       "source_id": "",
@@ -853,7 +853,12 @@
       "confidence": 1.0
     },
     "auxinput11_end_h": {
-      "value": 3.0,
+      "value": [
+        3.0,
+        3.0,
+        3.0,
+        3.0
+      ],
       "source_type": "user",
       "source_id": "",
       "reason": "用户或调用方明确提供",
@@ -947,7 +952,7 @@
       "confidence": 1.0
     },
     "obs_rinsig": {
-      "value": 0.2,
+      "value": 0.1,
       "source_type": "user",
       "source_id": "",
       "reason": "用户或调用方明确提供",

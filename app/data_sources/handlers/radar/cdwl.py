@@ -101,6 +101,17 @@ def _parse_iso_time(s: str) -> datetime | None:
     return None
 
 
+def _normalize_time_param(value: object) -> datetime | None:
+    """将可选时间参数规整为 datetime；无效 schema 字典按未传处理。"""
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.replace(tzinfo=None)
+    if isinstance(value, str):
+        return _parse_iso_time(value)
+    return None
+
+
 def _aggregate_levels(
     levels: list[dict],
     station_alt: float,
@@ -160,12 +171,8 @@ class CdwlRadarHandler(DataSourceHandler):
         if not src.exists() or not src.is_dir():
             return FetchResult.failed(message=f"目录不存在: {data_dir}")
 
-        t_start = params.get("time_start")
-        t_end = params.get("time_end")
-        if isinstance(t_start, str):
-            t_start = _parse_iso_time(t_start)
-        if isinstance(t_end, str):
-            t_end = _parse_iso_time(t_end)
+        t_start = _normalize_time_param(params.get("time_start"))
+        t_end = _normalize_time_param(params.get("time_end"))
 
         source_tz = params.get("source_timezone", "Asia/Shanghai")
         height_interval = params.get("height_interval", 50)
@@ -296,6 +303,8 @@ class CdwlRadarHandler(DataSourceHandler):
             "time_range": {
                 "start": min(profiles.keys()).isoformat(),
                 "end": max(profiles.keys()).isoformat(),
+                "requested_start": t_start.isoformat() if t_start else None,
+                "requested_end": t_end.isoformat() if t_end else None,
             },
             "height_config": {
                 "interval_m": height_interval,

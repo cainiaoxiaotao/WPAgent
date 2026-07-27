@@ -17,7 +17,7 @@ REMOTE_CHECKS = {
     "size_consistency":   "同域/同类文件大小偏差在合理范围内",
     "netcdf_structure":   "ncdump -h 检查 NetCDF 结构有效",
     "wrf_log_signal":     "rsl.error.0000 中搜索 CFL/NaN 等异常信号",
-    "palm_log_signal":    "RUN_CONTROL / palm_stdout.log 中搜索 FATAL/abort/NaN",
+    "palm_log_signal":    "PALM MONITORING 日志中搜索确定性崩溃信号",
     "file_count_min":     "文件数 ≥ 最低预期 (基于 end_time / output_dt)",
     "netcdf_dims_stable": "各 time step 的维度是否一致",
 }
@@ -57,30 +57,12 @@ def _wrf_path_resolver(wrf_config: dict, trial_index: int) -> dict:
     Returns:
         {"trial_dir": str, "log_dir": str}
     """
-    home = wrf_config.get("home", "/home/zuofengtao/Project/20260506_WRFAuto_server")
+    home = wrf_config.get("home", "/home/user/Project/20260506_WRFAuto_server")
     run_dir = wrf_config.get("wrf_run_dir", "WRF/test/em_real")
     trial_dir = f"{home}/{run_dir}/trial_{trial_index:03d}"
     return {
         "trial_dir": trial_dir,
         "log_dir": f"{home}/{run_dir}",  # rsl.error 在 run 目录
-    }
-
-
-def _palm_path_resolver(env: dict, trial_index: int) -> dict:
-    """解析 PALM trial 目录路径。
-
-    Args:
-        env: _ssh_connect() 返回的环境变量 dict
-        trial_index: trial 编号
-
-    Returns:
-        {"trial_dir": str, "log_dir": str}
-    """
-    run_dir = env.get("palm_run_dir", env["palm_home"])
-    trial_dir = f"{run_dir}/trial_{trial_index:03d}"
-    return {
-        "trial_dir": trial_dir,
-        "log_dir": run_dir,
     }
 
 
@@ -117,7 +99,7 @@ STAGE_CONFIGS = {
                 "palm_log_signal",
             ],
             "file_pattern": "*.nc",
-            "log_files": ["RUN_CONTROL", "palm_stdout.log"],
+            "log_files": ["*_rc*", "wpagent_palmrun.log"],
         },
         "local": {
             "checks": [
@@ -127,8 +109,6 @@ STAGE_CONFIGS = {
                 "not_all_zero",
             ],
         },
-        "path_resolver": _palm_path_resolver,
-        "path_resolver_deps": "env",  # 需要 SSH env
     },
     "wrf4palm": {
         "label": "WRF4PALM 插值输出",

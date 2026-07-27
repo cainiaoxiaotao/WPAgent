@@ -23,9 +23,9 @@ def check_remote_env() -> dict:
         return {"status": "error", "message": f"SSH 连接失败: {e}"}
 
     result: dict = {}
-    era5_dir = getattr(srv.paths, "era5_dir", "/home/zuofengtao/Build_WRF/data/ERA5")
-    wps_dir = getattr(srv.paths, "wps_dir", "/home/zuofengtao/Build_WRF/WPS")
-    wrf_run = getattr(srv.paths, "wrf_run_dir", "/home/zuofengtao/Build_WRF/WRF/test/em_real")
+    era5_dir = getattr(srv.paths, "era5_dir", "/home/user/Build_WRF/data/ERA5")
+    wps_dir = getattr(srv.paths, "wps_dir", "/home/user/Build_WRF/WPS")
+    wrf_run = getattr(srv.paths, "wrf_run_dir", "/home/user/Build_WRF/WRF/test/em_real")
 
     # ── 1. ERA5 数据文件 + 带超时的 CDO 操作（仅采样 3 个文件） ──
     _, files_out, _ = exe.execute(f"ls -lh {era5_dir}/ 2>/dev/null")
@@ -65,6 +65,13 @@ def check_remote_env() -> dict:
         era5_info["detected_interval_seconds"] = _detect_interval(ts_out.strip())
 
     result["era5_data"] = era5_info
+    result["software"] = _detect_software_versions(exe, wps_dir, wrf_run)
+    result["paths"] = {
+        "wps_dir": wps_dir,
+        "wrf_run_dir": wrf_run,
+        "era5_dir": era5_dir,
+        "geog_data_path": getattr(srv.paths, "wps_geog_dir", ""),
+    }
 
     # ── 2-6. VTable + WPS + WRF + 磁盘 + 环境变量（合并为 2 次调用） ──
 
@@ -103,6 +110,11 @@ def check_remote_env() -> dict:
     # ── 摘要 ──
     summary_parts = []
     summary_parts.append(f"ERA5: {result['era5_data']['total_files']} files")
+    versions = result.get("software", {})
+    summary_parts.append(
+        f"WRF={versions.get('wrf_version', 'unknown')}, "
+        f"WPS={versions.get('wps_version', 'unknown')}"
+    )
     if result['era5_data'].get('detected_interval_seconds'):
         inv = result['era5_data']['detected_interval_seconds']
         summary_parts.append(f"interval={inv}s ({inv//3600}h)")
@@ -143,7 +155,7 @@ def _connect() -> tuple:
     server_cfg = raw.get("server", {})
     wrf_cfg = raw.get("wrf", {})
     data_cfg = raw.get("data", {})
-    wrf_home = wrf_cfg.get("home", "/home/zuofengtao/Build_WRF")
+    wrf_home = wrf_cfg.get("home", "/home/user/Build_WRF")
     wps_sub = wrf_cfg.get("wps_dir", "WPS")
     wrf_run_sub = wrf_cfg.get("wrf_run_dir", "WRF/test/em_real")
 
@@ -160,7 +172,31 @@ def _connect() -> tuple:
     srv.paths.wps_dir = f"{wrf_home}/{wps_sub}"
     srv.paths.wrf_run_dir = f"{wrf_home}/{wrf_run_sub}"
     srv.paths.era5_dir = data_cfg.get("remote_path", f"{wrf_home}/data/ERA5")
+    srv.paths.wps_geog_dir = wrf_cfg.get("wps_geog_dir", "")
     return exe, srv
+
+
+def _detect_software_versions(exe, wps_dir: str, wrf_run: str) -> dict:
+    """读取远程源码仓库标签，作为 namelist 参数版本判断的依据。"""
+    command = (
+        "echo '===WPS_VERSION==='; "
+        f"git -C '{wps_dir}' describe --tags --always 2>/dev/null || echo unknown; "
+        "echo '===WRF_VERSION==='; "
+        f"git -C '{wrf_run}/../..' describe --tags --always 2>/dev/null || echo unknown"
+    )
+    _, output, _ = exe.execute(command, timeout=15)
+    versions = {"wps_version": "unknown", "wrf_version": "unknown"}
+    section = ""
+    for raw_line in output.splitlines():
+        line = raw_line.strip()
+        if line == "===WPS_VERSION===":
+            section = "wps_version"
+        elif line == "===WRF_VERSION===":
+            section = "wrf_version"
+        elif section and line:
+            versions[section] = line
+            section = ""
+    return versions
 
 
 def _detect_levels(exe, era5_dir: str, grib_files: list[str]) -> str:

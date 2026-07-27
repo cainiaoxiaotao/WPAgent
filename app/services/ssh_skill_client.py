@@ -17,10 +17,30 @@ from __future__ import annotations
 import os
 import socket
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import paramiko
+
+from agent.output import info
+
+
+def _remote_target(username: str, host: str) -> str:
+    """Format the remote identity without exposing authentication secrets."""
+    return f"{username or 'unknown'}@{host or 'unknown'}"
+
+
+def _remote_port(port: int) -> str:
+    """Only show the SSH port when it differs from the default port."""
+    return f" port={port}" if port != 22 else ""
+
+
+def _load_ssh_config(path: Path) -> paramiko.SSHConfig:
+    """按 UTF-8 读取 SSH config，避免 Windows 本地编码破坏中文注释。"""
+    ssh_config = paramiko.SSHConfig()
+    with path.open("r", encoding="utf-8-sig") as stream:
+        ssh_config.parse(stream)
+    return ssh_config
 
 
 class SshSkillClient:
@@ -42,6 +62,7 @@ class SshSkillClient:
         self._sftp: paramiko.SFTPClient | None = None
         self._env = ""  # prepended to every command
         self._reconnect_attempts = 2
+        self._last_transfer_error = ""
 
     # ── 属性 ──────────────────────────────────────────────────────────────
 
@@ -56,6 +77,11 @@ class SshSkillClient:
     @property
     def cwd(self) -> str:
         return self._cwd
+
+    @property
+    def last_transfer_error(self) -> str:
+        """Return the latest upload/download error for caller diagnostics."""
+        return self._last_transfer_error
 
     # ── 连接管理 ──────────────────────────────────────────────────────────
 
@@ -90,10 +116,22 @@ class SshSkillClient:
         self._username = username
         self._alias = host
 
-        self._connect_paramiko(hostname=host, port=port, username=username)
-        self._detect_home()
-        self._connected = True
-        self._cwd = self._home_dir
+        target = _remote_target(username, host)
+        try:
+            self._connect_paramiko(hostname=host, port=port, username=username)
+            self._detect_home()
+            self._connected = True
+            self._cwd = self._home_dir
+        except Exception as exc:
+            info(
+                f"[REMOTE] action=connect target={target}{_remote_port(port)} "
+                f"status=failed error={str(exc)!r}"
+            )
+            raise
+        info(
+            f"[REMOTE] action=connect target={target}{_remote_port(port)} "
+            "status=success"
+        )
         return self.status()
 
     def connect_with_alias(self, alias: str) -> dict[str, Any]:
@@ -110,7 +148,7 @@ class SshSkillClient:
             raise RuntimeError(f"SSH 配置文件不存在: {ssh_config_path}")
 
         try:
-            ssh_config = paramiko.SSHConfig.from_path(str(ssh_config_path))
+            ssh_config = _load_ssh_config(ssh_config_path)
             cfg = ssh_config.lookup(alias)
         except Exception as e:
             raise RuntimeError(f"无法读取 SSH 配置 '{alias}': {e}")
@@ -143,26 +181,33 @@ class SshSkillClient:
             connect_kwargs["look_for_keys"] = True
             connect_kwargs["allow_agent"] = True
 
-        # 建立 Paramiko 连接
-        self._client = paramiko.SSHClient()
-        self._client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        target = _remote_target(username, hostname)
         try:
+            # 建立 Paramiko 连接和 SFTP 通道。
+            self._client = paramiko.SSHClient()
+            self._client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
             self._client.connect(**connect_kwargs)
-        except Exception as e:
-            raise RuntimeError(f"SSH 连接失败 '{alias}': {e}")
-
-        # SFTP 通道
-        self._sftp = self._client.open_sftp()
-
-        # 探测 home 目录
-        self._detect_home()
-
-        self._connected = True
-        self._cwd = self._home_dir
+            self._sftp = self._client.open_sftp()
+            self._detect_home()
+            self._connected = True
+            self._cwd = self._home_dir
+        except Exception as exc:
+            info(
+                f"[REMOTE] action=connect target={target}{_remote_port(port)} "
+                f"alias={alias} status=failed error={str(exc)!r}"
+            )
+            raise RuntimeError(f"SSH 连接失败 '{alias}': {exc}") from exc
+        info(
+            f"[REMOTE] action=connect target={target}{_remote_port(port)} "
+            f"alias={alias} status=success"
+        )
         return self.status()
 
     def disconnect(self) -> None:
         """关闭 SSH 连接。"""
+        was_connected = self._connected
+        target = _remote_target(self._username, self._host)
+        port = self._port
         if self._sftp:
             try:
                 self._sftp.close()
@@ -176,6 +221,11 @@ class SshSkillClient:
                 pass
             self._client = None
         self._connected = False
+        if was_connected:
+            info(
+                f"[REMOTE] action=disconnect target={target}{_remote_port(port)} "
+                "status=success"
+            )
 
     # ── SSH 命令执行 ───────────────────────────────────────────────────────
 
@@ -210,6 +260,30 @@ class SshSkillClient:
 
     # ── 文件传输 ──────────────────────────────────────────────────────────
 
+    def ensure_directory(self, remote_path: str) -> str:
+        """Create an absolute remote directory recursively through SFTP."""
+        self._ensure_connected()
+        self._ensure_sftp()
+        path = PurePosixPath(remote_path)
+        if not path.is_absolute():
+            raise ValueError("remote directory must be an absolute path")
+
+        current = PurePosixPath("/")
+        for part in path.parts:
+            if part == "/":
+                continue
+            current /= part
+            current_text = str(current)
+            try:
+                self._sftp.stat(current_text)
+            except IOError:
+                try:
+                    self._sftp.mkdir(current_text, mode=0o755)
+                except IOError:
+                    # A concurrent creator may have created it after stat().
+                    self._sftp.stat(current_text)
+        return str(path)
+
     def upload_file(self, local: Path, remote_path: str, progress_callback=None) -> bool:
         """上传本地文件到远程路径。
 
@@ -220,10 +294,16 @@ class SshSkillClient:
         """
         self._ensure_connected()
         self._ensure_sftp()
+        self._last_transfer_error = ""
         try:
             self._sftp.put(str(local), remote_path, callback=progress_callback)
             return True
-        except Exception:
+        except Exception as exc:
+            self._last_transfer_error = f"{type(exc).__name__}: {exc}"
+            info(
+                f"[REMOTE] action=upload status=failed remote={remote_path!r} "
+                f"local={str(local)!r} error={self._last_transfer_error!r}"
+            )
             return False
 
     def download_file(self, remote_path: str, local: Path, progress_callback=None) -> bool:
@@ -234,19 +314,59 @@ class SshSkillClient:
             local: 本地目标路径
             progress_callback: 可选进度回调, 签名 callback(transferred, total)
         """
-        self._ensure_connected()
-        self._ensure_sftp()
         local.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            # SFTP 下载加 300s 超时，防止大文件卡死
-            import socket
-            _chan = self._sftp.get_channel()
-            if _chan and _chan.sock:
-                _chan.sock.settimeout(300)
-            self._sftp.get(remote_path, str(local), callback=progress_callback)
-            return True
-        except Exception:
-            return False
+        part_path = local.with_name(local.name + ".part")
+        self._last_transfer_error = ""
+        errors: list[str] = []
+
+        for attempt in range(1, 4):
+            try:
+                if attempt > 1:
+                    self._reconnect()
+                self._ensure_connected()
+                self._ensure_sftp()
+                remote_size = int(self._sftp.stat(remote_path).st_size)
+                if remote_size <= 0:
+                    raise ValueError(f"remote file is empty: {remote_path}")
+
+                if part_path.exists():
+                    part_path.unlink()
+
+                # SFTP 下载加 300s 超时，防止大文件卡死。
+                channel = self._sftp.get_channel()
+                if channel and hasattr(channel, "settimeout"):
+                    channel.settimeout(300)
+                self._sftp.get(remote_path, str(part_path), callback=progress_callback)
+
+                local_size = part_path.stat().st_size if part_path.exists() else 0
+                if local_size != remote_size:
+                    raise IOError(
+                        f"download size mismatch: remote={remote_size}, local={local_size}"
+                    )
+
+                os.replace(part_path, local)
+                info(
+                    f"[REMOTE] action=download status=success remote={remote_path!r} "
+                    f"local={str(local)!r} bytes={remote_size}"
+                )
+                return True
+            except Exception as exc:
+                self._last_transfer_error = f"{type(exc).__name__}: {exc}"
+                errors.append(f"attempt {attempt}: {self._last_transfer_error}")
+                try:
+                    self._sftp = None
+                except Exception:
+                    pass
+                info(
+                    f"[REMOTE] action=download status=failed attempt={attempt} "
+                    f"remote={remote_path!r} local={str(local)!r} "
+                    f"error={self._last_transfer_error!r}"
+                )
+
+        if part_path.exists() and part_path.stat().st_size == 0:
+            part_path.unlink()
+        self._last_transfer_error = "; ".join(errors)
+        return False
 
     def upload_directory(self, local_dir: Path, remote_dir: str) -> bool:
         """递归上传整个目录。"""

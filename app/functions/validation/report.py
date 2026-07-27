@@ -32,6 +32,12 @@ def build_report(
         JSON string 格式的报告
     """
     failed = [r for r in check_results if not r.get("passed", True)]
+    scale_mismatch_failed = [
+        r for r in failed
+        if r.get("plausibility") == "scale_mismatch"
+        or r.get("metrics", {}).get("scale_mismatch")
+        or r.get("details", {}).get("scale_context", {}).get("scale_mismatch")
+    ]
 
     # 构建人类可读摘要
     passed_count = sum(1 for r in check_results if r.get("passed", True))
@@ -56,8 +62,13 @@ def build_report(
         plausible = sum(1 for r in check_results if r.get("plausibility") == "plausible")
         questionable = sum(1 for r in check_results if r.get("plausibility") == "questionable")
         implausible = sum(1 for r in check_results if r.get("plausibility") == "implausible")
+        scale_mismatch = sum(1 for r in check_results if r.get("plausibility") == "scale_mismatch")
 
-        if overall_passed and implausible == 0 and questionable == 0:
+        if scale_mismatch:
+            fail_msgs = [f"{f['check_name']}: {f.get('message', '')}" for f in scale_mismatch_failed[:5]]
+            summary = (f"[INCOMPLETE] L3 交叉验证需要尺度处理: {scale_mismatch} 项 scale_mismatch, "
+                       f"{implausible} 项 implausible\n  - " + "\n  - ".join(fail_msgs))
+        elif overall_passed and implausible == 0 and questionable == 0:
             summary = f"[PASS] L3 交叉验证通过: {plausible}/{total_count} plausible"
         elif overall_passed:
             summary = (f"[PASS] L3 交叉验证: {plausible} plausible, {questionable} questionable"
@@ -86,8 +97,12 @@ def build_report(
                 **r["fix"],
             })
 
+    report_status = "ok" if overall_passed else "failed"
+    if level == 3 and scale_mismatch_failed:
+        report_status = "incomplete"
+
     report = {
-        "status": "ok" if overall_passed else "failed",
+        "status": report_status,
         # ── 元信息 ──
         "level": level,
         "stage": stage,
@@ -118,12 +133,30 @@ def build_report(
         plausible = sum(1 for r in check_results if r.get("plausibility") == "plausible")
         questionable = sum(1 for r in check_results if r.get("plausibility") == "questionable")
         implausible = sum(1 for r in check_results if r.get("plausibility") == "implausible")
+        scale_mismatch = sum(1 for r in check_results if r.get("plausibility") == "scale_mismatch")
         report["plausibility"] = {
             "plausible": plausible,
             "questionable": questionable,
             "implausible": implausible,
+            "scale_mismatch": scale_mismatch,
         }
-        report["diagnosis"]["conclusion"] = _l2_conclusion(plausible, questionable, implausible)
+        if level == 3 and scale_mismatch:
+            report["diagnosis"]["conclusion"] = (
+                f"验证未完成: {scale_mismatch} 项存在尺度不匹配，"
+                "需要换用匹配尺度的 domain、聚合后对比或 L4 专项验证。"
+            )
+            report["diagnosis"]["needs_human"] = False
+            report["diagnosis"]["suggested_fixes"] = [{
+                "check_name": "scale_mismatch",
+                "diagnosis": "WRF 输出与参考数据分辨率差异过大，直接阈值比较不成立。",
+                "actions": [
+                    "选择与 ERA5 分辨率更接近的 WRF 外层 domain 重新做 L3。",
+                    "将高分辨率 WRF 输出聚合到参考数据代表尺度后再比较。",
+                    "对 1 km 细网格使用雷达、站点或自定义 L4 验证作为主证据。",
+                ],
+            }]
+        else:
+            report["diagnosis"]["conclusion"] = _l2_conclusion(plausible, questionable, implausible)
 
         # L3 附加 metrics 汇总
         if level == 3:
@@ -138,7 +171,7 @@ def build_report(
         report["extra"] = extra
 
     # 如果没有可用的修复方案, 标记 needs_human
-    if failed and not all_fixes:
+    if failed and not all_fixes and not (level == 3 and scale_mismatch_failed):
         report["diagnosis"]["needs_human"] = True
         report["diagnosis"]["suggested_fixes"] = None
 

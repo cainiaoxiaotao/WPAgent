@@ -93,7 +93,7 @@ _FIX_RULES = [
         "fix": {
             "tool": "run_palm",
             "params": {},
-            "reason": "PALM trial 目录无 .nc 输出文件。请检查 palm_stdout.log 和 RUN_CONTROL 了解执行状态。常见原因: namelist 配置错误、磁盘空间不足、MPI 进程数不匹配。",
+            "reason": "PALM SoftwareRun 的 OUTPUT 目录无 .nc 文件。请检查 MONITORING 下的 palmrun 和 RUN_CONTROL 日志。常见原因包括 namelist、driver、磁盘或 MPI 配置问题。",
             "confidence": "high",
         },
     },
@@ -108,12 +108,12 @@ _FIX_RULES = [
         },
     },
     {
-        "match": "palm:palm_log_signal:run_control_signals",
-        "label": "PALM RUN_CONTROL 异常",
+        "match": "palm:palm_log_signal:确定性崩溃信号",
+        "label": "PALM 日志确认崩溃",
         "fix": {
             "tool": "check_palm_job",
             "params": {},
-            "reason": "RUN_CONTROL 中发现异常信号。请先检查作业状态，查看 RUN_CONTROL 尾部了解具体错误位置。",
+            "reason": "MONITORING 日志中发现确定性崩溃信号。请加载 recovery-management，并用 diagnose_palm_log 读取当前 SoftwareRun 日志。",
             "confidence": "high",
         },
     },
@@ -123,7 +123,7 @@ _FIX_RULES = [
         "fix": {
             "tool": "run_palm",
             "params": {},
-            "reason": ".nc 文件无法被 ncdump 读取。可能是磁盘写入问题。建议检查 palm_stdout.log 后重新运行。",
+            "reason": ".nc 文件无法被 ncdump 读取。可能是写入未完成或文件损坏，建议检查当前 SoftwareRun 的 MONITORING 日志后再决定是否重试。",
             "confidence": "high",
         },
     },

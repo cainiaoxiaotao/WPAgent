@@ -8,9 +8,357 @@
 
 from __future__ import annotations
 
+from math import asin, cos, radians, sin, sqrt
+from typing import Any
+
 from pyproj import Proj
 
 EARTH_RADIUS = 6370000  # WRF 使用的球体地球半径 (m)
+
+
+def normalize_domain_requirement(
+    requirement: dict[str, Any] | None,
+    *,
+    max_dom: int | None = None,
+) -> dict[str, Any] | None:
+    """校验并标准化 SimulationCase 中的结构化 domain 空间要求。"""
+    if requirement is None:
+        return None
+    if not isinstance(requirement, dict):
+        raise ValueError("domain_requirement 必须是 JSON 对象。")
+
+    mode = str(requirement.get("mode") or "center").strip().lower()
+    if mode not in {"center", "coverage"}:
+        raise ValueError("domain_requirement.mode 只能是 center 或 coverage。")
+
+    raw_domain = requirement.get("target_domain", max_dom)
+    if isinstance(raw_domain, str):
+        raw_domain = raw_domain.strip().lower()
+        if raw_domain.startswith("d"):
+            raw_domain = raw_domain[1:]
+    try:
+        target_domain = int(raw_domain)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("domain_requirement.target_domain 必须是 d04 或 4 这类 domain 编号。") from exc
+    if target_domain < 1:
+        raise ValueError("domain_requirement.target_domain 必须大于或等于 1。")
+    if max_dom is not None and target_domain > max_dom:
+        raise ValueError(
+            f"domain_requirement.target_domain={target_domain} 不在 1..{max_dom} 范围内。"
+        )
+
+    try:
+        latitude = float(requirement["latitude"])
+        longitude = float(requirement["longitude"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("domain_requirement 必须提供数值 latitude 和 longitude。") from exc
+    if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
+        raise ValueError("domain_requirement 的经纬度超出有效范围。")
+
+    normalized: dict[str, Any] = {
+        "target_domain": target_domain,
+        "mode": mode,
+        "latitude": latitude,
+        "longitude": longitude,
+    }
+    optional_fields = {
+        "tolerance_km": 0.0,
+        "min_edge_buffer_km": 0.0,
+    }
+    for field, minimum in optional_fields.items():
+        if field not in requirement:
+            continue
+        try:
+            value = float(requirement[field])
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"domain_requirement.{field} 必须是数值。") from exc
+        if value < minimum:
+            raise ValueError(f"domain_requirement.{field} 不能小于 {minimum:g}。")
+        normalized[field] = value
+    return normalized
+
+
+def haversine_distance_km(
+    latitude_a: float,
+    longitude_a: float,
+    latitude_b: float,
+    longitude_b: float,
+) -> float:
+    """计算两个经纬度点之间的球面距离。"""
+    lat_a, lat_b = radians(latitude_a), radians(latitude_b)
+    delta_lat = lat_b - lat_a
+    delta_lon = radians(longitude_b - longitude_a)
+    value = (
+        sin(delta_lat / 2.0) ** 2
+        + cos(lat_a) * cos(lat_b) * sin(delta_lon / 2.0) ** 2
+    )
+    return 2.0 * (EARTH_RADIUS / 1000.0) * asin(min(1.0, sqrt(value)))
+
+
+def _number_list(value: Any, count: int, field: str) -> list[float]:
+    """把 namelist 单值或数组转换为指定长度的浮点数组。"""
+    values = value if isinstance(value, list) else [value]
+    if len(values) != count:
+        raise ValueError(f"{field} 必须包含 {count} 个值。")
+    try:
+        return [float(item) for item in values]
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{field} 必须全部是数值。") from exc
+
+
+def _single_number(value: Any, field: str) -> float:
+    """读取 namelist 中应为单值的数值参数。"""
+    values = value if isinstance(value, list) else [value]
+    try:
+        return float(values[0])
+    except (IndexError, TypeError, ValueError) as exc:
+        raise ValueError(f"{field} 必须提供数值。") from exc
+
+
+def calculate_domain_geometries(
+    geogrid: dict[str, Any],
+    max_dom: int,
+) -> list[dict[str, Any]]:
+    """根据 WPS 嵌套参数计算每个 domain 的实际投影范围和中心经纬度。"""
+    map_proj = str(geogrid.get("map_proj") or "").strip().lower()
+    if map_proj not in {"lambert", "lambert_conformal", "lcc"}:
+        raise ValueError(
+            "当前确定性空间校验仅支持 Lambert 投影；"
+            f"本次 map_proj={map_proj or 'missing'}。"
+        )
+
+    parent_ids = [int(item) for item in _number_list(geogrid.get("parent_id"), max_dom, "parent_id")]
+    ratios = [int(item) for item in _number_list(
+        geogrid.get("parent_grid_ratio"), max_dom, "parent_grid_ratio"
+    )]
+    i_starts = [int(item) for item in _number_list(
+        geogrid.get("i_parent_start"), max_dom, "i_parent_start"
+    )]
+    j_starts = [int(item) for item in _number_list(
+        geogrid.get("j_parent_start"), max_dom, "j_parent_start"
+    )]
+    e_we = [int(item) for item in _number_list(geogrid.get("e_we"), max_dom, "e_we")]
+    e_sn = [int(item) for item in _number_list(geogrid.get("e_sn"), max_dom, "e_sn")]
+    dx = _single_number(geogrid.get("dx"), "dx")
+    dy = _single_number(geogrid.get("dy"), "dy")
+    ref_lat = _single_number(geogrid.get("ref_lat"), "ref_lat")
+    ref_lon = _single_number(geogrid.get("ref_lon"), "ref_lon")
+    truelat1 = _single_number(geogrid.get("truelat1"), "truelat1")
+    truelat2 = _single_number(geogrid.get("truelat2", truelat1), "truelat2")
+    stand_lon = _single_number(geogrid.get("stand_lon", ref_lon), "stand_lon")
+    proj = make_lcc_projection(ref_lat, ref_lon, truelat1, truelat2, stand_lon)
+    ref_x, ref_y = proj(ref_lon, ref_lat)
+
+    geometries: list[dict[str, Any]] = []
+    for index in range(max_dom):
+        if index == 0:
+            domain_dx, domain_dy = dx, dy
+            sw_x = ref_x - (e_we[index] - 1) * domain_dx / 2.0
+            sw_y = ref_y - (e_sn[index] - 1) * domain_dy / 2.0
+        else:
+            parent_index = parent_ids[index] - 1
+            if parent_index < 0 or parent_index >= index:
+                raise ValueError(f"d{index + 1:02d} 的 parent_id 无效。")
+            ratio = ratios[index]
+            if ratio <= 1:
+                raise ValueError(f"d{index + 1:02d} 的 parent_grid_ratio 必须大于 1。")
+            parent = geometries[parent_index]
+            domain_dx = parent["dx_m"] / ratio
+            domain_dy = parent["dy_m"] / ratio
+            sw_x = parent["sw_x_m"] + (i_starts[index] - 1) * parent["dx_m"]
+            sw_y = parent["sw_y_m"] + (j_starts[index] - 1) * parent["dy_m"]
+
+        ne_x = sw_x + (e_we[index] - 1) * domain_dx
+        ne_y = sw_y + (e_sn[index] - 1) * domain_dy
+        center_x = (sw_x + ne_x) / 2.0
+        center_y = (sw_y + ne_y) / 2.0
+        center_lon, center_lat = proj(center_x, center_y, inverse=True)
+        sw_lon, sw_lat = proj(sw_x, sw_y, inverse=True)
+        ne_lon, ne_lat = proj(ne_x, ne_y, inverse=True)
+        geometries.append({
+            "domain": index + 1,
+            "parent_id": parent_ids[index],
+            "dx_m": domain_dx,
+            "dy_m": domain_dy,
+            "sw_x_m": sw_x,
+            "sw_y_m": sw_y,
+            "ne_x_m": ne_x,
+            "ne_y_m": ne_y,
+            "center_latitude": center_lat,
+            "center_longitude": center_lon,
+            "southwest": {"latitude": sw_lat, "longitude": sw_lon},
+            "northeast": {"latitude": ne_lat, "longitude": ne_lon},
+            "i_parent_start": i_starts[index],
+            "j_parent_start": j_starts[index],
+            "e_we": e_we[index],
+            "e_sn": e_sn[index],
+        })
+    return geometries
+
+
+def _suggest_starts_for_shared_center(
+    geogrid: dict[str, Any],
+    max_dom: int,
+    target_latitude: float,
+    target_longitude: float,
+) -> tuple[list[int], list[int]]:
+    """计算所有嵌套域共享目标中心时的建议起点。"""
+    parent_ids = [int(item) for item in _number_list(geogrid.get("parent_id"), max_dom, "parent_id")]
+    ratios = [int(item) for item in _number_list(
+        geogrid.get("parent_grid_ratio"), max_dom, "parent_grid_ratio"
+    )]
+    e_we = [int(item) for item in _number_list(geogrid.get("e_we"), max_dom, "e_we")]
+    e_sn = [int(item) for item in _number_list(geogrid.get("e_sn"), max_dom, "e_sn")]
+    dx = _single_number(geogrid.get("dx"), "dx")
+    dy = _single_number(geogrid.get("dy"), "dy")
+    ref_lat = _single_number(geogrid.get("ref_lat"), "ref_lat")
+    ref_lon = _single_number(geogrid.get("ref_lon"), "ref_lon")
+    truelat1 = _single_number(geogrid.get("truelat1"), "truelat1")
+    truelat2 = _single_number(geogrid.get("truelat2", truelat1), "truelat2")
+    stand_lon = _single_number(geogrid.get("stand_lon", ref_lon), "stand_lon")
+    proj = make_lcc_projection(ref_lat, ref_lon, truelat1, truelat2, stand_lon)
+    ref_x, ref_y = proj(ref_lon, ref_lat)
+    target_x, target_y = proj(target_longitude, target_latitude)
+
+    starts_i = [1] * max_dom
+    starts_j = [1] * max_dom
+    proposed: list[dict[str, float]] = []
+    for index in range(max_dom):
+        if index == 0:
+            domain_dx, domain_dy = dx, dy
+            sw_x = ref_x - (e_we[index] - 1) * dx / 2.0
+            sw_y = ref_y - (e_sn[index] - 1) * dy / 2.0
+        else:
+            parent_index = parent_ids[index] - 1
+            parent = proposed[parent_index]
+            ratio = ratios[index]
+            domain_dx = parent["dx_m"] / ratio
+            domain_dy = parent["dy_m"] / ratio
+            half_width_parent = (e_we[index] - 1) / (2.0 * ratio)
+            half_height_parent = (e_sn[index] - 1) / (2.0 * ratio)
+            starts_i[index] = round(
+                (target_x - parent["sw_x_m"]) / parent["dx_m"] - half_width_parent
+            ) + 1
+            starts_j[index] = round(
+                (target_y - parent["sw_y_m"]) / parent["dy_m"] - half_height_parent
+            ) + 1
+            sw_x = parent["sw_x_m"] + (starts_i[index] - 1) * parent["dx_m"]
+            sw_y = parent["sw_y_m"] + (starts_j[index] - 1) * parent["dy_m"]
+        proposed.append({
+            "dx_m": domain_dx,
+            "dy_m": domain_dy,
+            "sw_x_m": sw_x,
+            "sw_y_m": sw_y,
+        })
+    return starts_i, starts_j
+
+
+def validate_domain_requirement(
+    geogrid: dict[str, Any],
+    max_dom: int,
+    requirement: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    """确定性校验指定 domain 的中心或覆盖范围是否满足案例目标。"""
+    normalized = normalize_domain_requirement(requirement, max_dom=max_dom)
+    if normalized is None:
+        return None
+    geometries = calculate_domain_geometries(geogrid, max_dom)
+    target = geometries[normalized["target_domain"] - 1]
+    target_x, target_y = make_lcc_projection(
+        _single_number(geogrid.get("ref_lat"), "ref_lat"),
+        _single_number(geogrid.get("ref_lon"), "ref_lon"),
+        _single_number(geogrid.get("truelat1"), "truelat1"),
+        _single_number(geogrid.get("truelat2", geogrid.get("truelat1")), "truelat2"),
+        _single_number(geogrid.get("stand_lon", geogrid.get("ref_lon")), "stand_lon"),
+    )(normalized["longitude"], normalized["latitude"])
+    geodesic_offset_km = haversine_distance_km(
+        normalized["latitude"],
+        normalized["longitude"],
+        target["center_latitude"],
+        target["center_longitude"],
+    )
+    center_x = (target["sw_x_m"] + target["ne_x_m"]) / 2.0
+    center_y = (target["sw_y_m"] + target["ne_y_m"]) / 2.0
+    offset_km = sqrt(
+        (target_x - center_x) ** 2 + (target_y - center_y) ** 2
+    ) / 1000.0
+    suggested_i, suggested_j = _suggest_starts_for_shared_center(
+        geogrid,
+        max_dom,
+        normalized["latitude"],
+        normalized["longitude"],
+    )
+    actual_i = [item["i_parent_start"] for item in geometries]
+    actual_j = [item["j_parent_start"] for item in geometries]
+    optimal_integer_position = actual_i == suggested_i and actual_j == suggested_j
+    requested_tolerance_km = normalized.get("tolerance_km")
+    default_tolerance_km = 2.0
+    discretization_tolerance_km = 0.0
+    if normalized["target_domain"] > 1:
+        parent = geometries[target["parent_id"] - 1]
+        discretization_tolerance_km = (
+            sqrt(parent["dx_m"] ** 2 + parent["dy_m"] ** 2) / 2000.0
+        )
+    tolerance_km = (
+        float(requested_tolerance_km)
+        if requested_tolerance_km is not None
+        else max(
+            default_tolerance_km,
+            discretization_tolerance_km
+            if optimal_integer_position
+            else default_tolerance_km,
+        )
+    )
+    tolerance_adjusted = (
+        requested_tolerance_km is None
+        and optimal_integer_position
+        and tolerance_km > default_tolerance_km
+        and offset_km > default_tolerance_km
+    )
+    inside = (
+        target["sw_x_m"] <= target_x <= target["ne_x_m"]
+        and target["sw_y_m"] <= target_y <= target["ne_y_m"]
+    )
+    edge_buffer_km = min(
+        target_x - target["sw_x_m"],
+        target["ne_x_m"] - target_x,
+        target_y - target["sw_y_m"],
+        target["ne_y_m"] - target_y,
+    ) / 1000.0
+    min_edge_buffer_km = normalized.get("min_edge_buffer_km", 0.0)
+    passed = (
+        offset_km <= tolerance_km + 1e-9
+        if normalized["mode"] == "center"
+        else inside and edge_buffer_km >= min_edge_buffer_km
+    )
+    return {
+        "passed": passed,
+        "mode": normalized["mode"],
+        "target_domain": f"d{normalized['target_domain']:02d}",
+        "target": {
+            "latitude": normalized["latitude"],
+            "longitude": normalized["longitude"],
+        },
+        "actual_center": {
+            "latitude": target["center_latitude"],
+            "longitude": target["center_longitude"],
+        },
+        "offset_km": offset_km,
+        "geodesic_offset_km": geodesic_offset_km,
+        "tolerance_km": tolerance_km,
+        "requested_tolerance_km": requested_tolerance_km,
+        "default_tolerance_km": default_tolerance_km,
+        "discretization_tolerance_km": discretization_tolerance_km,
+        "tolerance_adjusted": tolerance_adjusted,
+        "optimal_integer_position": optimal_integer_position,
+        "target_inside_domain": inside,
+        "edge_buffer_km": edge_buffer_km,
+        "min_edge_buffer_km": min_edge_buffer_km,
+        "actual_i_parent_start": actual_i,
+        "actual_j_parent_start": actual_j,
+        "suggested_i_parent_start": suggested_i,
+        "suggested_j_parent_start": suggested_j,
+    }
 
 
 def make_lcc_projection(

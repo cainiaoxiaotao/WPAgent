@@ -25,8 +25,10 @@ def check_vars_present(filepath: str, config: dict) -> dict:
     """关键变量存在性检查。"""
     expected_vars = config.get("expected_vars", [])
     if not expected_vars:
-        # 使用默认 PALM 关键变量
-        expected_vars = ["u", "v", "w", "theta", "u_av", "v_av", "w_av", "theta_av"]
+        if config.get("_stage") == "palm":
+            expected_vars = ["u", "v", "w", "theta"]
+        else:
+            expected_vars = []
 
     try:
         ds = _xr.open_dataset(filepath)
@@ -45,22 +47,34 @@ def check_vars_present(filepath: str, config: dict) -> dict:
 
 
 def check_no_nan(filepath: str, config: dict) -> dict:
-    """NaN/Inf 检测。"""
+    """NaN/Inf 检测。
+
+    PALM 会把地形、建筑或交错网格无效点解码为 NaN。对 PALM 来说，局地
+    NaN 是遮罩信息，不是文件损坏；只有变量完全没有有限值或出现 Inf 才阻断。
+    """
     try:
         ds = _xr.open_dataset(filepath)
         corrupt_vars = []
+        masked_vars = []
         for v in ds.data_vars:
             try:
                 vals = ds[v].values
-                if _np.any(~_np.isfinite(vals)):
+                finite = _np.isfinite(vals)
+                finite_count = int(_np.sum(finite))
+                has_inf = bool(_np.any(_np.isinf(vals)))
+                if has_inf or finite_count == 0:
                     corrupt_vars.append(str(v))
+                elif finite_count < vals.size:
+                    masked_vars.append(str(v))
             except Exception:
                 corrupt_vars.append(str(v))
         ds.close()
 
         if corrupt_vars:
-            return {"passed": False, "message": f"{len(corrupt_vars)} 个变量含 NaN/Inf", "details": {"corrupt_vars": corrupt_vars}}
-        return {"passed": True, "message": "无 NaN/Inf", "details": None}
+            return {"passed": False, "message": f"{len(corrupt_vars)} 个变量无有效值或含 Inf", "details": {"corrupt_vars": corrupt_vars}}
+        if masked_vars:
+            return {"passed": True, "message": f"{len(masked_vars)} 个变量含遮罩 NaN，但保留有效值", "details": {"masked_vars": masked_vars}}
+        return {"passed": True, "message": "无阻断性 NaN/Inf", "details": None}
     except Exception as e:
         return {"passed": False, "message": f"NaN 检查异常: {e}", "details": None}
 

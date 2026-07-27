@@ -79,7 +79,7 @@ def _connect():
 
     ssh_alias = cfg.get("server", {}).get("ssh_alias", "wrf-server")
     exe = get_shared_client(ssh_alias)
-    wrf_home = cfg.get("wrf", {}).get("home", "/home/zuofengtao/Build_WRF")
+    wrf_home = cfg.get("wrf", {}).get("home", "/home/user/Build_WRF")
     nc_lib = f"{wrf_home}/LIBRARIES/netcdf/lib"
     mp_bin = f"{wrf_home}/LIBRARIES/mpich/bin"
     exe._env = f"export LD_LIBRARY_PATH={nc_lib}:$LD_LIBRARY_PATH && export PATH={mp_bin}:$PATH && "

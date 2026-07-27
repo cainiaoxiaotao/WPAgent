@@ -268,6 +268,15 @@ def _summarize_generate_namelist(result: dict) -> str:
     return " | ".join(parts)
 
 
+def _summarize_save_namelist_config(result: dict) -> str:
+    """save_namelist_config 摘要。"""
+    if result.get("status") == "failed":
+        return f"FAIL: {result.get('error', 'unknown')}"
+    wps_version = result.get("wps_config_version_id", "?")
+    wrf_version = result.get("wrf_config_version_id", "?")
+    return f"wps={wps_version} wrf={wrf_version} files=2"
+
+
 def _summarize_run_wrf(result: dict) -> str:
     """run_wrf 摘要"""
     if result.get("status") == "failed":
@@ -281,7 +290,15 @@ def _summarize_run_wrf(result: dict) -> str:
     domains = result.get("domains", [])
     wrfout_count = result.get("wrfout_count", 0)
     phases = result.get("phase_status", {})
-    phase_str = ",".join(f"{k}:{v}" for k, v in sorted(phases.items()))
+    def _compact_status(value: object) -> str:
+        status = str(value).lower()
+        if status in {"succeeded", "completed", "pass", "passed"}:
+            return "ok"
+        if status in {"failed", "error", "crashed", "rejected"}:
+            return "failed"
+        return status or "done"
+
+    phase_str = ",".join(f"{k}:{_compact_status(v)}" for k, v in sorted(phases.items()))
 
     return f"doms={domains} wrfout={wrfout_count} phases=[{phase_str}]"
 
@@ -524,6 +541,20 @@ def _summarize_inspect_palm_output(result: dict) -> str:
     return " ".join(parts)
 
 
+def _summarize_validate_palm_config(result: dict) -> str:
+    """validate_palm_config 摘要。"""
+    if result.get("status") in ("failed", "error"):
+        errors = result.get("errors") or []
+        detail = result.get("error") or (errors[0] if errors else "unknown")
+        return f"FAIL: {str(detail)[:160]}"
+    config = result.get("config_version") or {}
+    return (
+        f"PASS config={config.get('config_version_id', '?')} "
+        f"status={config.get('lifecycle_status', '?')} "
+        f"activated={bool(result.get('activated'))}"
+    )
+
+
 # ── 注册表 ─────────────────────────────────────────────────────────────────
 
 _SUMMARIZERS: dict[str, callable] = {
@@ -535,6 +566,7 @@ _SUMMARIZERS: dict[str, callable] = {
     "inspect_wrfout": _summarize_inspect_wrfout,
     "diagnose_rsl_log": _summarize_diagnose_rsl,
     "generate_namelist": _summarize_generate_namelist,
+    "save_namelist_config": _summarize_save_namelist_config,
     "run_wrf": _summarize_run_wrf,
     "download_trial": _summarize_download_trial,
     "validate_namelist_config": _summarize_validate_namelist,
@@ -551,6 +583,7 @@ _SUMMARIZERS: dict[str, callable] = {
     "diagnose_palm_log": _summarize_diagnose_palm_log,
     "get_qloop_status": _summarize_get_qloop_status,
     # PALM
+    "validate_palm_config": _summarize_validate_palm_config,
     "download_palm_trial": _summarize_download_palm_trial,
     "inspect_palm_output": _summarize_inspect_palm_output,
 }

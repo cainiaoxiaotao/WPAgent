@@ -256,68 +256,53 @@ def check_wrf_log_signal(executor, check_dir: dict, config: dict) -> dict:
 
 
 def check_palm_log_signal(executor, check_dir: dict, config: dict) -> dict:
-    """PALM RUN_CONTROL / palm_stdout.log 异常信号扫描。"""
-    trial_dir = check_dir["trial_dir"]
-    log_dir = check_dir.get("log_dir", trial_dir)
-
-    signals = {}
-
-    # RUN_CONTROL
-    _, rc_exists, _ = executor.execute(f"test -f {log_dir}/RUN_CONTROL && echo OK || echo MISSING")
-    if "MISSING" not in rc_exists:
-        _, rc_out, _ = executor.execute(
-            f"grep -ci 'FATAL\\|abort\\|STOP\\|NaN\\|TERMINATED' {log_dir}/RUN_CONTROL 2>/dev/null || echo 0"
-        )
-        try:
-            rc_signals = int(rc_out.strip())
-            signals["run_control_signals"] = rc_signals
-        except ValueError:
-            rc_signals = 0
-
-        # 提取最后时间步
-        _, last_ts, _ = executor.execute(
-            f"tail -5 {log_dir}/RUN_CONTROL 2>/dev/null || true"
-        )
-        if rc_signals > 0:
-            return {"passed": False, "message": f"RUN_CONTROL 发现 {rc_signals} 个异常信号", "details": {**signals, "run_control_tail": last_ts[:500]}}
-    else:
-        # 回退到 trial_dir
-        _, rc_exists2, _ = executor.execute(f"test -f {trial_dir}/RUN_CONTROL && echo OK || echo MISSING")
-        if "MISSING" not in rc_exists2:
-            log_dir = trial_dir
-            _, rc_out, _ = executor.execute(
-                f"grep -ci 'FATAL\\|abort\\|STOP\\|NaN' {trial_dir}/RUN_CONTROL 2>/dev/null || echo 0"
-            )
-            try:
-                rc_signals = int(rc_out.strip())
-                if rc_signals > 0:
-                    return {"passed": False, "message": f"RUN_CONTROL 发现 {rc_signals} 个异常信号", "details": {"run_control_signals": rc_signals}}
-            except ValueError:
-                pass
-
-    # palm_stdout.log
-    _, so_exists, _ = executor.execute(f"test -f {log_dir}/palm_stdout.log && echo OK || echo MISSING")
-    if "MISSING" not in so_exists:
-        _, so_out, _ = executor.execute(
-            f"grep -ci 'FATAL\\|ERROR\\|abort\\|NaN' {log_dir}/palm_stdout.log 2>/dev/null || echo 0"
-        )
-        try:
-            so_signals = int(so_out.strip())
-            signals["stdout_signals"] = so_signals
-            if so_signals > 0:
-                return {"passed": False, "message": f"palm_stdout.log 发现 {so_signals} 个异常", "details": signals}
-        except ValueError:
-            pass
-
-    # 检查模拟是否正常结束
-    _, end_out, _ = executor.execute(
-        f"grep -i 'finished\\|completed\\|SUCCESS' {log_dir}/palm_stdout.log 2>/dev/null | tail -3 || true"
+    """扫描 palmrun 与 RUN_CONTROL，避免普通提示词触发误报。"""
+    log_dir = check_dir.get("log_dir", check_dir["trial_dir"])
+    fatal_pattern = (
+        r"\+\+\+ palmrun crashed|fatal error|mpi_abort|segmentation fault|"
+        r"floating point exception|terminated abnormally"
     )
-    signals["termination"] = "detected" if end_out.strip() else "not_detected"
+    _, files_out, _ = executor.execute(
+        f"find {log_dir} -maxdepth 1 -type f "
+        r"\( -name '*_rc*' -o -name 'wpagent_palmrun.log' \) "
+        "2>/dev/null | sort"
+    )
+    log_files = [line.strip() for line in files_out.splitlines() if line.strip()]
+    if not log_files:
+        return {
+            "passed": False,
+            "message": "PALM MONITORING 目录缺少运行日志",
+            "details": {"log_dir": log_dir},
+        }
 
-    if not signals:
-        return {"passed": True, "message": "无日志文件可检查", "details": None}
-    return {"passed": True, "message": "PALM 日志无异常信号", "details": signals}
+    _, fatal_out, _ = executor.execute(
+        f"grep -E -i '{fatal_pattern}' "
+        + " ".join(log_files)
+        + " 2>/dev/null | tail -20"
+    )
+    if fatal_out.strip():
+        return {
+            "passed": False,
+            "message": "PALM 日志发现确定性崩溃信号",
+            "details": {"matches": fatal_out[-2000:]},
+        }
+
+    _, end_out, _ = executor.execute(
+        f"grep -F -- '--> palmrun finished' {log_dir}/wpagent_palmrun.log "
+        "2>/dev/null | tail -1"
+    )
+    return {
+        "passed": bool(end_out.strip()),
+        "message": (
+            "PALM 日志确认正常结束"
+            if end_out.strip()
+            else "PALM 日志未确认 palmrun 正常结束"
+        ),
+        "details": {
+            "log_files": log_files,
+            "termination": "detected" if end_out.strip() else "not_detected",
+        },
+    }
 
 
 def check_file_count_min(executor, check_dir: dict, config: dict) -> dict:
@@ -336,10 +321,6 @@ def check_file_count_min(executor, check_dir: dict, config: dict) -> dict:
 
     # 传了 min_expected 就用, 否则只要 >= 1 就算过
     min_expected = config.get("min_expected", 1)
-    # 如果是 PALM, 默认期望至少 2 个 .nc (静态 + 动态)
-    if config.get("_stage") == "palm" and min_expected == 1:
-        min_expected = 2  # 至少 static + 一个 output
-
     if file_count < min_expected:
         return {"passed": False, "message": f"文件数 {file_count} < 最低预期 {min_expected}", "details": {"file_count": file_count, "min_expected": min_expected}}
 

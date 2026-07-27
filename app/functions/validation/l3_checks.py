@@ -54,6 +54,146 @@ def _find_var(ds: xr.Dataset, candidates: list[str]) -> str | None:
     return None
 
 
+def _safe_float(value) -> float | None:
+    """把 NetCDF 属性或坐标值安全转换为 float。"""
+    try:
+        arr = np.asarray(value)
+        if arr.size == 0:
+            return None
+        result = float(arr.ravel()[0])
+        if np.isfinite(result):
+            return result
+    except Exception:
+        return None
+    return None
+
+
+def _wrf_horizontal_resolution_km(ds_wrf: xr.Dataset) -> float | None:
+    """读取 WRF 水平网格分辨率，优先使用全局属性 DX/DY。"""
+    dx = _safe_float(ds_wrf.attrs.get("DX"))
+    dy = _safe_float(ds_wrf.attrs.get("DY"))
+    values = [v / 1000.0 for v in (dx, dy) if v and v > 0]
+    if values:
+        return float(np.nanmean(values))
+
+    lat_name = _find_var(ds_wrf, ["XLAT", "lat", "latitude"])
+    lon_name = _find_var(ds_wrf, ["XLONG", "lon", "longitude"])
+    if not lat_name or not lon_name:
+        return None
+
+    try:
+        lat = ds_wrf[lat_name]
+        lon = ds_wrf[lon_name]
+        if "Time" in lat.dims:
+            lat = lat.isel(Time=0)
+        if "Time" in lon.dims:
+            lon = lon.isel(Time=0)
+        lat_vals = np.asarray(lat.values, dtype=float)
+        lon_vals = np.asarray(lon.values, dtype=float)
+        lat_step = np.nanmedian(np.abs(np.diff(lat_vals, axis=0))) * 111.32
+        mid_lat = float(np.nanmedian(lat_vals))
+        lon_step = (
+            np.nanmedian(np.abs(np.diff(lon_vals, axis=-1)))
+            * 111.32
+            * max(np.cos(np.deg2rad(mid_lat)), 0.01)
+        )
+        values = [v for v in (lat_step, lon_step) if np.isfinite(v) and v > 0]
+        return float(np.nanmean(values)) if values else None
+    except Exception:
+        return None
+
+
+def _find_coord(ds: xr.Dataset, candidates: list[str]) -> str | None:
+    """查找 Dataset 的坐标或变量名。"""
+    for name in candidates:
+        if name in ds.coords or name in ds.variables:
+            return name
+    return None
+
+
+def _reference_horizontal_resolution_km(ds_ref: xr.Dataset) -> float | None:
+    """估算参考数据水平分辨率，支持 ERA5 常见 lat/lon 命名。"""
+    lat_name = _find_coord(ds_ref, ["latitude", "lat", "XLAT"])
+    lon_name = _find_coord(ds_ref, ["longitude", "lon", "XLONG"])
+    if not lat_name or not lon_name:
+        return None
+
+    try:
+        lat = np.asarray(ds_ref[lat_name].values, dtype=float)
+        lon = np.asarray(ds_ref[lon_name].values, dtype=float)
+        lat_flat = lat.ravel()
+        lon_flat = lon.ravel()
+        lat_step_deg = np.nanmedian(np.abs(np.diff(np.unique(lat_flat))))
+        lon_step_deg = np.nanmedian(np.abs(np.diff(np.unique(lon_flat))))
+        mid_lat = float(np.nanmedian(lat_flat))
+        values = []
+        if np.isfinite(lat_step_deg) and lat_step_deg > 0:
+            values.append(lat_step_deg * 111.32)
+        if np.isfinite(lon_step_deg) and lon_step_deg > 0:
+            values.append(lon_step_deg * 111.32 * max(np.cos(np.deg2rad(mid_lat)), 0.01))
+        return float(np.nanmean(values)) if values else None
+    except Exception:
+        return None
+
+
+def _era5_scale_context(ds_wrf: xr.Dataset, ds_era5: xr.Dataset) -> dict:
+    """判断 WRF 与 ERA5 是否存在显著水平尺度不匹配。"""
+    wrf_km = _wrf_horizontal_resolution_km(ds_wrf)
+    ref_km = _reference_horizontal_resolution_km(ds_era5)
+    if not wrf_km or not ref_km:
+        return {
+            "scale_mismatch": False,
+            "reason": "无法可靠估算 WRF 或参考数据分辨率。",
+        }
+
+    ratio = max(wrf_km, ref_km) / max(min(wrf_km, ref_km), 1e-6)
+    mismatch = ratio >= 3.0
+    return {
+        "scale_mismatch": mismatch,
+        "wrf_resolution_km": round(wrf_km, 3),
+        "reference_resolution_km": round(ref_km, 3),
+        "resolution_ratio": round(ratio, 2),
+        "reason": (
+            "WRF 与参考数据水平分辨率差异较大，直接逐点或小区域平均误差不能单独判定模拟失败。"
+            if mismatch else
+            "WRF 与参考数据水平分辨率差异在可直接比较范围内。"
+        ),
+        "recommended_actions": [
+            "优先选择与 ERA5 分辨率更接近的 WRF 外层 domain 进行 L3 对比。",
+            "若必须验证高分辨率 domain，先将 WRF 输出聚合到参考数据网格或参考数据代表尺度后再比较。",
+            "1 km 细网格更适合使用雷达、站点观测或用户定义 L4 专项验证作为主要证据。",
+        ],
+    }
+
+
+def _apply_scale_context(
+    check_name: str,
+    plausibility: str,
+    message: str,
+    metrics: dict,
+    scale_context: dict | None,
+) -> tuple[str, str, dict]:
+    """在尺度不匹配时把普通阈值失败转为需要尺度处理。"""
+    details: dict = {}
+    if scale_context:
+        details["scale_context"] = scale_context
+    if not scale_context or not scale_context.get("scale_mismatch"):
+        return plausibility, message, details
+
+    metrics["scale_mismatch"] = True
+    metrics["resolution_ratio"] = scale_context.get("resolution_ratio")
+    if plausibility == "implausible":
+        return (
+            "scale_mismatch",
+            (
+                f"{message}；但 {check_name} 存在显著尺度不匹配，"
+                "该误差不能直接作为 WRF 失败结论，需改用外层 domain、聚合后对比或 L4 专项验证。"
+            ),
+            details,
+        )
+    return plausibility, f"{message}；已记录尺度差异，解释结论时需说明代表性差异。", details
+
+
 # ── L3 调度器 ────────────────────────────────────────────────────────────────
 
 
@@ -120,6 +260,8 @@ def _run_era5_checks(
         ds_wrf.close()
         return [_l3_result("era5", "implausible", f"无法打开 ERA5 文件: {e}", metrics={})]
 
+    scale_context = _era5_scale_context(ds_wrf, ds_era5)
+
     # 时间对齐
     time_idx_map = _align_times(ds_wrf, ds_era5)
     if time_idx_map is None:
@@ -130,11 +272,11 @@ def _run_era5_checks(
     results: list[dict] = []
     try:
         if not checks or "surface_temperature" in checks:
-            results.append(_check_surface_temperature(ds_wrf, ds_era5, time_idx_map, thresholds))
+            results.append(_check_surface_temperature(ds_wrf, ds_era5, time_idx_map, thresholds, scale_context))
         if not checks or "surface_wind" in checks:
-            results.append(_check_surface_wind(ds_wrf, ds_era5, time_idx_map, thresholds))
+            results.append(_check_surface_wind(ds_wrf, ds_era5, time_idx_map, thresholds, scale_context))
         if checks and "wind_profiles" in checks:
-            results.append(_check_wind_profiles(ds_wrf, ds_era5, time_idx_map, domain, thresholds))
+            results.append(_check_wind_profiles(ds_wrf, ds_era5, time_idx_map, domain, thresholds, scale_context))
     finally:
         ds_wrf.close()
         ds_era5.close()
@@ -145,6 +287,7 @@ def _run_era5_checks(
 def _check_surface_temperature(
     ds_wrf: xr.Dataset, ds_era5: xr.Dataset,
     time_idx_map: list[int], thresholds: dict,
+    scale_context: dict | None = None,
 ) -> dict:
     """T2 vs t2m: MAE / RMSE / bias / Pearson r."""
     metrics = {}
@@ -174,17 +317,26 @@ def _check_surface_temperature(
                           f"温度对比执行异常: {e}", metrics=metrics)
 
     plausibility, msg = _apply_thresholds(metrics.get("mae_K", 999), thresholds["t2_mae"])
+    plausibility, message, details = _apply_scale_context(
+        "surface_temperature",
+        plausibility,
+        f"T2 vs t2m: MAE={metrics.get('mae_K','?')}K, "
+        f"RMSE={metrics.get('rmse_K','?')}K, "
+        f"bias={metrics.get('bias_K','?')}K" +
+        (f", r={metrics['correlation']}" if "correlation" in metrics else ""),
+        metrics,
+        scale_context,
+    )
     return _l3_result("surface_temperature", plausibility,
-                      f"T2 vs t2m: MAE={metrics.get('mae_K','?')}K, "
-                      f"RMSE={metrics.get('rmse_K','?')}K, "
-                      f"bias={metrics.get('bias_K','?')}K" +
-                      (f", r={metrics['correlation']}" if "correlation" in metrics else ""),
-                      metrics=metrics)
+                      message,
+                      metrics=metrics,
+                      details=details)
 
 
 def _check_surface_wind(
     ds_wrf: xr.Dataset, ds_era5: xr.Dataset,
     time_idx_map: list[int], thresholds: dict,
+    scale_context: dict | None = None,
 ) -> dict:
     """风速 + 风向对比: WSPD10 vs wspd, WD10 vs wdir."""
     metrics = {}
@@ -240,12 +392,20 @@ def _check_surface_wind(
             plaus = "implausible"
             msg += "; 风向偏差过大"
 
-    return _l3_result("surface_wind", plaus, detail, metrics=metrics)
+    plaus, detail, details = _apply_scale_context(
+        "surface_wind",
+        plaus,
+        detail,
+        metrics,
+        scale_context,
+    )
+    return _l3_result("surface_wind", plaus, detail, metrics=metrics, details=details)
 
 
 def _check_wind_profiles(
     ds_wrf: xr.Dataset, ds_era5: xr.Dataset,
     time_idx_map: list[int], domain: int, thresholds: dict,
+    scale_context: dict | None = None,
 ) -> dict:
     """垂直风廓线对比 (domain center)."""
     u_var = _find_var(ds_wrf, ["U", "u"])
@@ -317,9 +477,17 @@ def _check_wind_profiles(
                           f"风廓线对比异常: {e}", metrics={})
 
     plaus, _ = _apply_thresholds(mae_profile, thresholds["wind_profile"])
+    plaus, message, details = _apply_scale_context(
+        "wind_profiles",
+        plaus,
+        f"风廓线 MAE={metrics['wind_profile_mae_ms']} m/s",
+        metrics,
+        scale_context,
+    )
     return _l3_result("wind_profiles", plaus,
-                      f"风廓线 MAE={metrics['wind_profile_mae_ms']} m/s",
-                      metrics=metrics)
+                      message,
+                      metrics=metrics,
+                      details=details)
 
 
 # ── PALM vs WRF 检查 ─────────────────────────────────────────────────────
@@ -1040,7 +1208,13 @@ def _l3_result(
     details: dict | None = None,
 ) -> dict:
     """构造 L3 检查结果条目。"""
-    passed_map = {"plausible": True, "questionable": True, "implausible": False}
+    passed_map = {
+        "plausible": True,
+        "questionable": True,
+        "implausible": False,
+        "scale_mismatch": False,
+        "inconclusive": False,
+    }
     return {
         "check_name": check_name,
         "passed": passed_map.get(plausibility, True),

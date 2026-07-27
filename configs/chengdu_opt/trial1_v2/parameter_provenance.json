@@ -862,7 +862,7 @@
       "confidence": 0.95
     },
     "geog_data_path": {
-      "value": "/home/zuofengtao/Build_WRF/WPS_GEOG",
+      "value": "/home/user/Build_WRF/WPS_GEOG",
       "source_type": "scenario",
       "source_id": "chengdu_4nest",
       "reason": "成都区域4层嵌套WRF模拟 (27km-9km-3km-1km)，已验证成功。使用 Thompson 微物理 + MYJ PBL + RRTMG 辐射 + Noah LSM。ERA5 数据，1小时间隔。",

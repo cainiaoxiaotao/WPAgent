@@ -16,6 +16,16 @@
 | dt_data_output | 数据输出间隔 60-300s。风廓线验证建议 ≤60s 以匹配 ERA5 逐时数据。 | 高 |
 | end_time | 至少 1h spin-up + 分析时长。典型 3-6h。 | 中 |
 
+## Smoke test 运行门控
+
+新的 PALM 区域、新的 static/dynamic driver 或刚修复过的 PALMPY/WRF4PALM 链路，不应直接提交正式长时段模拟。先生成独立 smoke test ConfigVersion：
+
+- `end_time = 300 s`，即 5 分钟。
+- `dt_data_output = 60 s`、`dt_data_output_av = 60 s`、`dt_dots = 60 s`、`dt_dopr = 60 s`。
+- 保持正式模拟的 `nx/ny/nz/dx/dy/dz`、中心点、static driver、dynamic driver 和主要物理开关不变。
+- 成功标准是 PALM 进入 time-stepping、正常结束、生成可读 NetCDF，并在本地收集到约 5 个输出时次。
+- smoke test 只证明链路可运行，不替代用户要求的正式模拟时长。
+
 ## 物理开关
 
 | 参数 | 规则 |

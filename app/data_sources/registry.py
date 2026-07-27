@@ -212,9 +212,10 @@ def fetch_data(source_id: str, params: dict, target_dir: str) -> FetchResult:
             errors=[f"Handler not found: {handler_id}"],
         )
 
-    # 合并参数（源定义中的 defaults 作为基底，用户 params 覆盖）
-    merged = dict(config.get("parameters", {}))
-    for k, v in merged.items():
+    # 合并参数：只把参数定义中的 default 当作实际值。
+    # 没有 default 的 schema 说明不能传给 handler，否则 handler 会收到 dict 而不是业务值。
+    merged: dict[str, Any] = {}
+    for k, v in config.get("parameters", {}).items():
         if isinstance(v, dict) and "default" in v:
             merged[k] = v["default"]
     merged.update(params)

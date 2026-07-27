@@ -55,6 +55,7 @@ from pathlib import Path
 JOB_DIR = Path(r"$job_dir")
 OUTPUT_DIR = Path(r"$output_dir")
 STATUS_FILE = JOB_DIR / "status.json"
+PROGRESS_LOG_FILE = Path($progress_log_path_json) if $progress_log_path_json else None
 DAYS = $days_json
 AREA_CDS = $area_cds_json
 MAX_RETRIES = 3
@@ -86,6 +87,29 @@ def update_status(state, message="", progress=None):
         s["progress"] = progress
     STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
     STATUS_FILE.write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+
+
+def emit_progress(completed, total, phase):
+    percent = completed / total * 100 if total else 0.0
+    bar_width = 20
+    filled = min(bar_width, round(percent / 100 * bar_width))
+    bar = "#" * filled + "-" * (bar_width - filled)
+    line = (
+        f'[DOWNLOAD] source=ERA5 [{bar}] {percent:.1f}% '
+        f'files={completed}/{total} phase="{phase}"'
+    )
+    print(line, flush=True)
+    with (JOB_DIR / "stdout.log").open("a", encoding="utf-8") as stream:
+        stream.write(line + "\n")
+    if PROGRESS_LOG_FILE is not None:
+        try:
+            PROGRESS_LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+            with PROGRESS_LOG_FILE.open("a", encoding="utf-8") as stream:
+                stream.write(
+                    f'  {time.strftime("%H:%M:%S")} [INFO] {line}\n'
+                )
+        except OSError:
+            pass
 
 
 def retrieve_with_retry(client, dataset, req, path):
@@ -126,6 +150,7 @@ def main():
                 "time": HOURS, "area": AREA_CDS,
             }, path_2d)
         completed += 1
+        emit_progress(completed, total, f"2D {date_key}")
 
         path_3d = str(OUTPUT_DIR / f"3d_{date_key}_1.grib")
         if not Path(path_3d).exists():
@@ -141,6 +166,7 @@ def main():
                 "time": HOURS, "area": AREA_CDS,
             }, path_3d)
         completed += 1
+        emit_progress(completed, total, f"3D {date_key}")
 
     update_status("completed", f"All done: {len(DAYS)} days, {total} files",
                   {"completed": total, "total": total})
@@ -159,7 +185,7 @@ if __name__ == "__main__":
 # ── 公共 API ──────────────────────────────────────────────────────────────
 
 
-def submit_download(params: dict) -> dict:
+def submit_download(params: dict, *, progress_log_path: str = "") -> dict:
     """提交 ERA5 下载任务。
 
     Args:
@@ -168,6 +194,7 @@ def submit_download(params: dict) -> dict:
             "bbox": [lat_min, lon_min, lat_max, lon_max],  # 可选，默认中国区域
             "output_dir": "/path",                          # 可选
         }
+        progress_log_path: 当前 AgentRun 的 readable.log；为空时只输出到终端。
 
     Returns:
         {"status": str, "job_id": str, "message": str, ...}
@@ -230,6 +257,7 @@ def submit_download(params: dict) -> dict:
     script = _SCRIPT_TEMPLATE.safe_substitute(
         job_dir=str(job_dir),
         output_dir=output_dir,
+        progress_log_path_json=json.dumps(progress_log_path),
         days_json=json.dumps(remaining),
         area_cds_json=json.dumps(area_cds),
     )
@@ -243,7 +271,6 @@ def submit_download(params: dict) -> dict:
     try:
         proc = subprocess.Popen(
             [sys.executable, str(script_path)],
-            stdout=open(job_dir / "stdout.log", "w", encoding="utf-8"),
             stderr=open(job_dir / "stderr.log", "w", encoding="utf-8"),
             start_new_session=True,
         )
@@ -265,7 +292,7 @@ def submit_download(params: dict) -> dict:
         "days_total": len(days),
         "days_remaining": len(remaining),
         "days_existing": len(existing),
-        "hint": "用 check_download_progress(job_id) 查询下载进度",
+        "hint": "工具层会把内部 job_id 记录到 DownloadRun；后续用 download_run_id 查询下载进度",
     }
 
 

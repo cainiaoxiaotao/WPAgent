@@ -78,15 +78,16 @@ def _check_profiles(ds: xr.Dataset, stage: str) -> dict:
 
 def _check_palm_profiles(ds: xr.Dataset) -> dict:
     issues: list[str] = []
+    vertical_dims = ("z", "zu", "zw", "nz", "zu_3d", "zw_3d")
 
     # ── 1. 位温梯度 ──
     theta_var = _find_var(ds, ["theta", "pt", "THETA", "PT"])
     if theta_var:
         theta = ds[theta_var]
-        horiz_dims = [d for d in theta.dims if d not in ("z", "zu", "zw", "nz")]
+        horiz_dims = [d for d in theta.dims if d not in vertical_dims]
         theta_mean = theta.mean(dim=horiz_dims) if horiz_dims else theta.isel(**{d: 0 for d in theta.dims if d != "z"})
 
-        z_dim = _find_dim(theta_mean, ["z", "zu", "zw"])
+        z_dim = _find_dim(theta_mean, list(vertical_dims))
         if z_dim:
             grad = np.gradient(theta_mean.values)
             neg_grad = int(np.sum(grad < -0.1))
@@ -98,17 +99,18 @@ def _check_palm_profiles(ds: xr.Dataset) -> dict:
     v_var = _find_var(ds, ["v", "V"])
     if u_var and v_var:
         u, v = ds[u_var], ds[v_var]
-        horiz_dims_u = [d for d in u.dims if d not in ("z", "zu", "zw", "nz")]
-        if horiz_dims_u:
-            wspd = np.sqrt(u.mean(dim=horiz_dims_u) ** 2 + v.mean(dim=horiz_dims_u) ** 2)
-        else:
-            wspd = np.sqrt(u.isel(**{d: 0 for d in u.dims if d != "z"}) ** 2
-                           + v.isel(**{d: 0 for d in v.dims if d != "z"}) ** 2)
-
-        z_dim_s = _find_dim(wspd, ["z", "zu", "zw"])
+        horiz_dims_u = [d for d in u.dims if d not in vertical_dims]
+        horiz_dims_v = [d for d in v.dims if d not in vertical_dims]
+        u_profile = u.mean(dim=horiz_dims_u) if horiz_dims_u else u
+        v_profile = v.mean(dim=horiz_dims_v) if horiz_dims_v else v
+        u_values = np.asarray(u_profile.values).ravel()
+        v_values = np.asarray(v_profile.values).ravel()
+        min_len = min(len(u_values), len(v_values))
+        wspd_values = np.sqrt(u_values[:min_len] ** 2 + v_values[:min_len] ** 2)
+        z_dim_s = _find_dim(u_profile, list(vertical_dims))
         if z_dim_s:
-            surface_wspd = float(wspd.isel({z_dim_s: 0}).values)
-            max_wspd = float(wspd.max().values)
+            surface_wspd = float(wspd_values[0])
+            max_wspd = float(np.nanmax(wspd_values))
             if max_wspd > 50:
                 issues.append(f"高空风速极大: {max_wspd:.1f} m/s")
             if surface_wspd < 0.01 and max_wspd > 1:
@@ -230,6 +232,8 @@ def _check_fluxes(ds: xr.Dataset, stage: str) -> dict:
         if not issues:
             return _l2_result("fluxes", "plausible", msg, details=details)
     else:
+        if stage == "palm":
+            return _l2_result("fluxes", "questionable", "未输出感热通量变量 (PALM: shf/shf_av)，无法做通量方向检查", details={})
         issues.append("未找到感热通量变量 (PALM: shf, WRF: HFX)")
 
     return _l2_result("fluxes", "implausible", "; ".join(issues), details=details)

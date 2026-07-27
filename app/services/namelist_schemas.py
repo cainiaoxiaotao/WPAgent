@@ -59,7 +59,7 @@ class NamelistRequest(BaseModel):
     truelat1: float = 30.71423
     truelat2: float = 30.71423
     stand_lon: float = 103.84991
-    geog_data_path: str = "/home/zuofengtao/Build_WRF/WPS_GEOG/geog"
+    geog_data_path: str = "/home/user/Build_WRF/WPS_GEOG/geog"
     num_metgrid_levels: int = 45
     num_metgrid_soil_levels: int = 4
     e_vert: int = 40
