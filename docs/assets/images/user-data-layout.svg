@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="360" viewBox="0 0 1040 360" role="img" aria-label="User data layout">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .node { fill: #f8fafc; stroke: #334155; stroke-width: 1.5; rx: 8; }
+      .focus { fill: #ecfeff; stroke: #0891b2; stroke-width: 1.5; rx: 8; }
+      .title { font: 700 18px Arial, sans-serif; fill: #0f172a; }
+      .text { font: 14px Consolas, monospace; fill: #334155; }
+      .arrow { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#64748b" />
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1040" height="360"/>
+  <text class="title" x="40" y="42">User Data Layout</text>
+  <rect class="focus" x="60" y="90" width="180" height="70"/><text class="text" x="88" y="132">Project</text>
+  <rect class="node" x="315" y="90" width="180" height="70"/><text class="text" x="343" y="132">Conversation</text>
+  <rect class="node" x="570" y="90" width="180" height="70"/><text class="text" x="598" y="132">SimulationCase</text>
+  <rect class="node" x="825" y="90" width="150" height="70"/><text class="text" x="853" y="132">Artifacts</text>
+  <path class="arrow" d="M240 125 H305"/><path class="arrow" d="M495 125 H560"/><path class="arrow" d="M750 125 H815"/>
+  <rect class="node" x="315" y="225" width="180" height="70"/><text class="text" x="343" y="267">AgentRuns</text>
+  <rect class="node" x="570" y="225" width="180" height="70"/><text class="text" x="598" y="267">SoftwareRuns</text>
+  <rect class="node" x="825" y="225" width="150" height="70"/><text class="text" x="853" y="267">Logs</text>
+  <path class="arrow" d="M405 160 V215"/><path class="arrow" d="M660 160 V215"/><path class="arrow" d="M900 160 V215"/>
+</svg>

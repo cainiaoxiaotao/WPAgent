@@ -367,8 +367,8 @@ light orange for frontend/, gray for remaining directories. No gradients, no sha
 
 步骤 5：配置 AI API Key
 内容：编辑 config/user_config.yaml 或设置环境变量
-      export ANTHROPIC_API_KEY=sk-...
-      或 export OPENAI_API_KEY=sk-...
+      export ANTHROPIC_API_KEY=YOUR_API_KEY
+      或 export OPENAI_API_KEY=YOUR_API_KEY
 右边分支出：可选使用 example 模板
 内容：cp config/user_config.yaml.example config/user_config.yaml
 
@@ -414,8 +414,8 @@ Content: ssh wrf-server (verify connectivity)
 
 Step 5: Configure AI API Key
 Content: Edit config/user_config.yaml or set environment variable
-         export ANTHROPIC_API_KEY=sk-...
-         or export OPENAI_API_KEY=sk-...
+         export ANTHROPIC_API_KEY=YOUR_API_KEY
+         or export OPENAI_API_KEY=YOUR_API_KEY
 Right branch: Optional: use example template
 Content: cp config/user_config.yaml.example config/user_config.yaml
 

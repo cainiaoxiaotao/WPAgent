@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="520" viewBox="0 0 1080 520" role="img" aria-label="WPAgent developer architecture">
+  <defs>
+    <style>
+      .title{font:700 24px Arial, sans-serif;fill:#12243a}
+      .label{font:700 15px Arial, sans-serif;fill:#12243a}
+      .small{font:13px Arial, sans-serif;fill:#34445c}
+      .box{fill:#ffffff;stroke:#6f8fb5;stroke-width:2;rx:10}
+      .blue{fill:#edf6ff;stroke:#3f7fbd;stroke-width:2;rx:10}
+      .green{fill:#eef8f0;stroke:#439361;stroke-width:2;rx:10}
+      .orange{fill:#fff8ea;stroke:#cf8a2c;stroke-width:2;rx:10}
+      .line{stroke:#6a7890;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6a7890"/>
+    </marker>
+  </defs>
+  <rect width="1080" height="520" fill="#f7f9fc"/>
+  <text x="44" y="48" class="title">WPAgent Developer Architecture</text>
+  <rect x="54" y="96" width="184" height="86" class="blue"/>
+  <text x="88" y="128" class="label">Entry Points</text>
+  <text x="82" y="154" class="small">main.py / API routes</text>
+  <rect x="314" y="96" width="184" height="86" class="box"/>
+  <text x="356" y="128" class="label">Services</text>
+  <text x="342" y="154" class="small">run assembly</text>
+  <rect x="574" y="96" width="184" height="86" class="green"/>
+  <text x="616" y="128" class="label">Runtime</text>
+  <text x="604" y="154" class="small">LLM loop + tools</text>
+  <rect x="834" y="96" width="184" height="86" class="orange"/>
+  <text x="878" y="128" class="label">Provider</text>
+  <text x="866" y="154" class="small">OpenAI compatible</text>
+  <path class="line" d="M238 139 H314"/>
+  <path class="line" d="M498 139 H574"/>
+  <path class="line" d="M758 139 H834"/>
+  <rect x="160" y="286" width="184" height="86" class="box"/>
+  <text x="206" y="318" class="label">Skills</text>
+  <text x="190" y="344" class="small">instructions + refs</text>
+  <rect x="448" y="286" width="184" height="86" class="box"/>
+  <text x="488" y="318" class="label">Tool Groups</text>
+  <text x="478" y="344" class="small">controlled exposure</text>
+  <rect x="736" y="286" width="184" height="86" class="box"/>
+  <text x="786" y="318" class="label">Records</text>
+  <text x="762" y="344" class="small">JSON lifecycle data</text>
+  <path class="line" d="M616 182 C616 232 252 230 252 286"/>
+  <path class="line" d="M666 182 C666 235 540 234 540 286"/>
+  <path class="line" d="M706 182 C706 232 828 230 828 286"/>
+  <text x="88" y="438" class="small">Rule: APIs receive requests, services assemble work, runtime controls execution, tools change external state, records persist lifecycle state.</text>
+</svg>

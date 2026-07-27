@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="480" viewBox="0 0 1120 480" role="img" aria-label="Tool groups">
+  <defs>
+    <style>
+      .bg { fill: #fff; }
+      .core { fill: #e0f2fe; stroke: #0369a1; stroke-width: 1.6; rx: 8; }
+      .group { fill: #f8fafc; stroke: #334155; stroke-width: 1.3; rx: 8; }
+      .title { font: 700 20px Arial, sans-serif; fill: #0f172a; }
+      .label { font: 700 14px Arial, sans-serif; fill: #0f172a; }
+      .text { font: 13px Arial, sans-serif; fill: #334155; }
+      .arrow { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1120" height="480"/>
+  <text class="title" x="40" y="42">Tool Group Exposure</text>
+  <rect class="core" x="445" y="70" width="230" height="72"/><text class="label" x="510" y="100">Runtime Tools</text><text class="text" x="488" y="125">Selected from active skills</text>
+  <rect class="group" x="80" y="210" width="145" height="60"/><text class="label" x="118" y="245">File Control</text>
+  <rect class="group" x="260" y="210" width="145" height="60"/><text class="label" x="306" y="245">Knowledge</text>
+  <rect class="group" x="440" y="210" width="145" height="60"/><text class="label" x="480" y="245">Simulation</text>
+  <rect class="group" x="620" y="210" width="145" height="60"/><text class="label" x="664" y="245">Execution</text>
+  <rect class="group" x="800" y="210" width="145" height="60"/><text class="label" x="842" y="245">Remote</text>
+  <rect class="group" x="170" y="340" width="145" height="60"/><text class="label" x="210" y="375">WRF</text>
+  <rect class="group" x="350" y="340" width="145" height="60"/><text class="label" x="390" y="375">PALM</text>
+  <rect class="group" x="530" y="340" width="145" height="60"/><text class="label" x="570" y="375">Data</text>
+  <rect class="group" x="710" y="340" width="145" height="60"/><text class="label" x="750" y="375">Web</text>
+  <path class="arrow" d="M560 142 C560 180 152 185 152 200"/>
+  <path class="arrow" d="M560 142 C560 180 332 185 332 200"/>
+  <path class="arrow" d="M560 142 C560 180 512 185 512 200"/>
+  <path class="arrow" d="M560 142 C560 180 692 185 692 200"/>
+  <path class="arrow" d="M560 142 C560 180 872 185 872 200"/>
+  <path class="arrow" d="M560 142 C560 280 242 315 242 330"/>
+  <path class="arrow" d="M560 142 C560 280 422 315 422 330"/>
+  <path class="arrow" d="M560 142 C560 280 602 315 602 330"/>
+  <path class="arrow" d="M560 142 C560 280 782 315 782 330"/>
+</svg>

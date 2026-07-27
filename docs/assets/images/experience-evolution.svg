@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="420" viewBox="0 0 1120 420" role="img" aria-label="Experience evolution">
+  <defs>
+    <style>
+      .bg { fill: #fff; }
+      .box { fill: #f8fafc; stroke: #334155; stroke-width: 1.4; rx: 8; }
+      .green { fill: #ecfdf5; stroke: #047857; stroke-width: 1.5; rx: 8; }
+      .blue { fill: #e0f2fe; stroke: #0369a1; stroke-width: 1.5; rx: 8; }
+      .title { font: 700 20px Arial, sans-serif; fill: #0f172a; }
+      .label { font: 700 14px Arial, sans-serif; fill: #0f172a; }
+      .text { font: 13px Arial, sans-serif; fill: #334155; }
+      .arrow { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1120" height="420"/>
+  <text class="title" x="40" y="42">Experience Evolution</text>
+  <rect class="box" x="80" y="110" width="160" height="70"/><text class="label" x="116" y="138">Evidence</text><text class="text" x="105" y="162">Case, logs, reports</text>
+  <rect class="green" x="310" y="110" width="160" height="70"/><text class="label" x="350" y="138">Experience</text><text class="text" x="340" y="162">Reusable lesson</text>
+  <rect class="green" x="540" y="110" width="160" height="70"/><text class="label" x="584" y="138">Candidate</text><text class="text" x="575" y="162">Needs review</text>
+  <rect class="blue" x="770" y="110" width="160" height="70"/><text class="label" x="814" y="138">Evaluation</text><text class="text" x="812" y="162">Regression tests</text>
+  <path class="arrow" d="M240 145 H300"/><path class="arrow" d="M470 145 H530"/><path class="arrow" d="M700 145 H760"/>
+  <rect class="box" x="420" y="270" width="220" height="70"/><text class="label" x="475" y="298">Controlled Publish</text><text class="text" x="458" y="322">Not automatic by LLM</text>
+  <path class="arrow" d="M850 180 C830 245 665 300 650 305"/>
+</svg>

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="430" viewBox="0 0 1040 430" role="img" aria-label="WPAgent runbook decision map">
+  <defs>
+    <style>
+      .title{font:700 24px Arial, sans-serif;fill:#132238}
+      .label{font:700 15px Arial, sans-serif;fill:#132238}
+      .small{font:13px Arial, sans-serif;fill:#34445c}
+      .box{fill:#ffffff;stroke:#6f8fb5;stroke-width:2;rx:10}
+      .accent{fill:#eff7ff;stroke:#3f7fbd;stroke-width:2;rx:10}
+      .warn{fill:#fff8eb;stroke:#d18a24;stroke-width:2;rx:10}
+      .ok{fill:#edf8f1;stroke:#3a9361;stroke-width:2;rx:10}
+      .line{stroke:#6a7890;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6a7890"/>
+    </marker>
+  </defs>
+  <rect width="1040" height="430" fill="#f7f9fc"/>
+  <text x="40" y="44" class="title">WPAgent Runbook Map</text>
+  <rect x="44" y="86" width="170" height="82" class="accent"/>
+  <text x="70" y="118" class="label">User Goal</text>
+  <text x="70" y="143" class="small">WRF / FDDA / PALM</text>
+  <rect x="286" y="86" width="180" height="82" class="box"/>
+  <text x="318" y="118" class="label">Plan</text>
+  <text x="318" y="143" class="small">case + workflow steps</text>
+  <rect x="538" y="86" width="180" height="82" class="box"/>
+  <text x="566" y="118" class="label">Run Software</text>
+  <text x="566" y="143" class="small">WPS / WRF / PALM</text>
+  <rect x="790" y="86" width="190" height="82" class="ok"/>
+  <text x="817" y="118" class="label">Collect Results</text>
+  <text x="817" y="143" class="small">artifacts + reports</text>
+  <path class="line" d="M214 127 H286"/>
+  <path class="line" d="M466 127 H538"/>
+  <path class="line" d="M718 127 H790"/>
+  <rect x="168" y="248" width="170" height="82" class="warn"/>
+  <text x="198" y="280" class="label">Recovery</text>
+  <text x="198" y="305" class="small">diagnose and repair</text>
+  <rect x="434" y="248" width="170" height="82" class="box"/>
+  <text x="466" y="280" class="label">Validate</text>
+  <text x="466" y="305" class="small">L1 / L2 / L3 / L4</text>
+  <rect x="700" y="248" width="170" height="82" class="box"/>
+  <text x="730" y="280" class="label">Optimize</text>
+  <text x="730" y="305" class="small">hypothesis loop</text>
+  <path class="line" d="M628 168 C628 212 253 212 253 248"/>
+  <path class="line" d="M338 289 H434"/>
+  <path class="line" d="M604 289 H700"/>
+  <path class="line" d="M785 248 C785 210 885 208 885 168"/>
+</svg>

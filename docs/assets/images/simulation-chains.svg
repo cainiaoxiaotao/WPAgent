@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="420" viewBox="0 0 1040 420" role="img" aria-label="Simulation chains">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .lane { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1; rx: 12; }
+      .box { fill: #ffffff; stroke: #334155; stroke-width: 1.4; rx: 8; }
+      .green { fill: #ecfdf5; stroke: #047857; }
+      .blue { fill: #eff6ff; stroke: #2563eb; }
+      .orange { fill: #fff7ed; stroke: #c2410c; }
+      .title { font: 700 18px Arial, sans-serif; fill: #0f172a; }
+      .label { font: 700 14px Arial, sans-serif; fill: #0f172a; }
+      .text { font: 13px Arial, sans-serif; fill: #334155; }
+      .arrow { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#64748b" />
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1040" height="420"/>
+  <text class="title" x="40" y="42">Simulation Chains</text>
+  <rect class="lane" x="40" y="70" width="960" height="90"/>
+  <text class="label" x="62" y="103">WRF Only</text>
+  <rect class="box blue" x="180" y="88" width="130" height="50"/><text class="text" x="208" y="119">Planning</text>
+  <rect class="box blue" x="360" y="88" width="130" height="50"/><text class="text" x="382" y="119">ERA5 / FDDA</text>
+  <rect class="box blue" x="540" y="88" width="130" height="50"/><text class="text" x="574" y="119">WRF Run</text>
+  <rect class="box blue" x="720" y="88" width="130" height="50"/><text class="text" x="740" y="119">Validation</text>
+  <path class="arrow" d="M310 113 H350"/><path class="arrow" d="M490 113 H530"/><path class="arrow" d="M670 113 H710"/>
+  <rect class="lane" x="40" y="180" width="960" height="90"/>
+  <text class="label" x="62" y="213">WRF to PALM</text>
+  <rect class="box green" x="180" y="198" width="130" height="50"/><text class="text" x="212" y="229">WRF Out</text>
+  <rect class="box green" x="360" y="198" width="130" height="50"/><text class="text" x="380" y="229">WRF4PALM</text>
+  <rect class="box green" x="540" y="198" width="130" height="50"/><text class="text" x="582" y="229">PALMPY</text>
+  <rect class="box green" x="720" y="198" width="130" height="50"/><text class="text" x="756" y="229">PALM</text>
+  <path class="arrow" d="M310 223 H350"/><path class="arrow" d="M490 223 H530"/><path class="arrow" d="M670 223 H710"/>
+  <rect class="lane" x="40" y="290" width="960" height="90"/>
+  <text class="label" x="62" y="323">Optimization</text>
+  <rect class="box orange" x="180" y="308" width="130" height="50"/><text class="text" x="206" y="339">Baseline</text>
+  <rect class="box orange" x="360" y="308" width="130" height="50"/><text class="text" x="390" y="339">Hypothesis</text>
+  <rect class="box orange" x="540" y="308" width="130" height="50"/><text class="text" x="574" y="339">Candidate</text>
+  <rect class="box orange" x="720" y="308" width="130" height="50"/><text class="text" x="744" y="339">Decision</text>
+  <path class="arrow" d="M310 333 H350"/><path class="arrow" d="M490 333 H530"/><path class="arrow" d="M670 333 H710"/>
+</svg>

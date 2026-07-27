@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="520" viewBox="0 0 1120 520" role="img" aria-label="WPAgent lifecycle model">
+  <defs>
+    <style>
+      .bg { fill: #fff; }
+      .box { fill: #f8fafc; stroke: #334155; stroke-width: 1.4; rx: 8; }
+      .main { fill: #e0f2fe; stroke: #0369a1; stroke-width: 1.6; rx: 8; }
+      .side { fill: #ecfdf5; stroke: #047857; stroke-width: 1.4; rx: 8; }
+      .warn { fill: #fff7ed; stroke: #c2410c; stroke-width: 1.4; rx: 8; }
+      .title { font: 700 20px Arial, sans-serif; fill: #0f172a; }
+      .label { font: 700 14px Arial, sans-serif; fill: #0f172a; }
+      .text { font: 13px Arial, sans-serif; fill: #334155; }
+      .arrow { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1120" height="520"/>
+  <text class="title" x="40" y="42">Lifecycle Model</text>
+  <rect class="main" x="60" y="80" width="180" height="66"/><text class="label" x="102" y="108">Project</text><text class="text" x="88" y="132">Workspace</text>
+  <rect class="main" x="310" y="80" width="180" height="66"/><text class="label" x="352" y="108">Conversation</text><text class="text" x="343" y="132">Message thread</text>
+  <rect class="main" x="560" y="80" width="180" height="66"/><text class="label" x="598" y="108">SimulationCase</text><text class="text" x="604" y="132">Business task</text>
+  <rect class="main" x="810" y="80" width="180" height="66"/><text class="label" x="848" y="108">WorkflowStep</text><text class="text" x="854" y="132">Stage state</text>
+  <path class="arrow" d="M240 113 H300"/><path class="arrow" d="M490 113 H550"/><path class="arrow" d="M740 113 H800"/>
+  <rect class="side" x="90" y="230" width="170" height="62"/><text class="label" x="132" y="256">AgentRun</text><text class="text" x="120" y="278">One user turn</text>
+  <rect class="side" x="310" y="230" width="170" height="62"/><text class="label" x="370" y="256">Trace</text><text class="text" x="342" y="278">Event records</text>
+  <rect class="side" x="530" y="230" width="170" height="62"/><text class="label" x="568" y="256">SoftwareRun</text><text class="text" x="566" y="278">Solver run</text>
+  <rect class="side" x="750" y="230" width="170" height="62"/><text class="label" x="790" y="256">ConfigVersion</text><text class="text" x="802" y="278">Config snapshot</text>
+  <path class="arrow" d="M175 230 C175 188 350 160 400 146"/>
+  <path class="arrow" d="M395 230 V156"/>
+  <path class="arrow" d="M615 230 C630 180 655 160 650 146"/>
+  <path class="arrow" d="M835 230 C850 185 880 160 900 146"/>
+  <rect class="warn" x="190" y="380" width="170" height="62"/><text class="label" x="238" y="406">Artifact</text><text class="text" x="229" y="428">Immutable output</text>
+  <rect class="warn" x="475" y="380" width="170" height="62"/><text class="label" x="520" y="406">DownloadRun</text><text class="text" x="506" y="428">Data transfer</text>
+  <rect class="warn" x="760" y="380" width="170" height="62"/><text class="label" x="808" y="406">ExternalRef</text><text class="text" x="790" y="428">Cross-case link</text>
+  <path class="arrow" d="M615 292 C600 340 420 385 370 405"/>
+  <path class="arrow" d="M835 292 C815 340 445 385 370 405"/>
+  <path class="arrow" d="M560 380 V302"/>
+  <path class="arrow" d="M845 380 V302"/>
+</svg>

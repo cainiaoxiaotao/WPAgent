@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="420" viewBox="0 0 1120 420" role="img" aria-label="Artifact flow">
+  <defs>
+    <style>
+      .bg { fill: #fff; }
+      .box { fill: #f8fafc; stroke: #334155; stroke-width: 1.4; rx: 8; }
+      .store { fill: #ecfeff; stroke: #0891b2; stroke-width: 1.6; rx: 8; }
+      .title { font: 700 20px Arial, sans-serif; fill: #0f172a; }
+      .label { font: 700 14px Arial, sans-serif; fill: #0f172a; }
+      .text { font: 13px Arial, sans-serif; fill: #334155; }
+      .arrow { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1120" height="420"/>
+  <text class="title" x="40" y="42">Artifact Flow</text>
+  <rect class="box" x="70" y="95" width="160" height="70"/><text class="label" x="110" y="123">Tool Output</text><text class="text" x="102" y="148">Files or folders</text>
+  <rect class="box" x="300" y="95" width="160" height="70"/><text class="label" x="338" y="123">Publish</text><text class="text" x="326" y="148">Create record</text>
+  <rect class="store" x="530" y="95" width="170" height="70"/><text class="label" x="582" y="123">Artifact</text><text class="text" x="565" y="148">Immutable evidence</text>
+  <rect class="box" x="770" y="95" width="160" height="70"/><text class="label" x="805" y="123">Frontend</text><text class="text" x="804" y="148">Content URL</text>
+  <path class="arrow" d="M230 130 H290"/><path class="arrow" d="M460 130 H520"/><path class="arrow" d="M700 130 H760"/>
+  <rect class="box" x="190" y="260" width="170" height="70"/><text class="label" x="225" y="288">Source Links</text><text class="text" x="222" y="313">Input artifacts</text>
+  <rect class="box" x="475" y="260" width="170" height="70"/><text class="label" x="518" y="288">Fingerprint</text><text class="text" x="505" y="313">Manifest and size</text>
+  <rect class="box" x="760" y="260" width="170" height="70"/><text class="label" x="808" y="288">Lifecycle</text><text class="text" x="795" y="313">Step and run links</text>
+  <path class="arrow" d="M615 165 C610 215 355 250 360 280"/>
+  <path class="arrow" d="M615 165 V250"/>
+  <path class="arrow" d="M615 165 C650 220 760 245 800 260"/>
+</svg>

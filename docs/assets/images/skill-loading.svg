@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="420" viewBox="0 0 1120 420" role="img" aria-label="Skill loading">
+  <defs>
+    <style>
+      .bg { fill: #fff; }
+      .box { fill: #f8fafc; stroke: #334155; stroke-width: 1.4; rx: 8; }
+      .active { fill: #e0f2fe; stroke: #0369a1; stroke-width: 1.6; rx: 8; }
+      .tool { fill: #ecfdf5; stroke: #047857; stroke-width: 1.4; rx: 8; }
+      .title { font: 700 20px Arial, sans-serif; fill: #0f172a; }
+      .label { font: 700 14px Arial, sans-serif; fill: #0f172a; }
+      .text { font: 13px Arial, sans-serif; fill: #334155; }
+      .arrow { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#64748b"/>
+    </marker>
+  </defs>
+  <rect class="bg" width="1120" height="420"/>
+  <text class="title" x="40" y="42">Dynamic Skill Loading</text>
+  <rect class="active" x="60" y="95" width="160" height="70"/><text class="label" x="102" y="123">Runtime</text><text class="text" x="95" y="148">Current context</text>
+  <rect class="box" x="285" y="95" width="160" height="70"/><text class="label" x="326" y="123">Classifier</text><text class="text" x="323" y="148">Initial intent</text>
+  <rect class="box" x="510" y="95" width="160" height="70"/><text class="label" x="548" y="123">SkillLoader</text><text class="text" x="546" y="148">Read SKILL.md</text>
+  <rect class="tool" x="735" y="95" width="160" height="70"/><text class="label" x="773" y="123">Tool Groups</text><text class="text" x="779" y="148">Expose tools</text>
+  <rect class="active" x="960" y="95" width="120" height="70"/><text class="label" x="993" y="123">LLM</text><text class="text" x="982" y="148">Next round</text>
+  <path class="arrow" d="M220 130 H275"/><path class="arrow" d="M445 130 H500"/><path class="arrow" d="M670 130 H725"/><path class="arrow" d="M895 130 H950"/>
+  <rect class="box" x="285" y="255" width="160" height="70"/><text class="label" x="320" y="283">load_skill</text><text class="text" x="315" y="308">Stage or append</text>
+  <rect class="box" x="510" y="255" width="160" height="70"/><text class="label" x="550" y="283">References</text><text class="text" x="535" y="308">Loaded on demand</text>
+  <path class="arrow" d="M1020 165 C1020 245 470 240 445 290"/>
+  <path class="arrow" d="M445 290 H500"/>
+</svg>

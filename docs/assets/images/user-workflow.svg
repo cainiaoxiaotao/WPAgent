@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="360" viewBox="0 0 1040 360" role="img" aria-label="WPAgent user workflow">
+  <defs>
+    <style>
+      .bg { fill: #ffffff; }
+      .box { fill: #f8fafc; stroke: #334155; stroke-width: 1.5; rx: 10; }
+      .accent { fill: #e0f2fe; stroke: #0369a1; stroke-width: 1.5; rx: 10; }
+      .title { font: 700 18px Arial, sans-serif; fill: #0f172a; }
+      .text { font: 14px Arial, sans-serif; fill: #334155; }
+      .arrow { stroke: #64748b; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#64748b" />
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1040" height="360"/>
+  <text class="title" x="40" y="42">WPAgent User Workflow</text>
+  <rect class="accent" x="40" y="90" width="145" height="95"/>
+  <text class="title" x="62" y="124">User Request</text>
+  <text class="text" x="62" y="154">Natural language</text>
+  <rect class="box" x="235" y="90" width="145" height="95"/>
+  <text class="title" x="260" y="124">Planning</text>
+  <text class="text" x="260" y="154">Case and steps</text>
+  <rect class="box" x="430" y="90" width="145" height="95"/>
+  <text class="title" x="453" y="124">Skills</text>
+  <text class="text" x="453" y="154">Dynamic loading</text>
+  <rect class="box" x="625" y="90" width="145" height="95"/>
+  <text class="title" x="651" y="124">Tools</text>
+  <text class="text" x="651" y="154">Files and SSH</text>
+  <rect class="box" x="820" y="90" width="145" height="95"/>
+  <text class="title" x="846" y="124">Results</text>
+  <text class="text" x="846" y="154">Artifacts</text>
+  <path class="arrow" d="M185 138 H225"/>
+  <path class="arrow" d="M380 138 H420"/>
+  <path class="arrow" d="M575 138 H615"/>
+  <path class="arrow" d="M770 138 H810"/>
+  <rect class="box" x="235" y="230" width="145" height="80"/>
+  <text class="title" x="258" y="262">Lifecycle</text>
+  <text class="text" x="258" y="290">Traceable state</text>
+  <rect class="box" x="430" y="230" width="145" height="80"/>
+  <text class="title" x="462" y="262">Reports</text>
+  <text class="text" x="462" y="290">Validation plots</text>
+  <rect class="box" x="625" y="230" width="145" height="80"/>
+  <text class="title" x="647" y="262">Optimize</text>
+  <text class="text" x="647" y="290">Candidate loop</text>
+  <path class="arrow" d="M892 185 C892 245 790 270 780 270"/>
+  <path class="arrow" d="M625 270 H585"/>
+  <path class="arrow" d="M430 270 H390"/>
+</svg>

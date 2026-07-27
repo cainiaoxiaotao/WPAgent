@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="440" viewBox="0 0 1020 440" role="img" aria-label="WPAgent runtime loop">
+  <defs>
+    <style>
+      .title{font:700 24px Arial, sans-serif;fill:#12243a}
+      .label{font:700 15px Arial, sans-serif;fill:#12243a}
+      .small{font:13px Arial, sans-serif;fill:#34445c}
+      .box{fill:#ffffff;stroke:#6f8fb5;stroke-width:2;rx:10}
+      .blue{fill:#edf6ff;stroke:#3f7fbd;stroke-width:2;rx:10}
+      .green{fill:#eef8f0;stroke:#439361;stroke-width:2;rx:10}
+      .line{stroke:#6a7890;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6a7890"/>
+    </marker>
+  </defs>
+  <rect width="1020" height="440" fill="#f7f9fc"/>
+  <text x="42" y="46" class="title">Runtime Loop</text>
+  <rect x="72" y="104" width="150" height="72" class="blue"/>
+  <text x="108" y="134" class="label">Prepare</text>
+  <text x="100" y="158" class="small">intent + context</text>
+  <rect x="286" y="104" width="150" height="72" class="box"/>
+  <text x="330" y="134" class="label">LLM Call</text>
+  <text x="318" y="158" class="small">messages + tools</text>
+  <rect x="500" y="104" width="150" height="72" class="box"/>
+  <text x="538" y="134" class="label">Tool Calls</text>
+  <text x="528" y="158" class="small">execute + record</text>
+  <rect x="714" y="104" width="150" height="72" class="green"/>
+  <text x="750" y="134" class="label">Finalize</text>
+  <text x="744" y="158" class="small">response + state</text>
+  <path class="line" d="M222 140 H286"/>
+  <path class="line" d="M436 140 H500"/>
+  <path class="line" d="M650 140 H714"/>
+  <path class="line" d="M575 176 C575 252 360 252 360 176"/>
+  <rect x="180" y="280" width="170" height="72" class="box"/>
+  <text x="218" y="310" class="label">Compaction</text>
+  <text x="206" y="334" class="small">when context grows</text>
+  <rect x="426" y="280" width="170" height="72" class="box"/>
+  <text x="462" y="310" class="label">Lifecycle</text>
+  <text x="456" y="334" class="small">scope + status</text>
+  <rect x="672" y="280" width="170" height="72" class="box"/>
+  <text x="720" y="310" class="label">Trace</text>
+  <text x="704" y="334" class="small">events + logs</text>
+  <path class="line" d="M318 176 C318 230 265 232 265 280"/>
+  <path class="line" d="M575 176 C575 228 512 230 512 280"/>
+  <path class="line" d="M789 176 V280"/>
+</svg>
