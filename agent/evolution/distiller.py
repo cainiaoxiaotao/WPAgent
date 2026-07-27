@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from agent.evolution.skill_registry import SkillRegistry
-from agent.evolution.trace_store import TraceStore
 from agent.evolution.utils import stable_hash
+from app.common.agent_run import AgentRunManager
+from app.common.trace import TraceManager
 
 
 def _gate_passed(output: dict) -> bool:
@@ -24,18 +25,29 @@ def _gate_passed(output: dict) -> bool:
 class ExperienceDistiller:
     def __init__(
         self,
-        trace_store: TraceStore | None = None,
         registry: SkillRegistry | None = None,
     ):
-        self.trace_store = trace_store or TraceStore()
         self.registry = registry or SkillRegistry()
 
-    def distill(self, project_id: str, run_id: str) -> dict | None:
-        trace = self.trace_store.get_trace(project_id, run_id)
-        if not trace or trace.get("status") != "completed":
+    def distill(
+        self,
+        project_id: str,
+        conversation_id: str,
+        agent_run_id: str,
+    ) -> dict | None:
+        agent_run = AgentRunManager.get_agent_run(
+            project_id,
+            conversation_id,
+            agent_run_id,
+        )
+        if agent_run is None or agent_run.lifecycle_status != "completed":
             return None
 
-        tool_calls = trace.get("tool_calls", [])
+        tool_calls = self._tool_calls_from_events(
+            project_id,
+            conversation_id,
+            agent_run_id,
+        )
         gates = [
             call for call in tool_calls
             if call.get("name") in {"check_guard", "check_requirement", "validate_output"}
@@ -95,7 +107,7 @@ class ExperienceDistiller:
             for call in tool_calls
             if call.get("name")
         ]
-        evidence = [f"trace:{project_id}/{run_id}"]
+        evidence = [f"trace:{project_id}/{conversation_id}/{agent_run_id}"]
         signature = stable_hash({
             "conditions": conditions,
             "recommended_params": recommended_params,
@@ -114,7 +126,7 @@ class ExperienceDistiller:
                 return None
 
         candidate = self.registry.create_candidate(
-            title=f"{stage.upper()} 成功轨迹提炼 {run_id}",
+            title=f"{stage.upper()} 成功轨迹提炼 {agent_run_id}",
             summary="由通过质量门的完整执行轨迹自动提炼，发布前必须运行回归评测并人工确认。",
             conditions=conditions,
             recommended_params=recommended_params,
@@ -127,3 +139,42 @@ class ExperienceDistiller:
         candidate["evidence_count"] = 1
         self.registry.save_candidate(candidate)
         return candidate
+
+    def _tool_calls_from_events(
+        self,
+        project_id: str,
+        conversation_id: str,
+        agent_run_id: str,
+    ) -> list[dict]:
+        events = TraceManager.read_events(project_id, conversation_id, agent_run_id)
+        calls_by_id: dict[str, dict] = {}
+        ordered_calls: list[dict] = []
+
+        for event in events:
+            payload = event.payload or {}
+            tool_call_id = str(payload.get("tool_call_id") or "")
+            if event.event_type == "tool_start":
+                call = {
+                    "tool_call_id": tool_call_id,
+                    "name": payload.get("tool", ""),
+                    "input": payload.get("input", {}),
+                    "status": "running",
+                    "output": None,
+                }
+                if tool_call_id:
+                    calls_by_id[tool_call_id] = call
+                ordered_calls.append(call)
+            elif event.event_type == "tool_end":
+                call = calls_by_id.get(tool_call_id)
+                if call is None:
+                    call = {
+                        "tool_call_id": tool_call_id,
+                        "name": payload.get("tool", ""),
+                        "input": {},
+                    }
+                    ordered_calls.append(call)
+                call["name"] = call.get("name") or payload.get("tool", "")
+                call["status"] = payload.get("status", "")
+                call["output"] = payload.get("output")
+
+        return ordered_calls

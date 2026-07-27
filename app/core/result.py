@@ -4,7 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from app.core.errors import ServiceError
+from app.core.errors import ErrorCodes, ServiceError
 
 StatusType = Literal["succeeded", "failed", "running", "skipped"]
 
@@ -36,16 +36,21 @@ class ServiceResult(BaseModel):
     @classmethod
     def failed(
         cls,
-        error: ServiceError,
+        error: ServiceError | None = None,
         message: str = "",
         data: dict[str, Any] | None = None,
         artifacts: list[str] | None = None,
         logs: list[str] | None = None,
     ) -> "ServiceResult":
+        resolved_error = error or ServiceError(
+            code=ErrorCodes.TASK_FAILED,
+            message=message or "Service execution failed",
+            recoverable=False,
+        )
         return cls(
             status="failed",
-            message=message or error.message,
-            error=error,
+            message=message or resolved_error.message,
+            error=resolved_error,
             data=data or {},
             artifacts=artifacts or [],
             logs=logs or [],
