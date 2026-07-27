@@ -6,46 +6,68 @@
 
 from app.common.state import StateManager, PathEscapeError
 from app.common.project import ProjectManager
-from app.common.case import CaseManager
+from app.common.conversation import ConversationManager
+from app.common.message import MessageManager
+from app.common.simulation_case import SimulationCaseManager
+from app.common.workflow_step import WorkflowStepManager
+from app.common.software_run import SoftwareRunManager
+from app.common.config_version import ConfigVersionManager
+from app.common.agent_run import AgentRunManager
+from app.common.trace import TraceManager
+from app.common.download_run import DownloadRunManager
+from app.common.external_ref import ExternalRefManager
 from app.common.context import RuntimeContextManager
 from app.common.artifact import ArtifactManager
-from app.common.plan import PlanManager
-from app.common.job import JobManager
-from app.common.remote import RemoteManager
-from app.common.event_bus import EventBus
 
 # 数据模型
 from app.common.models import (
     Project,
-    Case,
-    StageState,
-    Plan,
-    PlanStep,
+    Conversation,
+    Message,
+    SimulationCase,
+    WorkflowStep,
+    SoftwareRun,
+    ConfigVersion,
+    RuntimeContext,
+    AgentRun,
+    Trace,
+    TraceEvent,
+    DownloadRun,
+    ExternalRef,
     Artifact,
-    Job,
-    RemoteJobRef,
 )
 
 __all__ = [
     # Managers
     "StateManager",
     "ProjectManager",
-    "CaseManager",
+    "ConversationManager",
+    "MessageManager",
+    "SimulationCaseManager",
+    "WorkflowStepManager",
+    "SoftwareRunManager",
+    "ConfigVersionManager",
+    "AgentRunManager",
+    "TraceManager",
+    "DownloadRunManager",
+    "ExternalRefManager",
     "RuntimeContextManager",
     "ArtifactManager",
-    "PlanManager",
-    "JobManager",
-    "RemoteManager",
-    "EventBus",
     # Models
     "Project",
-    "Case",
-    "StageState",
-    "Plan",
-    "PlanStep",
+    "Conversation",
+    "Message",
+    "SimulationCase",
+    "WorkflowStep",
+    "SoftwareRun",
+    "ConfigVersion",
+    "RuntimeContext",
+    "AgentRun",
+    "Trace",
+    "TraceEvent",
+    "DownloadRun",
+    "ExternalRef",
     "Artifact",
-    "Job",
-    "RemoteJobRef",
     # Exceptions
     "PathEscapeError",
 ]

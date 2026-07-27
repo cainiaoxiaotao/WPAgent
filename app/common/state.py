@@ -9,7 +9,10 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import shutil
+import time
 from typing import Any
+from uuid import uuid4
 
 
 class PathEscapeError(ValueError):
@@ -72,13 +75,27 @@ class StateManager:
 
     @classmethod
     def save_json(cls, data: Any, *parts: str) -> None:
-        """原子写入 JSON 文件：先写 .tmp 再 rename。"""
+        """使用唯一临时文件原子写入，并重试 Windows 的短暂替换冲突。"""
         path = cls._resolve(*parts)
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".json.tmp")
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-        tmp.replace(path)
+        # 临时文件名保持很短，避免深层生命周期目录在 Windows 下超过路径上限。
+        tmp = path.parent / f".tmp_{uuid4().hex[:8]}"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            for attempt in range(5):
+                try:
+                    os.replace(tmp, path)
+                    return
+                except PermissionError:
+                    if attempt == 4:
+                        raise
+                    time.sleep(0.01 * (attempt + 1))
+        finally:
+            if tmp.exists():
+                tmp.unlink(missing_ok=True)
 
     @classmethod
     def append_jsonl(cls, record: dict[str, Any], *parts: str) -> None:
@@ -113,6 +130,20 @@ class StateManager:
             path.unlink()
         elif path.is_dir():
             path.rmdir()
+
+    @classmethod
+    def delete_tree(cls, *parts: str) -> bool:
+        """递归删除 projects 根目录内的指定目录，不存在时返回 False。"""
+        path = cls._resolve(*parts)
+        root = cls._get_root().resolve()
+        if path == root:
+            raise PathEscapeError("拒绝删除 projects 根目录")
+        if not path.exists():
+            return False
+        if not path.is_dir():
+            raise NotADirectoryError(path)
+        shutil.rmtree(path)
+        return True
 
     @classmethod
     def projects_root(cls) -> Path:
