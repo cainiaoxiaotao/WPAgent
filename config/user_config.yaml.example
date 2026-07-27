@@ -1,0 +1,85 @@
+# WPAgent V4 user configuration template
+#
+# Copy this file to:
+#
+#   config/user_config.yaml
+#
+# Then fill in your own API keys, SSH host, paths, and data locations.
+# Do not commit config/user_config.yaml to Git.
+
+ai:
+  provider: openai
+  model: gpt-4.1
+  api_key: ""
+  base_url: ""
+  temperature: 0.7
+  max_tokens: 16384
+  context_window: 128000
+  compact_trigger_ratio: 0.75
+  compact_target_ratio: 0.50
+  allow_code_edit: false
+
+web:
+  tavily_api_key: ""
+
+server:
+  ssh_alias: wrf-server
+  username: ""
+  host: ""
+  port: 22
+  project_root: /home/user/wpagent-project
+  allowed_paths:
+    - /home/user/wpagent-project
+  allowed_commands:
+    - bash
+    - cat
+    - chmod
+    - cp
+    - df
+    - du
+    - find
+    - grep
+    - head
+    - ln
+    - ls
+    - mkdir
+    - mv
+    - python
+    - python3
+    - rm
+    - sed
+    - tail
+    - test
+  forbidden_commands:
+    - dd
+    - mkfs
+    - mount
+    - reboot
+    - shutdown
+    - sudo
+
+wrf:
+  home: /home/user/Build_WRF
+  wps_dir: /home/user/Build_WRF/WPS
+  wrf_exe_dir: /home/user/Build_WRF/WRF/main
+  wrf_run_dir: /home/user/Build_WRF/WRF/test/em_real
+
+palm:
+  home: /home/user/palm
+  palmpy_dir: /home/user/Build_WRF/palmpy
+  wrf4palm_dir: /home/user/Build_WRF/WRF4PALM
+  jobs_dir: /home/user/palm/JOBS
+
+local:
+  data_dir: data
+  log_dir: data/logs
+  tmp_dir: .wpagent_tmp
+
+data:
+  type: ERA5
+  local_path: data/sources/era5
+  remote_path: /home/user/wpagent-project/data/era5
+  radar_local_path: data/sources/radar
+  gis_local_path: data/gis
+  palmpy_input_dir_remote: /home/user/wpagent-project/data/palm_input
+  palmpy_input_dir_local: data/palm_prep/inputs

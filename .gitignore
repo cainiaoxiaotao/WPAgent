@@ -15,7 +15,7 @@ htmlcov/
 
 # Config with secrets (API key, server IP, etc.)
 config/user_config.yaml
-config/*.yaml.example
+agent/config/user_config.yaml
 
 # Environment
 .env
@@ -25,11 +25,15 @@ config/*.yaml.example
 # Data (large runtime files: ERA5 downloads, WPS static, etc.)
 data/
 !data/.gitkeep
+!agent/tools/data/
+!agent/tools/data/*.py
 
 # Generated outputs (trial runs, charts, results)
 trials/
 results/
 charts/
+outputs/
+.wpagent_tmp/
 
 # Evolution runtime state
 knowledge/candidates/*.json
@@ -48,6 +52,7 @@ frontend/*.exe
 # Logs
 *.log
 logs/
+data/logs/
 
 # IDE
 .vscode/
@@ -69,6 +74,9 @@ namelist_input_content.txt
 namelist_wps_content.txt
 test_save.txt
 user_config_content.txt
+
+# Local documentation backups
+docs/*-bk/
 
 # Notebook checkpoints
 .ipynb_checkpoints/
