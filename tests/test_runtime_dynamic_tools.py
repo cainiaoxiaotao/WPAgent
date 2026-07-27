@@ -1,137 +1,85 @@
-"""WpaAgent 动态工具暴露测试。"""
+"""Runtime 基础工具与动态 Skill 工具暴露测试。"""
 
 from __future__ import annotations
 
-from pathlib import Path
-
-from agent.output import init_output
-from agent.runtime import WpaAgent
+from agent.runtime_core.capability_loading import (
+    ActiveCapabilityState,
+    build_capability_transition,
+)
+from agent.runtime_core.preparation import BASELINE_TOOL_NAMES, build_active_tools
 from agent.tools import collect_all_grouped_tools, get_tool_names_for_groups
-from app.common.state import StateManager
-from app.common.project import ProjectManager
-from app.common.case import CaseManager
-from app.common.plan import PlanManager
-from app.common.models import Plan, StageState
 
 
-def _make_agent(tmp_path: Path) -> WpaAgent:
-    init_output(str(tmp_path / "logs"))
-    return WpaAgent(
-        api_key="test-key",
-        model="test-model",
-        base_url="https://example.invalid/v1",
-        system_prompt="BASE PROMPT",
-        tools=collect_all_grouped_tools(),
-        memory_dir="",
-    )
+# 将完整工具仓库转换成按名称索引的字典。
+def _all_tools_by_name():
+    return {tool.name: tool for tool in collect_all_grouped_tools()}
 
 
-def test_tool_group_registry_does_not_expose_everything_for_wrf():
-    wrf_names = set(get_tool_names_for_groups([
-        "case", "artifact", "wrf", "data", "plan", "job", "remote", "knowledge",
-    ]))
-    all_names = {tool.name for tool in collect_all_grouped_tools()}
+# 验证基础工具集只提供通用能力，不会提前暴露全部模拟工具。
+def test_baseline_tools_are_small_and_general():
+    all_tools = _all_tools_by_name()
+    active = build_active_tools(all_tools, [])
 
-    assert "create_case" in wrf_names
-    assert "create_plan" in wrf_names
-    assert "register_artifact" in wrf_names
-    assert "create_job" in wrf_names
-    assert "ssh_execute" in wrf_names
+    assert set(active) == BASELINE_TOOL_NAMES.intersection(all_tools)
+    assert "read_file" in active
+    assert "load_skill" in active
+    assert "run_wrf" not in active
+    assert "run_palm" not in active
+    assert len(active) < len(all_tools)
+
+
+# 验证 WRF 工具组不会混入 PALM 执行工具。
+def test_wrf_group_does_not_expose_palm_execution():
+    wrf_names = set(get_tool_names_for_groups(["wrf", "remote", "execution"]))
+    all_names = set(_all_tools_by_name())
+
+    assert "run_wrf" in wrf_names
     assert "check_wrf_job" in wrf_names
     assert "collect_wrf_outputs" in wrf_names
-    assert "validate_wrf_output" in wrf_names
-    assert "decompose_task" not in wrf_names
-    assert "generate_namelist" in wrf_names
-    assert "run_wrf" in wrf_names
-    assert "download_trial" not in wrf_names
-    assert "validate_wrf" not in wrf_names
-    assert "query_knowledge" in wrf_names
     assert "run_palm" not in wrf_names
     assert len(wrf_names) < len(all_names)
 
 
-def test_prepare_runtime_general_chat_has_no_tools(tmp_path: Path):
-    agent = _make_agent(tmp_path)
+# 验证加载 wrf-execution 后会同时获得生命周期工具和 WRF 执行工具。
+def test_wrf_skill_transition_adds_only_required_capabilities():
+    all_tools = _all_tools_by_name()
+    current = build_active_tools(all_tools, [])
+    transition = build_capability_transition(
+        skill_names_json='["wrf-execution"]',
+        mode="stage",
+        reason="开始执行 WRF",
+        current_state=ActiveCapabilityState(
+            stage_skill_names=["simulation-planning"],
+        ),
+        current_tools=current,
+        all_tools=all_tools,
+    )
 
-    agent._prepare_runtime("你好")
-
-    assert agent._last_preparation.intent == "general_chat"
-    assert agent._tools == {}
-    assert agent._tool_schemas == []
-    assert agent._provider.config.system_prompt == "BASE PROMPT"
-
-
-def test_prepare_runtime_wrf_selects_wrf_tools_and_skill_context(tmp_path: Path):
-    agent = _make_agent(tmp_path)
-
-    agent._prepare_runtime("我想运行WRF模拟")
-
-    assert agent._last_preparation.intent == "wrf_simulation"
-    assert "create_case" in agent._tools
-    assert "create_plan" in agent._tools
-    assert "register_artifact" in agent._tools
-    assert "create_job" in agent._tools
-    assert "ssh_execute" in agent._tools
-    assert "check_wrf_job" in agent._tools
-    assert "collect_wrf_outputs" in agent._tools
-    assert "validate_wrf_output" in agent._tools
-    assert "decompose_task" not in agent._tools
-    assert "generate_namelist" in agent._tools
-    assert "run_wrf" in agent._tools
-    assert "download_trial" not in agent._tools
-    assert "validate_wrf" not in agent._tools
-    assert "run_palm" not in agent._tools
-    assert "## Skill: simulation-planning" in agent._provider.config.system_prompt
-    assert "## Skill: wrf-namelist-generation" in agent._provider.config.system_prompt
+    assert transition.state.stage_skill_names == [
+        "lifecycle-management",
+        "wrf-execution",
+    ]
+    assert "update_workflow_step_status" in transition.active_tools
+    assert "run_wrf" in transition.active_tools
+    assert "run_palm" not in transition.active_tools
+    assert set(transition.tool_schemas[index]["function"]["name"] for index in range(len(transition.tool_schemas))) == set(transition.active_tools)
 
 
-def test_prepare_runtime_wrf_to_palm_keeps_backend_out_of_top_prompt(tmp_path: Path):
-    agent = _make_agent(tmp_path)
+# 验证配置生成 Skill 会获得 Python 计算能力，但不会恢复旧生成工具。
+def test_wrf_namelist_generation_exposes_python_domain_calculation():
+    all_tools = _all_tools_by_name()
+    current = build_active_tools(all_tools, [])
+    transition = build_capability_transition(
+        skill_names_json='["wrf-namelist-generation"]',
+        mode="stage",
+        reason="计算并生成 WRF domain",
+        current_state=ActiveCapabilityState(
+            stage_skill_names=["simulation-planning"],
+        ),
+        current_tools=current,
+        all_tools=all_tools,
+    )
 
-    agent._prepare_runtime("用WRF驱动PALM做嵌套模拟")
-
-    assert agent._last_preparation.intent == "wrf_to_palm_simulation"
-    assert "wrf" in agent._active_tool_group_names
-    assert "palm" in agent._active_tool_group_names
-    assert "run_wrf" in agent._tools
-    assert "run_palm" in agent._tools
-    assert "## Skill: palm-driver-generation" in agent._provider.config.system_prompt
-    assert "## Skill: palmpy-workflow" not in agent._provider.config.system_prompt
-    assert agent._last_preparation.backend_skill_names_by_parent() == {
-        "palm-driver-generation": ["palmpy-workflow", "wrf4palm-workflow"]
-    }
-
-
-def test_set_mode_preserves_active_skill_context(tmp_path: Path):
-    agent = _make_agent(tmp_path)
-    agent._prepare_runtime("我想运行WRF模拟")
-
-    agent.set_mode("qa")
-    assert "## Skill: simulation-planning" in agent._provider.config.system_prompt
-    assert "当前模式：问答" in agent._provider.config.system_prompt
-
-    agent.set_mode("normal")
-    assert "## Skill: simulation-planning" in agent._provider.config.system_prompt
-    assert "当前模式：问答" not in agent._provider.config.system_prompt
-
-
-def test_runtime_plan_gate_accepts_new_active_plan(tmp_path: Path):
-    StateManager._projects_root = tmp_path / "projects"
-    StateManager._projects_root.mkdir()
-    try:
-        ProjectManager.create_project("proj")
-        CaseManager.create_case("proj", "case_001")
-        PlanManager.create_plan("proj", "case_001", Plan(
-            plan_id="plan_001",
-            case_id="case_001",
-            project_id="proj",
-            stages=[StageState(stage="wrf-execution", skill="wrf-execution")],
-        ))
-
-        agent = _make_agent(tmp_path)
-        agent._active_project_id = "proj"
-        agent._active_case_id = "case_001"
-
-        assert agent._has_active_execution_plan({}) is True
-    finally:
-        StateManager._projects_root = None
+    assert "execute_python" in transition.active_tools
+    assert "save_namelist_config" in transition.active_tools
+    assert "generate_namelist" not in transition.active_tools

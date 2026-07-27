@@ -1,13 +1,17 @@
-"""旧工具到新 tool group 的映射注册表。
+"""Runtime tool group 映射注册表。
 
 V4 runtime 通过 Router 输出的 tool_groups_to_enable 选择本轮可见工具。
-这里仍复用旧工具实现，但不再每轮全部暴露给 LLM。
+这里按能力域组织工具，避免每轮把全部工具一次性暴露给 LLM。
 """
 
 from __future__ import annotations
 
 from agno.tools.function import Function
 from agno.tools import Toolkit as _Toolkit
+
+
+class UnknownToolGroupError(ValueError):
+    """Raised when a Skill references a tool group that is not registered."""
 
 
 def _flatten(tools: list) -> list[Function]:
@@ -44,41 +48,34 @@ def _dedupe(tools: list[Function]) -> list[Function]:
 
 
 def _load_group_sources() -> dict[str, list[Function]]:
-    """加载所有旧工具源，并映射到新 tool group。"""
-    from agent.tools.wrf_tools import WRF_TOOLS
-    from agent.tools.palm_tools import PALM_TOOLS
-    from agent.tools.knowledge_tools import KNOWLEDGE_TOOLS
-    from agent.tools.data_tools import DATA_TOOLS
-    from agent.tools.debug_tools import DEBUG_TOOLS
-    from agent.tools.validation_tools import VALIDATION_TOOLS
-    from agent.tools.execution_tools import EXECUTION_TOOLS
-    from agent.tools.data_source_tools import DATA_SOURCE_TOOLS
-    from agent.tools.radar_tools import RADAR_TOOLS
-    from agent.tools.obsgrid_tools import OBSGRID_TOOLS
-    from agent.tools.download_tools import DOWNLOAD_TOOLS
-    from agent.tools.qloop_tools import QLOOP_TOOLS
-    from agent.tools.evolution_tools import EVOLUTION_TOOLS
-    from agent.tools.web_tools import WEB_TOOLS
-    from agent.tools.control_tools import (
-        CASE_CONTROL_TOOLS,
-        ARTIFACT_CONTROL_TOOLS,
-        SIMULATION_STATUS_TOOLS,
-    )
-    from agent.tools.plan_control_tools import PLAN_CONTROL_TOOLS
-    from agent.tools.job_control_tools import JOB_CONTROL_TOOLS
-    from agent.tools.remote_control_tools import REMOTE_CONTROL_TOOLS
-    from agent.tools.wrf_control_tools import WRF_CONTROL_TOOLS
-    from agent.tools.palm_control_tools import PALM_CONTROL_TOOLS
-    from agent.tools.report_control_tools import REPORT_CONTROL_TOOLS
-    from agent.tools.experience_control_tools import EXPERIENCE_CONTROL_TOOLS
+    """加载所有工具源，并映射到 Runtime 使用的 tool group。"""
+    from agent.tools.wrf.tools import WRF_TOOLS
+    from agent.tools.palm.tools import PALM_TOOLS
+    from agent.tools.knowledge.tools import KNOWLEDGE_TOOLS
+    from agent.tools.data.tools import DATA_TOOLS
+    from agent.tools.file_control.tools import FILE_CONTROL_TOOLS
+    from agent.tools.validation.tools import VALIDATION_TOOLS
+    from agent.tools.execution.tools import EXECUTION_TOOLS
+    from agent.tools.data.source_tools import DATA_SOURCE_TOOLS
+    from agent.tools.radar.tools import RADAR_TOOLS
+    from agent.tools.obsgrid.tools import OBSGRID_TOOLS
+    from agent.tools.download.tools import DOWNLOAD_TOOLS
+    from agent.tools.qloop.tools import QLOOP_TOOLS
+    from agent.tools.evolution.tools import EVOLUTION_TOOLS
+    from agent.tools.experience_control.tools import EXPERIENCE_CONTROL_TOOLS
+    from agent.tools.web.tools import WEB_TOOLS
+    from agent.tools.remote_control.tools import REMOTE_CONTROL_TOOLS
+    from agent.tools.history.tools import HISTORY_TOOLS
+    from agent.tools.skill_control.tools import SKILL_CONTROL_TOOLS
+    from agent.tools.simulation_control.tools import SIMULATION_CONTROL_TOOLS
+    from agent.tools.report_control.tools import REPORT_CONTROL_TOOLS
 
-    debug_read_tools = _select_by_name(DEBUG_TOOLS, {"read_file"})
+    file_read_tools = _select_by_name(FILE_CONTROL_TOOLS, {"read_file"})
+    # 环境预检是 WRF 配置生成的必要输入，必须随 wrf 工具组暴露。
+    wrf_domain_tools = _flatten(WRF_TOOLS)
 
     return {
-        "case": _flatten(CASE_CONTROL_TOOLS),
-        "artifact": _flatten(ARTIFACT_CONTROL_TOOLS),
-        "simulation_status": _flatten(SIMULATION_STATUS_TOOLS),
-        "plan": _flatten(PLAN_CONTROL_TOOLS),
+        "file_control": _flatten(FILE_CONTROL_TOOLS),
         "knowledge": _flatten(KNOWLEDGE_TOOLS),
         "data": _flatten(
             DATA_TOOLS
@@ -98,61 +95,21 @@ def _load_group_sources() -> dict[str, list[Function]]:
                 },
             )
         ),
-        "wrf": _flatten(
-            WRF_CONTROL_TOOLS
-            + _exclude_by_name(
-                WRF_TOOLS,
-                {
-                    "run_wrf",
-                    "generate_namelist",
-                    "validate_namelist_config",
-                    "download_trial",
-                    "validate_wrf",
-                    "list_trials",
-                    "cleanup_trials",
-                    "check_remote_env",
-                    "check_wrf_job",
-                },
-            )
-            + VALIDATION_TOOLS
-            + QLOOP_TOOLS
-        ),
-        "palm": _flatten(
-            PALM_CONTROL_TOOLS
-            + _exclude_by_name(
-                PALM_TOOLS,
-                {
-                    "generate_palmpy_config",
-                    "run_palmpy",
-                    "generate_wrf4palm_config",
-                    "run_wrf4palm",
-                    "generate_palm_namelist",
-                    "run_palm",
-                    "check_palm_env",
-                    "check_palm_job",
-                    "download_palm_trial",
-                    "inspect_palm_output",
-                    "validate_palm_output",
-                    "validate_palm_era5",
-                    "list_wrf_trials",
-                    "prepare_wrf4palm_data",
-                    "diagnose_palm_log",
-                },
-            )
-            + VALIDATION_TOOLS
-            + QLOOP_TOOLS
-        ),
-        "job": _flatten(JOB_CONTROL_TOOLS),
+        "wrf": _flatten(wrf_domain_tools + VALIDATION_TOOLS + QLOOP_TOOLS),
+        "palm": _flatten(PALM_TOOLS + VALIDATION_TOOLS + QLOOP_TOOLS),
         "remote": _flatten(REMOTE_CONTROL_TOOLS),
         "web": _flatten(WEB_TOOLS),
+        "execution": _flatten(EXECUTION_TOOLS),
         "plot": _flatten(
-            REPORT_CONTROL_TOOLS
-            +
             EXECUTION_TOOLS
-            + debug_read_tools
+            + file_read_tools
             + _select_by_name(WRF_TOOLS, {"generate_plots", "extract_metrics"})
+            + REPORT_CONTROL_TOOLS
         ),
-        "evolution": _flatten(EXPERIENCE_CONTROL_TOOLS + EVOLUTION_TOOLS),
+        "evolution": _flatten(EVOLUTION_TOOLS + EXPERIENCE_CONTROL_TOOLS),
+        "execution_history": _flatten(HISTORY_TOOLS),
+        "skill_control": _flatten(SKILL_CONTROL_TOOLS),
+        "simulation_control": _flatten(SIMULATION_CONTROL_TOOLS),
     }
 
 
@@ -161,9 +118,23 @@ def get_tool_group_mapping() -> dict[str, list[Function]]:
     return _load_group_sources()
 
 
+def validate_tool_group_names(
+    group_names: list[str],
+    mapping: dict[str, list[Function]] | None = None,
+) -> None:
+    """校验所有 tool group 已注册，禁止静默忽略拼写或配置错误。"""
+    available = mapping or get_tool_group_mapping()
+    unknown = sorted(set(group_names) - set(available))
+    if unknown:
+        raise UnknownToolGroupError(
+            f"未注册的 tool group: {', '.join(unknown)}"
+        )
+
+
 def collect_tools_for_groups(group_names: list[str]) -> list[Function]:
-    """按 tool group 名称收集工具。未知 group 忽略，由 RuntimePreparation 先校验。"""
+    """按 tool group 名称收集工具，并拒绝未知 group。"""
     mapping = get_tool_group_mapping()
+    validate_tool_group_names(group_names, mapping)
     selected: list[Function] = []
     for group_name in group_names:
         selected.extend(mapping.get(group_name, []))

@@ -32,7 +32,7 @@ from app.web_search.url_validator import (
     validate_url,
 )
 from app.web_search.provider import SearchResult, TavilySearchProvider
-from agent.tools.web_tools import _handle_web_search
+from agent.tools.web.tools import _handle_web_search
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -298,7 +298,7 @@ class TestWebSearchTool:
     def test_search_disabled(self, monkeypatch):
         """web.enabled=false 时返回 disabled 状态。"""
         monkeypatch.setattr(
-            "agent.tools.web_tools._load_web_config",
+            "agent.tools.web.tools._load_web_config",
             lambda: {"enabled": False},
         )
         result = json.loads(_handle_web_search.entrypoint(query="test"))
@@ -310,13 +310,13 @@ class TestWebSearchTool:
             return {"enabled": True, "search_provider": "tavily", "search_api_key": ""}
 
         from app.web_search.provider import TavilySearchProvider
-        monkeypatch.setattr("agent.tools.web_tools._load_web_config", _mock_config)
+        monkeypatch.setattr("agent.tools.web.tools._load_web_config", _mock_config)
         monkeypatch.setattr(
-            "agent.tools.web_tools._get_search_provider",
+            "agent.tools.web.tools._get_search_provider",
             lambda: TavilySearchProvider(api_key=""),
         )
-        monkeypatch.setattr("agent.tools.web_tools.info", lambda msg: None)
-        monkeypatch.setattr("agent.tools.web_tools.detail", lambda msg: None)
+        monkeypatch.setattr("agent.tools.web.tools.info", lambda msg: None)
+        monkeypatch.setattr("agent.tools.web.tools.detail", lambda msg: None)
         result = json.loads(_handle_web_search.entrypoint(query="WRF observational nudging"))
         assert result["status"] == "failed"
         assert "API Key" in result.get("error", "")
@@ -331,11 +331,11 @@ class TestWebSearchTool:
             captured["max_results"] = max_results
             return []
 
-        monkeypatch.setattr("agent.tools.web_tools.info", lambda msg: None)
-        monkeypatch.setattr("agent.tools.web_tools.detail", lambda msg: None)
-        monkeypatch.setattr("agent.tools.web_tools._load_web_config", _mock_config)
+        monkeypatch.setattr("agent.tools.web.tools.info", lambda msg: None)
+        monkeypatch.setattr("agent.tools.web.tools.detail", lambda msg: None)
+        monkeypatch.setattr("agent.tools.web.tools._load_web_config", _mock_config)
         monkeypatch.setattr(
-            "agent.tools.web_tools._get_search_provider",
+            "agent.tools.web.tools._get_search_provider",
             lambda: type("Mock", (), {"search": _mock_search})(),
         )
 
@@ -353,14 +353,14 @@ class TestFetchWebpageTool:
     """fetch_webpage 工具测试。"""
 
     def test_empty_url_rejected(self):
-        from agent.tools.web_tools import _handle_fetch_webpage
+        from agent.tools.web.tools import _handle_fetch_webpage
         result = json.loads(_handle_fetch_webpage.entrypoint(url=""))
         assert result["status"] == "failed"
         assert "不能为空" in result["error"]
 
     def test_ssrf_url_rejected(self):
-        from agent.tools.web_tools import _handle_fetch_webpage
-        import agent.tools.web_tools as wt
+        from agent.tools.web.tools import _handle_fetch_webpage
+        import agent.tools.web.tools as wt
         original_info = wt.info
         original_warn = wt.warn
         original_detail = wt.detail
@@ -377,8 +377,8 @@ class TestFetchWebpageTool:
             wt.detail = original_detail
 
     def test_invalid_protocol_rejected(self):
-        from agent.tools.web_tools import _handle_fetch_webpage
-        import agent.tools.web_tools as wt
+        from agent.tools.web.tools import _handle_fetch_webpage
+        import agent.tools.web.tools as wt
         original_info = wt.info
         original_detail = wt.detail
         wt.info = lambda msg: None
@@ -400,13 +400,13 @@ class TestBrowserReadPageTool:
     """browser_read_page 工具测试。"""
 
     def test_empty_url_rejected(self):
-        from agent.tools.web_tools import _handle_browser_read_page
+        from agent.tools.web.tools import _handle_browser_read_page
         result = json.loads(_handle_browser_read_page.entrypoint(url=""))
         assert result["status"] == "failed"
 
     def test_ssrf_url_rejected(self):
-        from agent.tools.web_tools import _handle_browser_read_page
-        import agent.tools.web_tools as wt
+        from agent.tools.web.tools import _handle_browser_read_page
+        import agent.tools.web.tools as wt
         wt.info = lambda msg: None
         try:
             result = json.loads(_handle_browser_read_page.entrypoint(url="http://192.168.1.1/admin"))
@@ -416,8 +416,8 @@ class TestBrowserReadPageTool:
 
     def test_missing_playwright_graceful(self):
         """验证浏览器读取工具返回结构化 JSON 结果。"""
-        from agent.tools.web_tools import _handle_browser_read_page
-        import agent.tools.web_tools as wt
+        from agent.tools.web.tools import _handle_browser_read_page
+        import agent.tools.web.tools as wt
         wt.info = lambda msg: None
         wt.warn = lambda msg: None
         try:
