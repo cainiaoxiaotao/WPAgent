@@ -9,24 +9,98 @@ export interface ToolCallLog {
   toolCallId?: string
 }
 
-export interface Session {
-  id: string
+export interface ProjectRecord {
+  project_id: string
+  name: string
+  description: string
+  active_conversation_id?: string | null
+  schema_version?: number
+  metadata: Record<string, unknown>
+  created_at: string
+  updated_at: string
+}
+
+export interface ConversationRecord {
+  conversation_id: string
+  project_id: string
   title: string
+  summary: string
+  active_simulation_case_id?: string | null
+  schema_version?: number
+  metadata: Record<string, unknown>
+  created_at: string
+  updated_at: string
+}
+
+export interface ArtifactContentUrl {
+  location_index: number
+  relative_path: string
+  mime_type?: string | null
+  size_bytes?: number | null
+  sha256?: string | null
+  url: string
+}
+
+export interface ArtifactRecord {
+  artifact_id: string
+  project_id: string
+  conversation_id: string
+  simulation_case_id: string
+  workflow_step_id?: string | null
+  name: string
+  description: string
+  artifact_type: string
+  locations: Array<Record<string, unknown>>
+  lifecycle_status: 'registered' | 'available' | 'verified' | 'missing' | 'archived'
+  source: Record<string, unknown>
+  metadata: Record<string, unknown>
+  content_urls: ArtifactContentUrl[]
+  created_at: string
+  updated_at: string
+}
+
+export type AgentRunStatus =
+  | 'queued'
+  | 'running'
+  | 'cancelling'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+  | 'orphaned'
+
+export interface AgentRunRecord {
+  agent_run_id: string
+  project_id: string
+  conversation_id: string
+  simulation_case_id?: string | null
+  workflow_step_id?: string | null
+  status: AgentRunStatus
+  trigger_type?: string
+  trace_id?: string | null
+  result_summary?: string
+  error?: string | Record<string, unknown> | null
+  metadata?: Record<string, unknown>
+  created_at: string
+  updated_at?: string
+  started_at?: string | null
+  finished_at?: string | null
+  last_event_id: number
+}
+
+export type AgentRunEventData = Record<string, unknown>
+
+export interface ConversationState {
+  projectId: string
+  conversationId: string
+  title: string
+  summary: string
   createdAt: number
   messages: Message[]
-  /** 案例 ID，与 id 相同（一个 Project = 一个 case） */
-  caseId: string
-  /** 试验计数器，自动递增 */
-  trialCounter: number
-  /** 活跃的 plan_id（如有） */
-  planId: string | null
-  /** 项目状态 */
+  activeSimulationCaseId?: string | null
+  activeWorkflowStepId?: string | null
   status: 'idle' | 'running' | 'completed' | 'failed'
-  /** 后端独立 Job；页面刷新后用它恢复订阅 */
-  activeJobId?: string | null
-  /** 当前 Job 对应的 assistant 消息 */
+  activeAgentRunId?: string | null
   activeMessageId?: string | null
-  /** 已消费的持久化事件序号 */
   lastEventId?: number
 }
 
@@ -35,11 +109,17 @@ export interface Message {
   role: 'user' | 'assistant' | 'system'
   content: string
   timestamp: number
+  messageId?: string
+  agentRunId?: string | null
   isStreaming?: boolean
   toolCalls?: ToolCallLog[]
   finalSummary?: string
   /** 工具循环期间 AI 的中间思考文本（finalSummary 之前的内容） */
   toolContent?: string
+  /** AgentRun readable.log 的原始文本，用于终端日志视图 */
+  rawLogContent?: string
+  /** 已读取的 readable.log 字节偏移 */
+  rawLogSize?: number
 }
 
 export interface ModelConfig {
@@ -86,6 +166,16 @@ export interface PalmConfig {
   wrf4palm_dir: string
 }
 
+export interface WebConfig {
+  enabled: boolean
+  search_provider: string
+  search_api_key: string
+  timeout_seconds: number
+  max_results: number
+  max_page_chars: number
+  max_page_bytes: number
+}
+
 export interface UserConfig {
   ai: ModelConfig
   server: ServerConfig
@@ -93,6 +183,7 @@ export interface UserConfig {
   palm: PalmConfig
   local: LocalConfig
   data: DataConfig
+  web: WebConfig
 }
 
 export type AgentStatus = 'idle' | 'thinking' | 'responding'
@@ -169,12 +260,15 @@ export interface EvolutionSkill extends EvolutionCandidate {
 }
 
 export interface AgentTraceSummary {
-  run_id: string
+  agent_run_id: string
   project_id: string
+  conversation_id: string
   status: string
   started_at: string
   finished_at?: string
-  user_input: string
+  user_input?: string
   tool_call_count: number
-  path: string
+  trace_id?: string | null
+  result_summary?: string
+  error?: string | Record<string, unknown> | null
 }

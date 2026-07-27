@@ -1,8 +1,15 @@
 /** WPAgent API 客户端 — 封装与 Python 后端的所有通信。 */
 
-export const API_BASE = 'http://127.0.0.1:8000'
+export const API_BASE = `http://${window.location.hostname}:8000`
 
-import type { ProgressData } from '../types'
+import type {
+  AgentRunEventData,
+  AgentRunRecord,
+  ArtifactRecord,
+  ConversationRecord,
+  ProgressData,
+  ProjectRecord,
+} from '../types'
 export type { ProgressData }
 
 export interface SseEvent {
@@ -10,20 +17,6 @@ export interface SseEvent {
   data: any
 }
 
-export interface ChatStreamCallbacks {
-  onChunk: (text: string) => void
-  onReasoning?: (text: string) => void
-  onThinking?: (data: { text?: string; tool_call_id?: string; tool?: string; type?: string; level?: string; done?: boolean }) => void
-  onResponse?: (text: string) => void
-  onToolStart?: (tool: string, input: any, toolCallId?: string) => void
-  onToolEnd?: (tool: string, status: string) => void
-  onWrfProgress?: (data: WrfProgressData) => void
-  /** 通用进度回调，覆盖 wrf/palm/download/upload 等 */
-  onProgress?: (data: ProgressData) => void
-  onError?: (message: string) => void
-  onDone: (finalText?: string) => void
-  onPlanUpdate?: (hint: string) => void
-}
 
 export interface WrfProgressData {
   percent: number
@@ -35,33 +28,196 @@ export interface WrfProgressData {
   error?: string
 }
 
-export type ChatJobStatus =
-  | 'queued'
-  | 'running'
-  | 'cancelling'
-  | 'completed'
-  | 'failed'
-  | 'cancelled'
-  | 'orphaned'
-
-export interface ChatJob {
-  job_id: string
-  project_id: string
-  status: ChatJobStatus
-  created_at: string
-  started_at?: string | null
-  finished_at?: string | null
-  last_event_id: number
-  error?: string | null
+export function artifactContentUrl(
+  projectId: string,
+  conversationId: string,
+  simulationCaseId: string,
+  artifactId: string,
+  locationIndex = 0,
+  file = '',
+): string {
+  const base = `${API_BASE}/api/projects/${encodeURIComponent(projectId)}`
+    + `/conversations/${encodeURIComponent(conversationId)}`
+    + `/simulation-cases/${encodeURIComponent(simulationCaseId)}`
+    + `/artifacts/${encodeURIComponent(artifactId)}/content`
+  const query = new URLSearchParams({ location_index: String(locationIndex) })
+  if (file) query.set('file', file)
+  return `${base}?${query.toString()}`
 }
 
-export type JobEventData = Record<string, unknown>
+export async function fetchArtifact(
+  projectId: string,
+  conversationId: string,
+  simulationCaseId: string,
+  artifactId: string,
+): Promise<ArtifactRecord | null> {
+  try {
+    const response = await fetch(
+      `${API_BASE}/api/projects/${encodeURIComponent(projectId)}`
+      + `/conversations/${encodeURIComponent(conversationId)}`
+      + `/simulation-cases/${encodeURIComponent(simulationCaseId)}`
+      + `/artifacts/${encodeURIComponent(artifactId)}`,
+    )
+    if (!response.ok) return null
+    const body = await response.json()
+    return body.artifact || null
+  } catch {
+    return null
+  }
+}
 
-export async function createChatJob(message: string, projectId: string | null): Promise<ChatJob> {
-  const response = await fetch(`${API_BASE}/api/jobs`, {
+export async function fetchProjects(): Promise<ProjectRecord[]> {
+  try {
+    const response = await fetch(`${API_BASE}/api/projects`)
+    if (!response.ok) return []
+    const body = await response.json()
+    return body.projects || []
+  } catch {
+    return []
+  }
+}
+
+export async function createProject(project: {
+  project_id: string
+  name?: string
+  description?: string
+  metadata?: Record<string, unknown>
+}): Promise<ProjectRecord> {
+  const response = await fetch(`${API_BASE}/api/projects`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message, project_id: projectId }),
+    body: JSON.stringify(project),
+  })
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    throw new Error(typeof body?.detail === 'string' ? body.detail : `服务器错误 (${response.status})`)
+  }
+  const body = await response.json()
+  return body.project
+}
+
+export async function updateProject(
+  projectId: string,
+  updates: Partial<ProjectRecord>,
+): Promise<ProjectRecord | null> {
+  try {
+    const response = await fetch(`${API_BASE}/api/projects/${encodeURIComponent(projectId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updates),
+    })
+    if (!response.ok) return null
+    const body = await response.json()
+    return body.project || null
+  } catch {
+    return null
+  }
+}
+
+export async function fetchConversations(projectId: string): Promise<ConversationRecord[]> {
+  try {
+    const response = await fetch(`${API_BASE}/api/projects/${encodeURIComponent(projectId)}/conversations`)
+    if (!response.ok) return []
+    const body = await response.json()
+    return body.conversations || []
+  } catch {
+    return []
+  }
+}
+
+export async function createConversation(
+  projectId: string,
+  conversation: {
+    conversation_id: string
+    title?: string
+    summary?: string
+    metadata?: Record<string, unknown>
+  },
+): Promise<ConversationRecord> {
+  const response = await fetch(`${API_BASE}/api/projects/${encodeURIComponent(projectId)}/conversations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(conversation),
+  })
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    throw new Error(typeof body?.detail === 'string' ? body.detail : `服务器错误 (${response.status})`)
+  }
+  const body = await response.json()
+  return body.conversation
+}
+
+export async function updateConversation(
+  projectId: string,
+  conversationId: string,
+  updates: Partial<ConversationRecord>,
+): Promise<ConversationRecord | null> {
+  try {
+    const response = await fetch(
+      `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/conversations/${encodeURIComponent(conversationId)}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates),
+      },
+    )
+    if (!response.ok) return null
+    const body = await response.json()
+    return body.conversation || null
+  } catch {
+    return null
+  }
+}
+
+export async function deleteConversation(
+  projectId: string,
+  conversationId: string,
+): Promise<void> {
+  const response = await fetch(
+    `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/conversations/${encodeURIComponent(conversationId)}`,
+    { method: 'DELETE' },
+  )
+  if (response.ok || response.status === 404) return
+  const body = await response.json().catch(() => null)
+  throw new Error(
+    typeof body?.detail === 'string'
+      ? body.detail
+      : `删除 Conversation 失败 (${response.status})`,
+  )
+}
+
+export async function fetchConversationMessages(
+  projectId: string,
+  conversationId: string,
+): Promise<any[]> {
+  try {
+    const response = await fetch(
+      `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/conversations/${encodeURIComponent(conversationId)}/messages`,
+    )
+    if (!response.ok) return []
+    const body = await response.json()
+    return body.messages || []
+  } catch {
+    return []
+  }
+}
+
+export async function createAgentRun(
+  message: string,
+  projectId: string,
+  conversationId: string,
+  options: { projectTitle?: string; conversationTitle?: string } = {},
+): Promise<AgentRunRecord> {
+  const response = await fetch(`${API_BASE}/api/agent-runs`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message,
+      project_id: projectId,
+      conversation_id: conversationId,
+      project_title: options.projectTitle,
+      conversation_title: options.conversationTitle,
+    }),
   })
   if (!response.ok) {
     const body = await response.json().catch(() => null)
@@ -72,23 +228,23 @@ export async function createChatJob(message: string, projectId: string | null): 
     throw new Error(messageText)
   }
   const body = await response.json()
-  return body.job
+  return body.agent_run
 }
 
-export async function getChatJob(jobId: string): Promise<ChatJob | null> {
+export async function getAgentRun(agentRunId: string): Promise<AgentRunRecord | null> {
   try {
-    const response = await fetch(`${API_BASE}/api/jobs/${encodeURIComponent(jobId)}`)
+    const response = await fetch(`${API_BASE}/api/agent-runs/${encodeURIComponent(agentRunId)}`)
     if (!response.ok) return null
     const body = await response.json()
-    return body.job || null
+    return body.agent_run || null
   } catch {
     return null
   }
 }
 
-export async function cancelChatJob(jobId: string): Promise<boolean> {
+export async function cancelAgentRun(agentRunId: string): Promise<boolean> {
   try {
-    const response = await fetch(`${API_BASE}/api/jobs/${encodeURIComponent(jobId)}/cancel`, {
+    const response = await fetch(`${API_BASE}/api/agent-runs/${encodeURIComponent(agentRunId)}/cancel`, {
       method: 'POST',
     })
     return response.ok
@@ -97,13 +253,32 @@ export async function cancelChatJob(jobId: string): Promise<boolean> {
   }
 }
 
-export async function subscribeChatJob(
-  jobId: string,
+export async function fetchAgentRunReadableLog(
+  agentRunId: string,
+  offset = 0,
+): Promise<{ content: string; size: number } | null> {
+  try {
+    const response = await fetch(
+      `${API_BASE}/api/agent-runs/${encodeURIComponent(agentRunId)}/readable-log?offset=${Math.max(offset, 0)}`,
+    )
+    if (!response.ok) return null
+    const body = await response.json()
+    return {
+      content: typeof body.content === 'string' ? body.content : '',
+      size: typeof body.size === 'number' ? body.size : offset,
+    }
+  } catch {
+    return null
+  }
+}
+
+export async function subscribeAgentRun(
+  agentRunId: string,
   afterEventId: number,
-  onEvent: (eventId: number, type: string, data: JobEventData) => void,
+  onEvent: (eventId: number, type: string, data: AgentRunEventData) => void,
 ): Promise<void> {
   const response = await fetch(
-    `${API_BASE}/api/jobs/${encodeURIComponent(jobId)}/events?after=${afterEventId}`,
+    `${API_BASE}/api/agent-runs/${encodeURIComponent(agentRunId)}/events?after=${afterEventId}`,
   )
   if (!response.ok) {
     throw new Error(`事件流连接失败 (${response.status})`)
@@ -130,7 +305,7 @@ export async function subscribeChatJob(
         eventType = trimmed.slice(7).trim()
       } else if (trimmed.startsWith('data: ')) {
         try {
-          const data = JSON.parse(trimmed.slice(6)) as JobEventData
+          const data = JSON.parse(trimmed.slice(6)) as AgentRunEventData
           onEvent(eventId, eventType, data)
         } catch {
           // Ignore malformed partial events; the server keeps the durable copy.
@@ -142,164 +317,7 @@ export async function subscribeChatJob(
   }
 }
 
-/**
- * 发送对话消息并通过 SSE 流式接收回复。
- * 返回 abort 函数用于取消请求。
- */
-export async function sendChatMessage(
-  message: string,
-  projectId: string | null,
-  callbacks: ChatStreamCallbacks,
-): Promise<() => void> {
-  const controller = new AbortController()
 
-  try {
-    const response = await fetch(`${API_BASE}/api/chat`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, project_id: projectId }),
-      signal: controller.signal,
-    })
-
-    if (!response.ok) {
-      const err = await response.text().catch(() => '')
-      callbacks.onError?.(`服务器错误 (${response.status}): ${err}`)
-      callbacks.onDone()
-      return () => {}
-    }
-
-    const reader = response.body?.getReader()
-    if (!reader) {
-      callbacks.onError?.('无法读取响应流')
-      callbacks.onDone()
-      return () => {}
-    }
-
-    const decoder = new TextDecoder()
-    let buffer = ''
-    let eventType = ''
-
-    // eslint-disable-next-line no-constant-condition
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split('\n')
-      buffer = lines.pop() || ''
-
-      for (const line of lines) {
-        const trimmed = line.trim()
-        if (trimmed.startsWith('event: ')) {
-          eventType = trimmed.slice(7).trim()
-        } else if (trimmed.startsWith('data: ')) {
-          const raw = trimmed.slice(6)
-          if (!raw) continue
-          try {
-            const data = JSON.parse(raw)
-            handleEvent(eventType, data, callbacks)
-          } catch {
-            // skip malformed JSON
-          }
-          eventType = ''
-        }
-        // SSE comments (": keepalive") are ignored
-      }
-    }
-  } catch (err: any) {
-    if (err.name === 'AbortError') {
-      callbacks.onDone()
-      return () => {}
-    }
-    callbacks.onError?.(err.message || '网络连接失败')
-  }
-
-  callbacks.onDone()
-  return () => controller.abort()
-}
-
-function handleEvent(type: string, data: any, cb: ChatStreamCallbacks) {
-  switch (type) {
-    case 'thinking':
-      cb.onThinking?.(data)
-      break
-    case 'response':
-      cb.onResponse?.(data.text || '')
-      break
-    case 'llm_chunk':
-      cb.onChunk(data.text || '')
-      break
-    case 'reasoning':
-      cb.onReasoning?.(data.text || '')
-      break
-    case 'tool_start':
-      cb.onToolStart?.(data.tool || '', data.input || {}, data.tool_call_id)
-      break
-    case 'tool_end':
-      cb.onToolEnd?.(data.tool || '', data.status || '')
-      break
-    case 'tool_skip':
-    case 'tool_error':
-      cb.onToolEnd?.(data.tool || '', type)
-      break
-    case 'wrf_progress':
-      cb.onWrfProgress?.(data)
-      cb.onProgress?.({
-        label: 'WRF', percent: data.percent,
-        currentTime: data.current_time,
-        elapsed: data.elapsed, eta: data.eta, error: data.error,
-      })
-      break
-    case 'palm_progress':
-      cb.onProgress?.({
-        label: 'PALM', percent: data.percent ?? 0,
-        elapsed: data.elapsed, eta: data.eta,
-        progressLine: data.progress_line,
-      })
-      break
-    case 'palm_phase':
-      cb.onProgress?.({
-        label: data.phase || 'PALM',
-        percent: data.status === 'started' ? 0 : data.status === 'completed' ? 100 : -1,
-      })
-      break
-    case 'download_progress':
-      cb.onProgress?.({
-        label: '下载', percent: data.percent ?? 0,
-        transferred: data.transferred, total: data.total,
-      })
-      break
-    case 'upload_progress':
-      cb.onProgress?.({
-        label: '上传', percent: data.percent ?? 0,
-        transferred: data.transferred, total: data.total,
-        currentFile: data.current_file,
-      })
-      break
-    case 'plan_update':
-      cb.onPlanUpdate?.(data.hint || '')
-      break
-    case 'error':
-      cb.onError?.(data.message || '未知错误')
-      break
-    case 'final':
-      cb.onDone(data.text)
-      break
-    case 'interrupted':
-      cb.onChunk('\n\n*（已取消）*')
-      break
-  }
-}
-
-/** 取消当前对话。 */
-export async function cancelChat(): Promise<boolean> {
-  try {
-    const res = await fetch(`${API_BASE}/api/cancel`, { method: 'POST' })
-    return res.ok
-  } catch {
-    return false
-  }
-}
 
 /** 读取后端配置。 */
 export async function getConfig(): Promise<Record<string, any> | null> {
@@ -342,74 +360,6 @@ export async function healthCheck(): Promise<boolean> {
 /** 检查后端是否在线（快速，用于前端初始化检测）。 */
 export async function isBackendAlive(): Promise<boolean> {
   return healthCheck()
-}
-
-// ── 会话持久化 API ──────────────────────────────────────────────────────
-
-export interface SessionData {
-  id: string
-  title: string
-  createdAt: number
-  messages: any[]
-  caseId: string
-  trialCounter: number
-  planId: string | null
-  status: string
-  activeJobId?: string | null
-  activeMessageId?: string | null
-  lastEventId?: number
-}
-
-/** 从后端获取所有会话。 */
-export async function fetchSessions(): Promise<SessionData[] | null> {
-  try {
-    const res = await fetch(`${API_BASE}/api/sessions`)
-    if (!res.ok) return null
-    const body = await res.json()
-    return body.sessions || null
-  } catch {
-    return null
-  }
-}
-
-/** 在后端创建新会话。 */
-export async function createSession(session: SessionData): Promise<boolean> {
-  try {
-    const res = await fetch(`${API_BASE}/api/sessions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(session),
-    })
-    return res.ok
-  } catch {
-    return false
-  }
-}
-
-/** 在后端更新会话。 */
-export async function updateSession(id: string, data: Partial<SessionData>): Promise<boolean> {
-  try {
-    const res = await fetch(`${API_BASE}/api/sessions/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    })
-    return res.ok
-  } catch {
-    return false
-  }
-}
-
-/** 在后端删除会话。 */
-export async function deleteSessionApi(id: string): Promise<boolean> {
-  try {
-    const res = await fetch(`${API_BASE}/api/sessions/${id}`, {
-      method: 'DELETE',
-    })
-    return res.ok
-  } catch {
-    return false
-  }
 }
 
 // ── 用户知识库 API ──────────────────────────────────────────────────────────
@@ -514,11 +464,7 @@ export async function deleteUserKnowledge(filename: string): Promise<boolean> {
 // ── 文档 API ─────────────────────────────────────────────────────────────
 
 import type { DocCategory } from '../types'
-import type {
-  AgentTraceSummary,
-  EvolutionCandidate,
-  EvolutionSkill,
-} from '../types'
+import type { AgentTraceSummary } from '../types'
 
 /** 获取文档目录列表。 */
 export async function fetchDocList(): Promise<DocCategory[] | null> {
@@ -546,83 +492,73 @@ export async function fetchDocContent(category: string, filename: string): Promi
 
 // ── Evolution API ────────────────────────────────────────────────────────
 
-export async function fetchTraces(projectId = ''): Promise<AgentTraceSummary[]> {
+export async function fetchAgentRuns(
+  projectId: string,
+  conversationId: string,
+): Promise<AgentTraceSummary[]> {
+  if (!projectId || !conversationId) return []
   try {
-    const query = projectId ? `?project_id=${encodeURIComponent(projectId)}` : ''
-    const res = await fetch(`${API_BASE}/api/traces${query}`)
+    const res = await fetch(
+      `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/conversations/${encodeURIComponent(conversationId)}/agent-runs`,
+    )
     if (!res.ok) return []
     const body = await res.json()
-    return body.traces || []
+    return (body.agent_runs || []).map((run: any) => ({
+      agent_run_id: run.agent_run_id,
+      project_id: run.project_id,
+      conversation_id: run.conversation_id,
+      status: run.status || run.lifecycle_status || '',
+      started_at: run.started_at || run.created_at || '',
+      finished_at: run.finished_at || run.completed_at || undefined,
+      user_input: run.metadata?.user_input || '',
+      tool_call_count: run.metadata?.tool_call_count || 0,
+      trace_id: run.trace_id || null,
+      result_summary: run.result_summary || '',
+      error: run.error || null,
+    }))
   } catch {
     return []
   }
 }
 
-export async function fetchEvolutionCandidates(): Promise<EvolutionCandidate[]> {
+export async function fetchAgentRunTrace(
+  projectId: string,
+  conversationId: string,
+  agentRunId: string,
+): Promise<any | null> {
   try {
-    const res = await fetch(`${API_BASE}/api/evolution/candidates`)
+    const res = await fetch(
+      `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/conversations/${encodeURIComponent(conversationId)}/agent-runs/${encodeURIComponent(agentRunId)}/trace`,
+    )
+    if (!res.ok) return null
+    return await res.json()
+  } catch {
+    return null
+  }
+}
+
+export async function fetchEvolution(type: string = 'candidates'): Promise<any[]> {
+  try {
+    const res = await fetch(`${API_BASE}/api/evolution?type=${type}`)
     if (!res.ok) return []
     const body = await res.json()
-    return body.candidates || []
+    return type === 'skills' ? (body.skills || []) : (body.candidates || [])
   } catch {
     return []
   }
 }
 
-export async function fetchEvolutionSkills(): Promise<EvolutionSkill[]> {
+export async function postEvolutionAction(
+  resource: string,
+  id: string,
+  action: string,
+  extra?: Record<string, unknown>,
+): Promise<boolean> {
   try {
-    const res = await fetch(`${API_BASE}/api/evolution/skills`)
-    if (!res.ok) return []
-    const body = await res.json()
-    return body.skills || []
-  } catch {
-    return []
-  }
-}
-
-export async function evaluateEvolutionCandidate(candidateId: string): Promise<boolean> {
-  try {
-    const res = await fetch(`${API_BASE}/api/evolution/candidates/${candidateId}/evaluate`, {
-      method: 'POST',
-    })
-    return res.ok
-  } catch {
-    return false
-  }
-}
-
-export async function publishEvolutionCandidate(candidateId: string): Promise<boolean> {
-  try {
-    const res = await fetch(`${API_BASE}/api/evolution/candidates/${candidateId}/publish`, {
+    const res = await fetch(`${API_BASE}/api/evolution/action`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ confirm: true }),
-    })
-    return res.ok
-  } catch {
-    return false
-  }
-}
-
-export async function rejectEvolutionCandidate(candidateId: string, reason: string): Promise<boolean> {
-  try {
-    const res = await fetch(`${API_BASE}/api/evolution/candidates/${candidateId}/reject`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason }),
-    })
-    return res.ok
-  } catch {
-    return false
-  }
-}
-
-export async function rollbackEvolutionSkill(skillId: string): Promise<boolean> {
-  try {
-    const res = await fetch(`${API_BASE}/api/evolution/skills/${skillId}/rollback`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ confirm: true }),
+      body: JSON.stringify({ resource, id, action, ...extra }),
     })
     return res.ok
   } catch {
