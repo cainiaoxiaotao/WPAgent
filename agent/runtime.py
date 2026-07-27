@@ -11,17 +11,15 @@
 from __future__ import annotations
 
 import json
-import re
+import inspect
 import logging
 import os
-import signal
-import sys
 import threading
 import time as _time
 from datetime import datetime
 from pathlib import Path
+import ast
 
-import openai
 from agno.tools.function import Function
 from agno.tools import Toolkit as _Toolkit
 
@@ -30,183 +28,117 @@ from agent.output import (
     info, debug, warn, error,
     ai_response,
     start_spinner, stop_spinner,
-    flush_tool_batch,
-    detail as _detail,
 )
 
 from agent.provider.base import Message, Response, ToolCall, ProviderConfig
 from agent.provider.openai import OpenAIProvider
-from agent.evolution.trace_store import TraceRecorder
-from app.capabilities.task_routing import RouterInput, RuntimePreparation
-from agent.tools.group_registry import collect_tools_for_groups
-
-# 运行时强制约束：plan 校验和自动追踪。旧 _PLAN_STATE 仅作为迁移期兜底。
-from agent.planning.planner import _PLAN_STATE
-from agent.planning.tracker import auto_complete_step, build_next_step_hint
-from app.common.context import RuntimeContextManager
-from app.common.plan import PlanManager
+from agent.runtime_core.confirmations import confirm_tool
+from agent.runtime_core.capability_loading import (
+    ActiveCapabilityState,
+    CapabilityTransition,
+    build_capability_transition,
+)
+from agent.runtime_core.context_compaction import (
+    ContextCompactionConfig,
+    ContextCompactor,
+)
+from agent.runtime_core.events import emit_reasoning_once, emit_runtime_event
+from agent.runtime_core.final_responses import (
+    handle_final_response,
+    strip_dsl_markup,
+)
+from agent.runtime_core.lifecycle_context import (
+    RUNTIME_CONTEXT_MARKER,
+    RuntimeLifecycleState,
+    build_runtime_context_snapshot,
+    initialize_lifecycle_state,
+    lifecycle_state_to_dict,
+    normalize_lifecycle_id,
+    persist_lifecycle_state,
+    remember_lifecycle_ids,
+    sanitize_lifecycle_state,
+)
+from agent.runtime_core.interrupts import setup_interrupt_handlers
+from agent.runtime_core.llm_calls import call_llm_round
+from agent.runtime_core.messages import (
+    append_assistant_response,
+    cleanup_orphan_tool_calls,
+)
+from agent.runtime_core.optimization_closure import (
+    assess_optimization_closure,
+    finalize_optimization_workflow,
+    optimization_publication_error,
+)
+from agent.runtime_core.preparation import prepare_runtime_for_input
+from agent.runtime_core.run_finalization import finalize_run
+from agent.runtime_core.tool_execution import (
+    emit_tool_end,
+    emit_tool_start,
+    execute_tool_function,
+    make_tool_message,
+)
+from agent.runtime_core.tool_results import (
+    postprocess_tool_result,
+)
+from agent.runtime_core.tracing import start_trace
+from agent.runtime_core.workflow_recovery import (
+    block_active_workflow_step_for_tool_error,
+)
+from app.common.state import StateManager
+from app.skills.loader import SkillLoader
 
 
 MAX_TOOL_ROUNDS = 99999
 """单次 run() 中最多工具调用轮数。防止无限循环。"""
-
-# 不需要 plan 就可以直接调用的工具（状态管理类 + 信息收集类）
-# 执行类工具必须先有 active plan。
-_ALWAYS_ALLOWED_TOOLS = {
-    # 新架构：case / plan / artifact / status
-    "create_case", "get_case_info", "list_cases", "update_case_status",
-    "create_plan", "get_plan", "list_plans", "get_active_plan",
-    "update_plan_step", "update_plan_status", "reflect_on_plan",
-    "register_artifact", "get_artifact", "list_artifacts", "verify_artifact",
-    "get_case_status", "get_workflow_status",
-    "set_active_case", "get_active_case",
-    "create_job", "get_job_status", "list_jobs", "update_job_status", "cancel_job",
-    "remote_connection_status", "check_remote_env",
-    # 旧规划工具迁移期兜底
-    "decompose_task", "get_plan_status", "update_step_status", "reflect_on_completion",
-    # 信息收集
-    "query_knowledge", "search_knowledge", "list_knowledge",
-    "read_file", "ssh_execute",
-    "check_data_source", "list_trials",
-    # 进化系统只读/评测操作。发布和回滚不注册为 LLM 工具。
-    "list_evolution_candidates", "list_skills", "match_skills",
-    "evaluate_evolution_candidate",
-}
-
 
 # 需要用户确认的昂贵/危险操作
 # 当前为空（保留结构，后续启用只需将工具名加入集合）
 # 例：EXPENSIVE_TOOLS = {"run_wrf", "upload_data"}
 EXPENSIVE_TOOLS: set[str] = set()
 
-_RE_DSL = re.compile(
-    r'<DSML\s+tool_calls>\s*</tool_calls>|<DSML\s+tool_calls>.*?</tool_calls>'
-    r'|<tool_calls>|</tool_calls>'
-    r'|<invoke\s+name="[^"]*"\s*/>|<invoke\s+name="[^"]*"\s*>|</invoke>'
-    r'|<parameter\s+[^>]*/>|<parameter\s+[^>]*>.*?</parameter>'
-    r'|\[\w+\s*\([^)]*\)\]',
-    re.DOTALL,
-)
-"""匹配 LLM 输出的 DSL 工具调用标记（如 <DSML tool_calls>/<invoke name="..."> 或 [tool_name(args)]）。"""
-
-# 文本工具调用检测 —— 匹配方括号风格 [tool_name(arg=val, ...)]
-_RE_TEXT_TOOL = re.compile(r'\[\s*(\w+)\s*\(([^)]*)\)\s*\]')
-
-# 文本工具调用最大重试次数
-_TEXT_TOOL_MAX_RETRIES = 2
+def _load_system_prompt() -> str:
+    return (Path(__file__).resolve().parent.parent / "config" / "system_prompt.md").read_text(encoding="utf-8")
 
 
-def _strip_dsl_markup(text: str) -> str:
-    """移除 LLM 回复中混入的 DSL 工具调用文本（如 <invoke name="check_palm_job">）。"""
-    cleaned = _RE_DSL.sub("", text)
-    cleaned = re.sub(r'\n{3,}', '\n\n', cleaned).strip()
-    return cleaned
+def _unsatisfied_workflow_step_dependencies(target, steps) -> list[str]:
+    """返回尚未完成的前置步骤 ID，供 Runtime 阶段对齐做保守判断。"""
+    statuses = {
+        step.workflow_step_id: step.lifecycle_status
+        for step in steps
+    }
+    return [
+        dependency_id
+        for dependency_id in target.depends_on_step_ids
+        if statuses.get(dependency_id) not in {"completed", "skipped"}
+    ]
 
 
-def _analyze_and_enhance(tool_name: str, result_str: str, tool_input: dict) -> str | None:
-    """工具失败时自动调用 error_analyzer，在结果中附加修复建议。
-
-    如果工具返回结果包含 error/status=failed，调用 error_analyzer.analyze_tool_error()
-    并将分析结果（category、suggested_fix、suggested_params）注入到返回 JSON 中。
-
-    Returns:
-        增强后的 result_str，或 None（不需要增强时）
-    """
-    import json as _json
-
-    try:
-        result = _json.loads(result_str)
-    except (_json.JSONDecodeError, TypeError):
-        return None  # 非 JSON 结果不分析
-
-    if not isinstance(result, dict):
-        return None
-
-    # 只分析失败的结果
-    is_error = (
-        result.get("status") in ("failed", "error", "rejected")
-        or "error" in result
-        or ("valid" in result and result.get("valid") is False)
-    )
-    if not is_error:
-        return None
-
-    error_msg = result.get("error") or result.get("message") or ""
-    if not error_msg and result.get("errors"):
-        error_msg = "; ".join(result["errors"][:3])
-    if not error_msg:
-        return None
-
-    try:
-        from app.functions.error_analyzer import analyze_tool_error
-
-        analysis = analyze_tool_error(tool_name, error_msg, {
-            **tool_input,
-            "result": result,
-        })
-        # 只附加有实际建议的分析结果
-        if analysis.get("suggested_fix") or analysis.get("suggested_params"):
-            result["_error_analysis"] = {
-                "category": analysis["category"],
-                "severity": analysis["severity"],
-                "fix": analysis["suggested_fix"],
-                "suggested_params": analysis["suggested_params"],
-                "needs_human": analysis["needs_human"],
-            }
-            return _json.dumps(result, ensure_ascii=False)
-    except ImportError:
-        pass
-
-    return None
-
-
-def _add_tool_summary(tool_name: str, result_str: str) -> str | None:
-    """为工具结果添加 _llm_summary 摘要字段。
-
-    解析 JSON，调用 summarizer 生成短摘要并注入，保持原始数据完整。
-    """
-    import json as _json
-
-    try:
-        result = _json.loads(result_str)
-    except (_json.JSONDecodeError, TypeError):
-        return None
-
-    if not isinstance(result, dict):
-        return None
-    if "_llm_summary" in result:
-        return None  # 已有摘要
-
-    try:
-        from app.functions.tool_output_summarizer import summarize_tool_result
-        summary = summarize_tool_result(tool_name, result)
-        if summary:
-            result["_llm_summary"] = summary
-            return _json.dumps(result, ensure_ascii=False)
-    except ImportError:
-        pass
-
-    return None
-
-
-class WpaAgent:
+class WPAgent:
     """手动 LLM 工具调用循环。
 
     Usage:
-        agent = WpaAgent(api_key, model, base_url, system_prompt, tools)
+        agent = WPAgent(api_key, model, base_url, system_prompt, tools)
         agent.run("成都区域 WRF 模拟 4层嵌套")
     """
 
     def __init__(
         self,
         api_key: str,
-        model: str,
-        base_url: str,
-        system_prompt: str,
-        tools: list,
+        model: str | None = None,
+        base_url: str | None = None,
+        system_prompt: str = "",
+        tools: list | None = None,
+        provider: str | None = None,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+        context_window: int | None = None,
+        compact_trigger_ratio: float | None = None,
+        compact_target_ratio: float | None = None,
         memory_dir: str = "",
         event_callback=None,
     ):
+        system_prompt = system_prompt or _load_system_prompt()
+
         # ── 1. 提取工具 Function 对象，作为全量工具仓库 ───────────────────
         self._all_tools: dict[str, Function] = {}
         for t in tools:
@@ -216,15 +148,13 @@ class WpaAgent:
                 for fn in t.get_functions():
                     self._all_tools[fn.name] = fn
 
-        # ── 2. 本轮 active tools 由 RuntimePreparation 动态选择 ───────────
+        # ── 2. 本轮 active tools 将在 _prepare_runtime 中动态选择 ──
         self._tools: dict[str, Function] = {}
         self._tool_schemas: list[dict] = []
         self._active_tool_group_names: list[str] = []
-        self._runtime_preparation = RuntimePreparation()
+        self._capability_state = ActiveCapabilityState()
 
         tool_names = list(self._all_tools.keys())
-        from agent.planning.validators import update_tool_list
-        update_tool_list(tool_names)
         debug(f"工具仓库已加载: {len(tool_names)} 个")
         debug(f"工具仓库列表: {', '.join(sorted(tool_names))}")
 
@@ -233,23 +163,40 @@ class WpaAgent:
         _log_dir.mkdir(parents=True, exist_ok=True)
 
         cfg = ProviderConfig(
-            provider="openai",
+            provider=provider,
             model=model,
             api_key=api_key,
             base_url=base_url,
-            max_tokens=16384,
-            temperature=0.7,
+            max_tokens=max_tokens,
+            temperature=temperature,
             system_prompt=system_prompt,
+            context_window=context_window,
+            compact_trigger_ratio=compact_trigger_ratio,
+            compact_target_ratio=compact_target_ratio,
         )
-        self._provider = OpenAIProvider(cfg)
+        if provider == "anthropic":
+            from agent.provider.anthropic import AnthropicProvider
+            self._provider = AnthropicProvider(cfg)
+        else:
+            self._provider = OpenAIProvider(cfg)
+
+        self._context_compactor = ContextCompactor(
+            self._provider,
+            ContextCompactionConfig(
+                context_window=self._provider.config.context_window,
+                max_output_tokens=self._provider.config.max_tokens,
+                trigger_ratio=self._provider.config.compact_trigger_ratio,
+                target_ratio=self._provider.config.compact_target_ratio,
+            ),
+            info_log=info,
+        )
 
         # ── 4. 消息历史（同进程内跨 run() 持久） ──────────────────────
         self._messages: list[Message] = []
 
-        # ── 5. 模式管理 ──────────────────────────────────────────────────
-        self._base_system_prompt = system_prompt  # 原始提示词，用于模式切换
+        # ── 5. System Prompt 管理 ────────────────────────────────────────────
+        self._base_system_prompt = system_prompt  # 原始提示词，用于 Skill 切换
         self._active_system_prompt = system_prompt
-        self._mode = "normal"                     # normal | qa
 
         # ── 6. 中断信号 ────────────────────────────────────────────────
         self._interrupted = threading.Event()
@@ -257,6 +204,7 @@ class WpaAgent:
 
         # ── 7. 文本工具调用重试计数器 ────────────────────────────────────
         self._text_tool_retries = 0
+        self._empty_final_retries = 0
 
         # ── 7. 事件回调（SSE/前端通知） ───────────────────────────────
         self._event_callback = event_callback
@@ -265,10 +213,11 @@ class WpaAgent:
         # ── 8. 当前工具上下文（用于 thinking 事件关联） ──────────────
         self._current_tool_call_id: str | None = None
         self._current_tool_name: str | None = None
-        self._trace_recorder: TraceRecorder | None = None
+        self._trace_recorder = None
         self._last_preparation = None
-        self._active_project_id: str | None = None
-        self._active_case_id: str | None = None
+        self._lifecycle_state = RuntimeLifecycleState()
+        self._active_agent_run_id: str | None = None
+        self._optimization_artifact_publish_status: str | None = None
 
     # ── 事件发送 ──────────────────────────────────────────────────────────
 
@@ -278,25 +227,29 @@ class WpaAgent:
         thinking 事件自动注入当前工具上下文（tool_call_id / tool），
         使前端能将运行时日志精确路由到对应工具条目。
         """
-        d = data or {}
-        if self._trace_recorder:
-            try:
-                self._trace_recorder.event(event_type, d)
-            except Exception:
-                pass
-        if self._event_callback:
-            if event_type == "thinking":
-                d.setdefault("tool_call_id", self._current_tool_call_id)
-                d.setdefault("tool", self._current_tool_name)
-            self._event_callback({"type": event_type, "data": d})
+        emit_runtime_event(
+            event_type=event_type,
+            data=data,
+            trace_recorder=self._trace_recorder,
+            event_callback=self._event_callback,
+            current_tool_call_id=self._current_tool_call_id,
+            current_tool_name=self._current_tool_name,
+        )
 
     # ── 公开接口 ──────────────────────────────────────────────────────────
 
-    def run(self, user_input_str: str, project_id: str = "") -> str:
+    def run(
+        self,
+        user_input_str: str,
+        project_id: str = "",
+        conversation_id: str = "",
+        agent_run_id: str = "",
+        user_message_already_in_context: bool = False,
+    ) -> str:
         """执行一次 AI 对话，包含可能的多次工具调用。
 
         流程:
-          1. 追加用户消息
+          1. 确认本轮用户消息已进入 LLM 上下文
           2. 循环调用 LLM → 工具执行 → 再调 LLM → ...
           3. 直到 LLM 纯文本回复或达到最大轮数
           4. 注入上下文压缩摘要
@@ -304,53 +257,51 @@ class WpaAgent:
 
         Args:
             user_input_str: 用户输入文本
-            project_id: 当前项目 ID（写入 _TRIAL_STATE["_project_id"]）
+            project_id: 当前 Project ID。
+            conversation_id: 当前 Conversation ID，用于隔离同一 Project 下的对话上下文。
+            agent_run_id: 本次后台 AgentRun ID，用于同步案例和步骤指针。
+            user_message_already_in_context: 调用方已经把本轮 user message
+                保存并加载进 self._messages 时为 True，避免 Runtime 重复追加。
         """
 
         # 重置中断标志
         self._interrupted.clear()
-        if project_id:
-            self._active_project_id = project_id
-            try:
-                context = RuntimeContextManager.get_context(project_id)
-                active_case_id = context.get("active_case_id")
-                if active_case_id:
-                    self._active_case_id = str(active_case_id)
-            except Exception:
-                pass
+        self._active_agent_run_id = agent_run_id or None
+        self._optimization_artifact_publish_status = None
+        self._lifecycle_state = initialize_lifecycle_state(
+            project_id,
+            conversation_id,
+        )
+        info(
+            f"[RUN_CONTEXT] project_id={project_id or 'none'} "
+            f"conversation_id={conversation_id or 'none'} "
+            f"agent_run_id={agent_run_id or 'none'} "
+            f"simulation_case_id={self._lifecycle_state.simulation_case_id or 'none'} "
+            f"workflow_step_id={self._lifecycle_state.workflow_step_id or 'none'}"
+        )
 
         # 基于用户输入动态选择 Skill 和 tool group
         self._prepare_runtime(user_input_str)
 
-        # 注入 project_id 到工具上下文（供 case_id 自动注入）
         if project_id:
-            try:
-                from agent.tools.wrf_tools import _TRIAL_STATE
-                _TRIAL_STATE["_project_id"] = project_id
-            except ImportError:
-                pass
+            self._update_runtime_context()
 
-        # 追加用户消息
-        self._messages.append(Message(role="user", content=user_input_str))
-
+        # 确保本轮用户输入参与 LLM 调用。CLI/API 会先把消息保存到
+        # messages.json 再加载历史，因此这里用开关避免重复追加同一条 user。
+        if not user_message_already_in_context:
+            self._messages.append(Message(role="user", content=user_input_str))
+        # info(f"[USER_INPUT] {self._messages!r}")
         # 为本轮执行创建结构化 Trace。只记录 prompt/schema 哈希，不保存 API key。
-        self._trace_recorder = TraceRecorder(
+        self._trace_recorder = start_trace(
             project_id=project_id or "default",
+            conversation_id=conversation_id or "",
+            agent_run_id=agent_run_id or "",
             user_input=user_input_str,
-            model=self._provider.config.model,
-            provider=self._provider.config.provider,
+            provider_config=self._provider.config,
             system_prompt=self._provider.config.system_prompt,
             tool_schemas=self._tool_schemas,
+            emit=self._emit,
         )
-        try:
-            from agent.tools.wrf_tools import _TRIAL_STATE
-            _TRIAL_STATE["_trace_run_id"] = self._trace_recorder.run_id
-        except ImportError:
-            pass
-        self._emit("trace_started", {
-            "run_id": self._trace_recorder.run_id,
-            "project_id": project_id or "default",
-        })
 
         # 执行工具循环
         start_spinner()
@@ -365,585 +316,1027 @@ class WpaAgent:
         finally:
             stop_spinner()
 
+        closure = self._finalize_optimization_lifecycle()
+        if closure and closure.get("lifecycle_status") == "blocked":
+            content = (
+                f"{content}\n\n"
+                f"系统生命周期检查：当前优化步骤未闭环，"
+                f"{closure.get('status_reason', '需要继续处理。')}"
+            )
+
         elapsed = _time.time() - _t0
         debug(f"Agent.run() 耗时 {elapsed:.1f}s")
 
-        # 上下文压缩
-        try:
-            self._inject_context_summary()
-        except Exception as e:
-            warn(f"上下文压缩失败: {e}")
-
-        # 显示 AI 回复
-        content = content or ""
-        if content:
-            ai_response(content)
-
-        # 发送最终事件
-        trace_run_id = self._trace_recorder.run_id if self._trace_recorder else ""
-        if self._trace_recorder:
-            trace_status = "interrupted" if "【用户中断】" in content else "completed"
-            self._trace_recorder.finalize(trace_status, final_response=content)
-            if trace_status == "completed":
-                try:
-                    from agent.evolution.distiller import ExperienceDistiller
-                    candidate = ExperienceDistiller().distill(
-                        self._trace_recorder.project_id,
-                        self._trace_recorder.run_id,
-                    )
-                    if candidate:
-                        self._emit("evolution_candidate", {
-                            "candidate_id": candidate["id"],
-                            "status": candidate["status"],
-                        })
-                except Exception as exc:
-                    debug(f"Trace 经验提炼跳过: {exc}")
-        self._emit("final", {"text": content, "trace_run_id": trace_run_id})
-
-        return content
+        return finalize_run(
+            content=content,
+            trace_recorder=self._trace_recorder,
+            emit=self._emit,
+            ai_response=ai_response,
+            debug_log=debug,
+        )
 
     def _prepare_runtime(self, user_input_str: str) -> None:
-        """基于 Router/SkillLoader/ToolGroupRegistry 准备本轮 runtime。"""
-        router_input = RouterInput(
-            user_message=user_input_str,
-            conversation_summary=self._latest_context_summary(),
+        """意图分类 + Skill加载 + 工具选择。"""
+        previous_tool_names = set(self._tools)
+        preparation = prepare_runtime_for_input(
+            provider=self._provider,
+            user_input_str=user_input_str,
+            base_system_prompt=self._base_system_prompt,
+            all_tools=self._all_tools,
+            routing_context=self._build_routing_context(),
         )
-        preparation = self._runtime_preparation.prepare(router_input)
-        self._last_preparation = preparation
 
-        selected_tools = collect_tools_for_groups(preparation.tool_group_names())
-        self._tools = {
-            tool.name: tool
-            for tool in selected_tools
-            if tool.name in self._all_tools
-        }
-        self._tool_schemas = [
-            {"type": "function", "function": fn.to_dict()}
-            for fn in self._tools.values()
-        ]
-        self._active_tool_group_names = preparation.tool_group_names()
+        self._tools = preparation.active_tools
+        self._tool_schemas = preparation.tool_schemas
+        self._active_tool_group_names = preparation.tool_group_names
+        self._capability_state = ActiveCapabilityState(
+            stage_skill_names=list(preparation.loaded_skill_names),
+        )
 
-        from agent.planning.validators import update_tool_list
-        update_tool_list(list(self._tools.keys()))
+        self._active_system_prompt = preparation.system_prompt
+        managed_context = self._build_managed_runtime_context()
+        if managed_context:
+            self._active_system_prompt = (
+                f"{self._active_system_prompt}\n\n{managed_context}"
+            )
+        self._provider.config.system_prompt = self._active_system_prompt
 
-        prompt_parts = [self._base_system_prompt]
-        if preparation.top_level_prompt_context:
-            prompt_parts.append(preparation.top_level_prompt_context)
-        self._active_system_prompt = "\n\n".join(part for part in prompt_parts if part)
-        self._apply_mode_prompt()
+        current_tool_names = set(self._tools)
+        added_tool_count = len(current_tool_names - previous_tool_names)
+        removed_tool_count = len(previous_tool_names - current_tool_names)
+        info(
+            "[CAPABILITY] action=loaded source=intent_classifier "
+            f"skills={json.dumps(preparation.loaded_skill_names, ensure_ascii=False)} "
+            f"tool_groups={json.dumps(self._active_tool_group_names, ensure_ascii=False)}"
+        )
+        info(
+            "[CAPABILITY] action=toolset_updated "
+            f"added={added_tool_count} removed={removed_tool_count} "
+            f"baseline={len(preparation.baseline_tool_names)} total={len(self._tools)}"
+        )
 
         debug(
             "RuntimePreparation: "
-            f"intent={preparation.intent} "
-            f"skills={preparation.top_level_skill_names()} "
+            f"intent={preparation.intent_data['intent']} "
+            f"skills={preparation.intent_data.get('skills_to_load', [])} "
             f"groups={self._active_tool_group_names} "
+            f"baseline={preparation.baseline_tool_names} "
             f"tools={len(self._tools)}"
         )
-        self._emit("runtime_prepared", preparation.to_dict())
+        self._emit("runtime_prepared", {
+            "intent": preparation.intent_data["intent"],
+            "tool_group_names": self._active_tool_group_names,
+            "skills_to_load": preparation.intent_data.get("skills_to_load", []),
+            "baseline_tool_names": preparation.baseline_tool_names,
+        })
 
-    def _latest_context_summary(self) -> str:
-        """返回最近一次压缩摘要，用于 Router 上下文。"""
-        for message in reversed(self._messages):
-            if message.role == "system" and isinstance(message.content, str):
-                if message.content.startswith("[上下文摘要]"):
-                    return message.content
-        return ""
+        self._last_preparation = {
+            **preparation.intent_data,
+            "loaded_skill_names": preparation.loaded_skill_names,
+        }
 
-    def _apply_mode_prompt(self) -> None:
-        """将当前 mode 应用到 active system prompt。"""
-        if self._mode == "qa":
-            self._provider.config.system_prompt = (
-                self._active_system_prompt
-                + "\n\n## 当前模式：问答\n仅回答用户问题，不要调用执行类工具。如果需要查看状态，可以使用 get_active_plan 或 get_case_status。"
+    def _build_routing_context(self) -> str:
+        """读取当前活动步骤，为含糊的后续指令提供最小分类上下文。"""
+        state = self._lifecycle_state
+        if not (
+            state.project_id
+            and state.conversation_id
+            and state.simulation_case_id
+        ):
+            return ""
+        try:
+            from app.common.simulation_case import SimulationCaseManager
+            from app.common.workflow_step import WorkflowStepManager
+
+            simulation_case = SimulationCaseManager.get_simulation_case(
+                state.project_id,
+                state.conversation_id,
+                state.simulation_case_id,
             )
-        else:
-            self._provider.config.system_prompt = self._active_system_prompt
+            step_id = (
+                simulation_case.active_workflow_step_id
+                if simulation_case is not None
+                and simulation_case.active_workflow_step_id
+                else state.workflow_step_id
+            )
+            if not step_id:
+                return ""
+            step = WorkflowStepManager.get_workflow_step(
+                state.project_id,
+                state.conversation_id,
+                state.simulation_case_id,
+                step_id,
+            )
+            if step is None:
+                return ""
+            skill_names = step.skill_refs or [step.title]
+            return (
+                f"simulation_case_id={state.simulation_case_id}\n"
+                f"active_workflow_step={step.title}\n"
+                f"workflow_step_status={step.lifecycle_status}\n"
+                f"workflow_step_skills={json.dumps(skill_names, ensure_ascii=False)}"
+            )
+        except Exception as exc:
+            debug(f"意图分类生命周期上下文读取跳过: {exc}")
+            return ""
 
     def _remember_ids_from_mapping(self, data: dict | None) -> None:
-        """从 tool input/result 中记录当前 project_id/case_id。"""
-        if not isinstance(data, dict):
-            return
-        project_id = data.get("project_id")
-        case_id = data.get("case_id")
-        if isinstance(project_id, str) and project_id:
-            self._active_project_id = project_id
-        if isinstance(case_id, str) and case_id:
-            self._active_case_id = case_id
-        for key in ("case", "plan", "artifact", "runtime_context"):
-            nested = data.get(key)
-            if isinstance(nested, dict):
-                self._remember_ids_from_mapping(nested)
-        active_case_id = data.get("active_case_id")
-        if isinstance(active_case_id, str) and active_case_id:
-            self._active_case_id = active_case_id
+        """从 tool input/result 中记录当前生命周期指针。"""
+        previous_case_id = self._lifecycle_state.simulation_case_id
+        previous_step_id = self._lifecycle_state.workflow_step_id
+        remember_lifecycle_ids(self._lifecycle_state, data)
+        for warning in sanitize_lifecycle_state(
+            self._lifecycle_state,
+            previous_simulation_case_id=previous_case_id,
+            previous_workflow_step_id=previous_step_id,
+        ):
+            info(
+                "[RUN_CONTEXT] action=scope_rejected "
+                f"reason={json.dumps(warning, ensure_ascii=False)}"
+            )
+        if (
+            previous_case_id != self._lifecycle_state.simulation_case_id
+            or previous_step_id != self._lifecycle_state.workflow_step_id
+        ):
+            info(
+                "[RUN_CONTEXT] action=scope_updated "
+                f"simulation_case_id={self._lifecycle_state.simulation_case_id or 'none'} "
+                f"workflow_step_id={self._lifecycle_state.workflow_step_id or 'none'}"
+            )
 
-    def _has_active_execution_plan(self, tool_input: dict | None = None) -> bool:
-        """判断执行类工具是否有可依附的 active plan。"""
-        if any(p.get("status") == "in_progress" for p in _PLAN_STATE.values()):
-            return True
-
-        tool_input = tool_input or {}
-        project_id = tool_input.get("project_id") or self._active_project_id
-        case_id = tool_input.get("case_id") or self._active_case_id
-        if not project_id or not case_id:
-            return False
-
+    def _update_runtime_context(self) -> None:
+        """把 Runtime 当前指针写入新的 RuntimeContext 快照。"""
         try:
-            return PlanManager.get_active_plan(str(project_id), str(case_id)) is not None
-        except Exception:
-            return False
+            persist_lifecycle_state(
+                self._lifecycle_state,
+                active_skill_names=self._active_skill_names(),
+                active_tool_groups=self._active_tool_group_names,
+            )
+        except Exception as exc:
+            debug(f"RuntimeContext 更新跳过: {exc}")
+        self._update_agent_run_lifecycle_scope()
 
-    def _build_runtime_progress_hint(self) -> str:
-        """构建新 plan 优先的进度提示。"""
-        if self._active_project_id and self._active_case_id:
-            try:
-                plan = PlanManager.get_active_plan(
-                    self._active_project_id,
-                    self._active_case_id,
-                )
-                if plan:
-                    completed = sum(1 for s in plan.stages if s.status == "completed")
-                    failed = sum(1 for s in plan.stages if s.status == "failed")
-                    total = len(plan.stages)
-                    parts = [
-                        f"计划 {plan.plan_id}: {completed}/{total} 个 stage 完成",
-                    ]
-                    if failed:
-                        parts.append(f"{failed} 个 stage 失败")
-                    if plan.current_stage:
-                        parts.append(f"当前 stage: {plan.current_stage}")
-                    return " | ".join(parts)
-            except Exception:
-                pass
+    def _update_agent_run_lifecycle_scope(self) -> None:
+        """把 Runtime 新发现的案例和步骤同步到当前 AgentRun 及其 Trace。"""
+        state = self._lifecycle_state
+        if not (
+            self._active_agent_run_id
+            and state.project_id
+            and state.conversation_id
+        ):
+            return
 
-        if _PLAN_STATE:
-            return build_next_step_hint(dict(_PLAN_STATE))
-        return ""
+        updates = {
+            "simulation_case_id": state.simulation_case_id,
+            "workflow_step_id": state.workflow_step_id,
+        }
+        try:
+            from app.common.agent_run import AgentRunManager
+            from app.common.trace import TraceManager
+
+            AgentRunManager.update_agent_run(
+                state.project_id,
+                state.conversation_id,
+                self._active_agent_run_id,
+                updates,
+            )
+            TraceManager.update_trace(
+                state.project_id,
+                state.conversation_id,
+                self._active_agent_run_id,
+                updates,
+            )
+        except Exception as exc:
+            debug(f"AgentRun 生命周期范围更新跳过: {exc}")
+
+    def _active_skill_names(self) -> list[str]:
+        """返回当前 AgentRun 中实际激活的全部 Skill 名称。"""
+        return self._capability_state.all_skill_names()
 
     # ── 手动工具调用循环 ──────────────────────────────────────────────────
 
     def _run_loop(self) -> str:
-        """LLM ↔ 工具执行 循环。
+        """编排 LLM ↔ 工具执行循环，直到得到最终文本或终止状态。
 
-        温度策略：工具调用轮次使用 temperature=0.1 确保确定性工具选择，
-        最终回复轮次使用 0.7 保持回复自然度。
-        具体实现：前 N-1 轮用 0.1，检测到无 tool_calls（最终回复）时
-        用完整上下文重新以 0.7 生成回复。
+        这个函数只负责“流程控制”，具体动作下沉到 helper：
+        - call_llm_round(): 调用一轮 LLM。
+        - _handle_final_response(): 处理没有 tool_calls 的最终文本。
+        - _handle_tool_calls(): 执行本轮所有工具调用。
+
+        事件边界：
+        - 最终回复不在这里发送 response/final 事件；只返回文本给 run()。
+        - run() 统一负责发送 final 事件、trace finalize、经验提炼。
+        - thinking 只用于工具执行过程中的中间文本或纠正提示。
         """
+        # reasoning_content 只展示第一次，避免多轮工具循环中重复刷屏。
+        # 它不是最终回答，只是 provider 可能返回的推理辅助文本。
         display_reasoning = True
+
+        # 工具选择阶段使用较低 temperature，减少工具调用抖动。
+        # 最终二次润色目前处于调试禁用状态，不在 _run_loop 中重新调用 LLM。
         LOOP_TEMPERATURE = 0.1
 
-        # ── 清理上轮残留的孤立 tool_calls（中断等场景导致） ──
-        self._cleanup_orphan_tool_calls()
-        # 重置文本工具调用重试计数器（每次 run_loop 独立计数）
+        # 如果上一轮因为中断等原因留下了 assistant tool_calls，
+        # 但没有对应的 tool message，下一次 API 调用可能被拒绝。
+        # 这里先补齐 skipped tool message，保证消息历史满足 function calling 协议。
+        cleanup_orphan_tool_calls(self._messages, debug_log=debug)
+
+        # 文本形式假工具调用的纠正次数按一次 run_loop 独立计算。
+        # 例如模型写出 [run_wrf(...)]，而不是实际发 function calling。
         self._text_tool_retries = 0
+        self._empty_final_retries = 0
 
+        # 每一次循环代表一次“问 LLM 下一步做什么”：
+        # - LLM 可能直接给最终文本；
+        # - 也可能返回一个或多个 tool_calls；
+        # - 工具结果写回 messages 后，再进入下一轮继续问 LLM。
         for _round in range(1, MAX_TOOL_ROUNDS + 1):
-            # ── a) 调用 LLM ──────────────────────────────────
-            start_spinner()
-            self._emit("llm_start")
-            try:
-                response = self._provider.chat(
-                    messages=self._messages,
-                    tools=self._tool_schemas,
-                    temperature=LOOP_TEMPERATURE,
-                )
-            except openai.APITimeoutError:
-                self._emit("error", {"message": "API 超时"})
-                if _round < MAX_TOOL_ROUNDS:
-                    info("API 超时，继续重试...")
-                    continue
-                return "API 超时，已终止"
-            except openai.APIConnectionError as e:
-                msg = f"API 连接错误: {e}"
-                self._emit("error", {"message": msg})
-                warn(msg)
-                return msg
-            except Exception as e:
-                msg = f"LLM 调用异常: {e}"
-                self._emit("error", {"message": msg})
-                error(msg)
-                return msg
-
-            # ── c) 显示 reasoning_content（DeepSeek 思维链） ─────────
-            if display_reasoning and response.reasoning_content:
-                self._emit("reasoning", {"text": response.reasoning_content})
-                display_reasoning = False
-
-            # ── d) 记录助理消息 ────────────────────────────────────────
-            assistant_msg = Message(
-                role="assistant",
-                content=response.content,
-                tool_calls=response.tool_calls,
-                reasoning_content=response.reasoning_content,
+            # 调用一轮 LLM。helper 会处理日志、llm_start 事件和 API 异常。
+            # 返回值有三种：
+            # - Response：正常 LLM 回复；
+            # - None：本轮超时但允许继续重试；
+            # - str：不可恢复错误或终止文本，需要直接结束 run_loop。
+            response = call_llm_round(
+                provider=self._provider,
+                messages=self._messages,
+                tool_schemas=self._tool_schemas,
+                temperature=LOOP_TEMPERATURE,
+                round_index=_round,
+                max_tool_rounds=MAX_TOOL_ROUNDS,
+                emit=self._emit,
+                info_log=info,
+                warn_log=warn,
+                error_log=error,
+                start_spinner=start_spinner,
+                context_compactor=self._context_compactor,
+                runtime_context=lifecycle_state_to_dict(
+                    self._lifecycle_state,
+                    active_skill_names=self._active_skill_names(),
+                    active_tool_groups=self._active_tool_group_names,
+                ),
+                project_id=self._lifecycle_state.project_id or "",
+                conversation_id=self._lifecycle_state.conversation_id or "",
+                agent_run_id=self._active_agent_run_id or "",
             )
-            self._messages.append(assistant_msg)
 
-            # 推送 LLM 回复文本（非空时）
-            if response.content:
-                self._emit("thinking", {"text": _strip_dsl_markup(response.content)})
+            # None 只表示“本轮没有拿到可用回复，但还没有终止”，
+            # 典型场景是 API timeout 且未达到最大轮数。
+            if response is None:
+                continue
 
-            # ── e) 无工具调用 → LLM 说完了 ────────────────────────────
+            # 字符串表示 helper 已经把异常转换为用户可见的终止文本，
+            # 比如“API 连接错误”或“API 超时，已终止”。
+            if isinstance(response, str):
+                return response
+
+            # 如果 provider 返回 reasoning_content，只发第一次 reasoning 事件。
+            # display_reasoning 会被 helper 更新为 False。
+            display_reasoning = self._emit_reasoning_once(response, display_reasoning)
+
+            # 无论后面是最终回复还是工具调用，都先把 assistant 原始回复写入历史。
+            # 如果最终回复后续被清理过，_handle_final_response 会替换最后一条 assistant。
+            # 如果包含 tool_calls，这条 assistant message 必须保留，后续 tool message 才能匹配。
+            append_assistant_response(self._messages, response)
+
+            # 没有 tool_calls，说明 LLM 认为当前任务已经可以用纯文本结束。
+            # 这条路径只返回最终文本，不发 response/final 事件。
             if not response.tool_calls:
-                flush_tool_batch()
-                content = _strip_dsl_markup(response.content or "")
+                final_content = self._handle_final_response(response)
 
-                # 检查是否以文本形式模拟了工具调用（如 [tool_name(args)]）
-                text_tool_match = _RE_TEXT_TOOL.search(content) if content else None
-                if text_tool_match and self._text_tool_retries < _TEXT_TOOL_MAX_RETRIES:
-                    self._text_tool_retries += 1
-                    tool_name = text_tool_match.group(1)
-                    warn(f"检测到文本工具调用 '{tool_name}'（第 {self._text_tool_retries}/{_TEXT_TOOL_MAX_RETRIES} 次），正在纠正...")
-                    # 移除当前错误的 assistant 消息，不让其进入历史
-                    if self._messages and self._messages[-1].role == "assistant":
-                        self._messages.pop()
-                    # 追加纠正提示
-                    self._messages.append(Message(
-                        role="system",
-                        content=f"【纠正】你刚刚以文本形式输出了 [{tool_name}(...)] 而不是通过实际的 function calling 机制调用工具。"
-                                f"请使用正确的 function calling 调用 {tool_name}，不要在回复文本中写 [tool_name(args)]。",
-                    ))
-                    self._emit("thinking", {
-                        "text": f"[纠正文本工具调用: {tool_name}，正在重试...]",
-                    })
+                # None 表示发现了“文本形式假工具调用”，并已经向 messages 注入纠正提示。
+                # 此时不能结束，需要继续下一轮，让 LLM 改用真正的 function calling。
+                if final_content is None:
                     continue
 
-                # 重试耗尽，回退为正常文本回复
-                if text_tool_match:
-                    warn(f"文本工具调用重试 {_TEXT_TOOL_MAX_RETRIES} 次后仍未纠正，放弃重试")
-                    self._text_tool_retries = 0
+                # 正常最终回复。外层 run() 会负责最终展示、final 事件和 trace 收尾。
+                return final_content
 
-                # 提取原始回复中的图片 markdown（![...](...)），
-                # 防止第二个 LLM 调用丢弃图片引用
-                orig_images = re.findall(r'!\[.*?\]\(.*?\)', content)
-                # 如果有正文内容，用 temperature=0.7 重新生成最终回复
-                # 以提升自然度和可读性（工具选择阶段用 0.1 确保确定性，
-                # 回复生成阶段用 0.7 释放语言能力）
-                if content:
-                    try:
-                        final_response = self._provider.chat(
-                            messages=self._messages,
-                            tools=None,  # 不提供工具，强制 LLM 纯文本回复
-                            temperature=0.7,
-                        )
-                        final_content = _strip_dsl_markup(final_response.content or "")
-                        if final_content:
-                            # 自动补回原始回复中的图片 markdown（如未被 final_content 包含）
-                            if orig_images:
-                                missing = [img for img in orig_images if img not in final_content]
-                                if missing:
-                                    final_content += "\n\n" + "\n".join(missing)
-                            # 替换助理消息中的内容（保留 tool_calls 记录）
-                            self._messages[-1] = Message(
-                                role="assistant",
-                                content=final_content,
-                                reasoning_content=response.reasoning_content,
-                            )
-                            self._emit("response", {"text": final_content})
-                            self._text_tool_retries = 0
-                            return final_content
-                    except Exception:
-                        pass  # 0.7 调用失败，回退使用 0.1 的原始回复
-                self._text_tool_retries = 0
-                return _strip_dsl_markup(content)
+            # 有 tool_calls 时，response.content 不是最终答案，而是工具过程中的说明文字。
+            # 这时才把它发成 thinking，进入前端的过程日志 toolContent。
+            # 如果没有 tool_calls，则不会在这里发 thinking，避免最终答案重复显示。
+            if response.content:
+                self._emit("thinking", {"text": strip_dsl_markup(response.content)})
 
-            # ── f) 处理工具调用 ────────────────────────────────────────
-            for i, tc in enumerate(response.tool_calls):
-                # 中断检查：补全剩余 tool_calls 的 skipped 消息
-                if self._interrupted.is_set():
-                    self._emit("interrupted")
-                    info("用户中断了操作")
-                    self._messages.append(self._make_tool_msg(
-                        tc, "用户中断了操作",
-                    ))
-                    for _r in response.tool_calls[i+1:]:
-                        self._messages.append(self._make_tool_msg(
-                            _r, json.dumps({"status": "skipped", "reason": "用户中断了操作"}),
-                        ))
-                    return "【用户中断】"
+            # 执行本轮所有工具调用，并把每个工具结果作为 tool message 写回 messages。
+            # 如果执行过程中发生用户中断，helper 会返回终止文本；否则返回 None。
+            tool_result = self._handle_tool_calls(response.tool_calls)
+            if tool_result is not None:
+                return tool_result
 
-                # QA 模式保护：问答模式下只允许查看计划状态
-                if self._mode == "qa" and tc.name not in ("get_active_plan", "get_case_status"):
-                    self._emit("tool_skip", {"tool": tc.name, "reason": "问答模式"})
-                    warn(f"问答模式下跳过工具: {tc.name}")
-                    self._messages.append(self._make_tool_msg(
-                        tc, json.dumps({"status": "skipped", "reason": "问答模式下不执行工具"}),
-                    ))
-                    continue
-
-                # Plan 校验：执行类工具需要活跃 plan（Rule A）
-                if tc.name not in _ALWAYS_ALLOWED_TOOLS:
-                    if not self._has_active_execution_plan(tc.input):
-                        self._emit("tool_skip", {"tool": tc.name, "reason": "无活跃 plan"})
-                        warn(f"无活跃 plan，拒绝执行: {tc.name}")
-                        self._messages.append(self._make_tool_msg(
-                            tc, json.dumps({
-                                "status": "rejected",
-                                "reason": "没有活跃的计划。请先调用 create_case 和 create_plan 创建 case 级 active plan，然后再执行具体工具。",
-                            }, ensure_ascii=False),
-                        ))
-                        continue
-
-                # 昂贵操作确认
-                if tc.name in EXPENSIVE_TOOLS:
-                    if not self._confirm_tool(tc):
-                        self._emit("tool_skip", {"tool": tc.name, "reason": "用户取消"})
-                        info(f"用户取消了: {tc.name}")
-                        self._messages.append(self._make_tool_msg(
-                            tc, "用户取消了此操作",
-                        ))
-                        continue
-
-                # 查找并执行工具
-                fn = self._tools.get(tc.name)
-                if fn is None:
-                    self._emit("tool_error", {"tool": tc.name, "error": "未知工具"})
-                    warn(f"LLM 调用了未知工具: {tc.name}")
-                    self._messages.append(self._make_tool_msg(
-                        tc, json.dumps({"status": "error", "error": f"未知工具: {tc.name}"}),
-                    ))
-                    continue
-
-                # 发送工具开始事件（含唯一 ID 供 thinking 关联）
-                self._emit("tool_start", {
-                    "tool": tc.name,
-                    "input": dict(tc.input) if tc.input else {},
-                    "tool_call_id": tc.id,
-                })
-                if self._trace_recorder:
-                    try:
-                        self._trace_recorder.tool_start(tc.id, tc.name, dict(tc.input) if tc.input else {})
-                    except Exception:
-                        pass
-
-                try:
-                    _set_emit(self._emit)
-                    self._current_tool_call_id = tc.id
-                    self._current_tool_name = tc.name
-                    try:
-                        result = fn.entrypoint(**tc.input)
-                        result_str = str(result) if result is not None else ""
-                    except Exception as e:
-                        error(f"工具 {tc.name} 执行异常: {e}")
-                        result_str = json.dumps({"status": "error", "error": str(e)})
-                finally:
-                    self._current_tool_call_id = None
-                    self._current_tool_name = None
-                    _set_emit(None)
-
-                # 自动错误分析：失败时附加修复建议
-                try:
-                    _enhanced = _analyze_and_enhance(tc.name, result_str, tc.input)
-                    if _enhanced is not None:
-                        result_str = _enhanced
-                except Exception:
-                    pass  # 分析失败不影响主流程
-
-                # 自动摘要：为 LLM 提取关键信息
-                try:
-                    _summarized = _add_tool_summary(tc.name, result_str)
-                    if _summarized is not None:
-                        result_str = _summarized
-                except Exception:
-                    pass  # 摘要失败不影响主流程
-
-                self._remember_ids_from_mapping(tc.input)
-                try:
-                    _result_for_ids = json.loads(result_str)
-                    if isinstance(_result_for_ids, dict):
-                        self._remember_ids_from_mapping(_result_for_ids)
-                except Exception:
-                    pass
-
-                self._messages.append(self._make_tool_msg(tc, result_str))
-
-                # 发送工具结束事件
-                _is_error = False
-                try:
-                    _parsed = json.loads(result_str)
-                    if isinstance(_parsed, dict) and _parsed.get("status") in ("failed", "error", "rejected"):
-                        _is_error = True
-                except Exception:
-                    pass
-                self._emit("tool_end", {
-                    "tool": tc.name,
-                    "status": "error" if _is_error else "success",
-                })
-                if self._trace_recorder:
-                    try:
-                        _trace_output = json.loads(result_str)
-                    except Exception:
-                        _trace_output = result_str
-                    try:
-                        self._trace_recorder.tool_end(
-                            tc.id,
-                            "error" if _is_error else "success",
-                            _trace_output,
-                        )
-                    except Exception:
-                        pass
-
-                # 自动追踪：工具名匹配 plan step 时标记 completed（Rule B）
-                if tc.name not in _ALWAYS_ALLOWED_TOOLS:
-                    try:
-                        auto_complete_step(tc.name)
-                    except Exception:
-                        pass
-
-            # 中断后不再继续循环
+            # 工具执行完成后再检查一次中断标志。
+            # 有些中断可能发生在工具内部或工具之间，兜底在这里终止循环。
             if self._interrupted.is_set():
                 return "【用户中断】"
 
-            # 本轮全部工具执行完毕 → 注入 plan 进度和下一步提示（Rule C）
-            _next_hint = self._build_runtime_progress_hint()
-            if _next_hint:
-                self._messages.append(Message(
-                    role="user",
-                    content=f"[系统进度] {_next_hint}",
-                ))
-                self._emit("plan_update", {"hint": _next_hint})
+            # 工具结果已经写回 messages，本轮即将结束。
+            # 如果存在 active plan，就追加一条系统进度提示，帮助下一轮 LLM 继续推进。
+            self._append_runtime_progress_hint()
 
-            # 本轮工具已全部执行完，继续下一轮（让 LLM 处理工具结果 + 进度提示）
+            # 进入下一轮：让 LLM 阅读刚刚的工具结果和进度提示，
+            # 决定继续调用工具，还是生成最终文本。
             continue
 
+        # 兜底保护：如果 LLM 一直调用工具或一直重试，超过最大轮数后强制终止。
         warn(f"达到最大工具调用轮数限制 ({MAX_TOOL_ROUNDS})")
         return "【达到最大轮数限制，自动终止】"
 
-    # ── 工具消息辅助 ──────────────────────────────────────────────────────
-
-    @staticmethod
-    def _make_tool_msg(tc: ToolCall, content: str) -> Message:
-        return Message(
-            role="tool",
-            tool_call_id=tc.id,
-            name=tc.name,
-            content=content,
+    def _emit_reasoning_once(self, response: Response, display_reasoning: bool) -> bool:
+        """只发送第一段 reasoning_content。"""
+        return emit_reasoning_once(
+            emit=self._emit,
+            response=response,
+            display_reasoning=display_reasoning,
         )
 
-    def _cleanup_orphan_tool_calls(self):
-        """清理消息历史中因中断等导致的孤立 tool_calls。
+    def _handle_final_response(self, response: Response) -> str | None:
+        """处理无工具调用时的最终文本。返回 None 表示已注入纠正提示，需要重试。"""
+        (
+            final_content,
+            self._text_tool_retries,
+            self._empty_final_retries,
+        ) = handle_final_response(
+            response=response,
+            messages=self._messages,
+            text_tool_retries=self._text_tool_retries,
+            empty_final_retries=self._empty_final_retries,
+            emit=self._emit,
+            warn_log=warn,
+            debug_log=debug,
+        )
+        return final_content
 
-        如果最近的 assistant 消息有 tool_calls 但缺少对应的 tool 回应，
-        补全 skipped 消息，防止下轮 API 调用时 400 拒绝。
-        """
-        for i in range(len(self._messages) - 1, -1, -1):
-            m = self._messages[i]
-            if m.role == "assistant" and m.tool_calls:
-                tool_ids = {tc.id for tc in m.tool_calls}
-                found = set()
-                for j in range(i + 1, len(self._messages)):
-                    if self._messages[j].role == "tool" and self._messages[j].tool_call_id in tool_ids:
-                        found.add(self._messages[j].tool_call_id)
-                missing = tool_ids - found
-                if missing:
-                    for mid in missing:
-                        tc = next(x for x in m.tool_calls if x.id == mid)
-                        self._messages.append(self._make_tool_msg(
-                            tc, json.dumps({"status": "skipped", "reason": "清理残留的孤立工具调用"}),
-                        ))
-                    debug(f"清理了 {len(missing)} 个孤立 tool_call")
-                break  # 只检查最近的 assistant 消息
-            break  # 空消息列表时直接退出
+    def _handle_tool_calls(self, tool_calls: list[ToolCall]) -> str | None:
+        """使用工具快照执行本轮调用，并在批次末应用 Skill 切换。"""
+        tools_snapshot = dict(self._tools)
+        pending_transition: CapabilityTransition | None = None
+        pending_recovery_reason: str | None = None
+        self._pending_recovery_reason = None
+        for index, tc in enumerate(tool_calls):
+            if tc.name == "load_skill" and not self._interrupted.is_set():
+                base_state = (
+                    pending_transition.state
+                    if pending_transition is not None
+                    else self._capability_state
+                )
+                base_tools = (
+                    pending_transition.active_tools
+                    if pending_transition is not None
+                    else self._tools
+                )
+                transition = self._handle_skill_load_call(
+                    tc,
+                    current_state=base_state,
+                    current_tools=base_tools,
+                )
+                if transition is not None:
+                    pending_transition = transition
+                continue
+
+            result = self._handle_tool_call(
+                tool_calls,
+                index,
+                tc,
+                tools_snapshot=tools_snapshot,
+            )
+            if result is not None:
+                return result
+            if self._pending_recovery_reason:
+                pending_recovery_reason = self._pending_recovery_reason
+
+        if pending_recovery_reason:
+            base_state = (
+                pending_transition.state
+                if pending_transition is not None
+                else self._capability_state
+            )
+            base_tools = (
+                pending_transition.active_tools
+                if pending_transition is not None
+                else self._tools
+            )
+            try:
+                pending_transition = build_capability_transition(
+                    skill_names_json='["recovery-management"]',
+                    mode="append",
+                    reason=pending_recovery_reason,
+                    current_state=base_state,
+                    current_tools=base_tools,
+                    all_tools=self._all_tools,
+                )
+            except Exception as exc:
+                warn(f"无法自动加载 recovery-management: {exc}")
+        if pending_transition is not None:
+            self._apply_capability_transition(pending_transition)
+        return None
+
+    def _handle_tool_call(
+        self,
+        tool_calls: list[ToolCall],
+        index: int,
+        tc: ToolCall,
+        *,
+        tools_snapshot: dict[str, Function] | None = None,
+    ) -> str | None:
+        """执行单个工具调用，并把结果写回消息历史。"""
+        if self._interrupted.is_set():
+            self._emit("interrupted")
+            info("用户中断了操作")
+            self._messages.append(make_tool_message(tc, "用户中断了操作"))
+            for remaining in tool_calls[index + 1:]:
+                self._messages.append(make_tool_message(
+                    remaining,
+                    json.dumps({"status": "skipped", "reason": "用户中断了操作"}),
+                ))
+            return "【用户中断】"
+
+        if tc.name in EXPENSIVE_TOOLS and not self._confirm_tool(tc):
+            self._emit("tool_skip", {"tool": tc.name, "reason": "用户取消"})
+            info(f"用户取消了: {tc.name}")
+            self._messages.append(make_tool_message(tc, "用户取消了此操作"))
+            return None
+
+        fn = (tools_snapshot or self._tools).get(tc.name)
+        if fn is None:
+            self._emit("tool_error", {"tool": tc.name, "error": "未知工具"})
+            warn(f"LLM 调用了未知工具: {tc.name}")
+            self._messages.append(make_tool_message(
+                tc,
+                json.dumps({"status": "error", "error": f"未知工具: {tc.name}"}),
+            ))
+            return None
+
+        self._inject_lifecycle_tool_args(tc, fn)
+        managed_error = self._validate_managed_tool_call(tc)
+        if managed_error:
+            self._emit(
+                "tool_error",
+                {"tool": tc.name, "error": managed_error},
+            )
+            warn(managed_error)
+            self._messages.append(
+                make_tool_message(
+                    tc,
+                    json.dumps(
+                        {"status": "rejected", "error": managed_error},
+                        ensure_ascii=False,
+                    ),
+                )
+            )
+            return None
+
+        emit_tool_start(
+            tc=tc,
+            emit=self._emit,
+            trace_recorder=self._trace_recorder,
+            debug_log=debug,
+        )
+        result_str = execute_tool_function(
+            tc=tc,
+            fn=fn,
+            emit=self._emit,
+            set_emit=_set_emit,
+            set_tool_context=self._set_tool_context,
+            error_log=error,
+        )
+        result_str = postprocess_tool_result(
+            tool_name=tc.name,
+            result_str=result_str,
+            tool_input=tc.input,
+            debug_log=debug,
+        )
+        self._remember_optimization_publish_status(tc, result_str)
+        self._pending_recovery_reason = block_active_workflow_step_for_tool_error(
+            self._lifecycle_state,
+            tool_name=tc.name,
+            result_str=result_str,
+        )
+        self._remember_tool_context_ids(tc, result_str)
+        self._messages.append(make_tool_message(tc, result_str))
+        emit_tool_end(
+            tc=tc,
+            result_str=result_str,
+            emit=self._emit,
+            trace_recorder=self._trace_recorder,
+            debug_log=debug,
+        )
+        self._update_runtime_context()
+        return None
+
+    def _handle_skill_load_call(
+        self,
+        tc: ToolCall,
+        *,
+        current_state: ActiveCapabilityState,
+        current_tools: dict[str, Function],
+    ) -> CapabilityTransition | None:
+        """校验 load_skill 请求，并把完整 Skill 正文写入 tool Message。"""
+        emit_tool_start(
+            tc=tc,
+            emit=self._emit,
+            trace_recorder=self._trace_recorder,
+            debug_log=debug,
+        )
+        try:
+            transition = build_capability_transition(
+                skill_names_json=str(tc.input.get("skill_names_json", "")),
+                mode=str(tc.input.get("mode", "stage")),
+                reason=str(tc.input.get("reason", "")),
+                current_state=current_state,
+                current_tools=current_tools,
+                all_tools=self._all_tools,
+            )
+            result_str = transition.result_json()
+            info(
+                "[CAPABILITY] action=skill_read source=load_skill "
+                f"skills={json.dumps([doc.name for doc in transition.requested_documents], ensure_ascii=False)} "
+                f"mode={transition.mode} status=success"
+            )
+        except Exception as exc:
+            transition = None
+            result_str = json.dumps(
+                {
+                    "status": "error",
+                    "error": str(exc),
+                    "error_type": exc.__class__.__name__,
+                },
+                ensure_ascii=False,
+            )
+            info(
+                "[CAPABILITY] action=skill_read source=load_skill "
+                f"status=failed reason={json.dumps(str(exc), ensure_ascii=False)}"
+            )
+
+        self._messages.append(make_tool_message(tc, result_str))
+        emit_tool_end(
+            tc=tc,
+            result_str=result_str,
+            emit=self._emit,
+            trace_recorder=self._trace_recorder,
+            debug_log=debug,
+        )
+        return transition
+
+    def _apply_capability_transition(
+        self,
+        transition: CapabilityTransition,
+    ) -> None:
+        """在 tool-call 批次末原子应用已校验的 Skill 与工具集合。"""
+        previous_skill_names = self._active_skill_names()
+        self._capability_state = transition.state
+        self._active_tool_group_names = list(transition.tool_group_names)
+        self._tools = transition.active_tools
+        self._tool_schemas = transition.tool_schemas
+        skill_context = SkillLoader.build_prompt_context(
+            transition.active_documents,
+            title="Loaded Runtime Skills",
+        )
+        self._active_system_prompt = "\n\n".join(
+            part for part in (self._base_system_prompt, skill_context) if part
+        )
+        managed_context = self._build_managed_runtime_context()
+        if managed_context:
+            self._active_system_prompt = (
+                f"{self._active_system_prompt}\n\n{managed_context}"
+            )
+        self._provider.config.system_prompt = self._active_system_prompt
+
+        if isinstance(self._last_preparation, dict):
+            self._last_preparation["loaded_skill_names"] = self._active_skill_names()
+
+        payload = {
+            "mode": transition.mode,
+            "reason": transition.reason,
+            "previous_skill_names": previous_skill_names,
+            "active_skill_names": self._active_skill_names(),
+            "active_tool_groups": self._active_tool_group_names,
+            "added_tool_names": transition.added_tool_names,
+            "removed_tool_names": transition.removed_tool_names,
+            "tool_count": len(self._tools),
+        }
+        info(
+            "[CAPABILITY] action=skill_transition source=load_skill "
+            f"mode={transition.mode} "
+            f"skills={json.dumps(self._active_skill_names(), ensure_ascii=False)} "
+            f"tool_groups={json.dumps(self._active_tool_group_names, ensure_ascii=False)}"
+        )
+        info(
+            "[CAPABILITY] action=toolset_updated source=load_skill "
+            f"added={len(transition.added_tool_names)} "
+            f"removed={len(transition.removed_tool_names)} total={len(self._tools)}"
+        )
+        self._emit("capability_updated", payload)
+        if self._trace_recorder is not None:
+            try:
+                self._trace_recorder.record_skill_transition(payload)
+            except Exception as exc:
+                debug(f"Skill transition Trace 写入跳过: {exc}")
+        self._align_workflow_step_with_stage_skill(
+            preferred_skill_names=[
+                doc.name
+                for doc in transition.requested_documents
+                if doc.name != "lifecycle-management"
+            ]
+        )
+        self._update_runtime_context()
+
+    def _align_workflow_step_with_stage_skill(
+        self,
+        preferred_skill_names: list[str] | None = None,
+    ) -> None:
+        """动态加载阶段 Skill 后，将 Runtime 指针切到同名 WorkflowStep。"""
+        state = self._lifecycle_state
+        if not (
+            state.project_id
+            and state.conversation_id
+            and state.simulation_case_id
+        ):
+            return
+        active_skill_names = set(self._active_skill_names())
+        try:
+            from app.common.simulation_case import SimulationCaseManager
+            from app.common.workflow_step import WorkflowStepManager
+
+            steps = WorkflowStepManager.list_workflow_steps(
+                state.project_id,
+                state.conversation_id,
+                state.simulation_case_id,
+            )
+            candidate_statuses = {"pending", "blocked", "running"}
+
+            def _matches(step, skill_names: set[str]) -> bool:
+                return step.title in skill_names or any(
+                    skill_ref in skill_names
+                    for skill_ref in step.skill_refs
+                )
+
+            preferred = set(preferred_skill_names or [])
+            target = None
+            if preferred:
+                target = next(
+                    (
+                        step
+                        for step in steps
+                        if _matches(step, preferred)
+                        and step.lifecycle_status in candidate_statuses
+                    ),
+                    None,
+                )
+            if target is None:
+                target = next(
+                    (
+                        step
+                        for step in steps
+                        if _matches(step, active_skill_names)
+                        and step.lifecycle_status in candidate_statuses
+                    ),
+                    None,
+                )
+            if target is None:
+                return
+
+            unsatisfied_dependencies = _unsatisfied_workflow_step_dependencies(
+                target,
+                steps,
+            )
+            if unsatisfied_dependencies:
+                info(
+                    "[RUN_CONTEXT] action=stage_alignment_skipped "
+                    f"skill={json.dumps(target.title, ensure_ascii=False)} "
+                    "reason=dependencies_incomplete "
+                    f"dependencies={json.dumps(unsatisfied_dependencies, ensure_ascii=False)}"
+                )
+                return
+
+            simulation_case = SimulationCaseManager.get_simulation_case(
+                state.project_id,
+                state.conversation_id,
+                state.simulation_case_id,
+            )
+            steps_by_id = {
+                step.workflow_step_id: step
+                for step in steps
+            }
+            active_step = (
+                steps_by_id.get(simulation_case.active_workflow_step_id)
+                if simulation_case is not None
+                else None
+            )
+            if (
+                active_step is not None
+                and active_step.workflow_step_id != target.workflow_step_id
+                and active_step.lifecycle_status in {"running", "blocked"}
+            ):
+                info(
+                    "[RUN_CONTEXT] action=stage_alignment_skipped "
+                    f"skill={json.dumps(target.title, ensure_ascii=False)} "
+                    f"reason=active_step_{active_step.lifecycle_status} "
+                    f"active_workflow_step_id={active_step.workflow_step_id}"
+                )
+                return
+
+            previous_step_id = state.workflow_step_id
+            state.workflow_step_id = target.workflow_step_id
+            if (
+                simulation_case is not None
+                and simulation_case.active_workflow_step_id != target.workflow_step_id
+            ):
+                SimulationCaseManager.update_simulation_case(
+                    state.project_id,
+                    state.conversation_id,
+                    state.simulation_case_id,
+                    {
+                        "active_workflow_step_id": target.workflow_step_id,
+                    },
+                )
+            if previous_step_id != state.workflow_step_id:
+                info(
+                    "[RUN_CONTEXT] action=stage_aligned "
+                    f"workflow_step_id={state.workflow_step_id} "
+                    f"skill={json.dumps(target.title, ensure_ascii=False)} "
+                    f"status={target.lifecycle_status}"
+                )
+        except Exception as exc:
+            debug(f"WorkflowStep 阶段对齐跳过: {exc}")
+
+    def _inject_lifecycle_tool_args(self, tc: ToolCall, fn: Function) -> None:
+        """向支持生命周期参数的工具注入当前范围，避免 LLM 编造基础 ID。"""
+        try:
+            parameter_names = set(inspect.signature(fn.entrypoint).parameters)
+        except (TypeError, ValueError):
+            return
+
+        scope_values = {
+            "project_id": self._lifecycle_state.project_id,
+            "conversation_id": self._lifecycle_state.conversation_id,
+            "simulation_case_id": self._lifecycle_state.simulation_case_id,
+            "workflow_step_id": self._lifecycle_state.workflow_step_id,
+            "agent_run_id": getattr(self, "_active_agent_run_id", None),
+        }
+        if "optimization_workdir" in parameter_names:
+            scope_values["optimization_workdir"] = self._optimization_workdir()
+        scope_exclusions = {
+            "create_simulation_case": {
+                "simulation_case_id",
+                "workflow_step_id",
+            },
+            "set_runtime_context": {
+                "workflow_step_id",
+            },
+        }
+        for field_name, field_value in scope_values.items():
+            if field_name not in parameter_names or not field_value:
+                continue
+            if field_name in scope_exclusions.get(tc.name, set()):
+                continue
+            if field_name in {
+                "project_id",
+                "conversation_id",
+                "agent_run_id",
+                "optimization_workdir",
+            }:
+                tc.input[field_name] = field_value
+            else:
+                current_value = normalize_lifecycle_id(tc.input.get(field_name))
+                if not current_value:
+                    tc.input[field_name] = field_value
+
+    def _optimization_workdir(self) -> str | None:
+        """Return the Runtime-owned optimization directory for this AgentRun."""
+        state = self._lifecycle_state
+        if (
+            "simulation-optimization" not in self._active_skill_names()
+            or not state.project_id
+            or not state.conversation_id
+            or not state.simulation_case_id
+            or not self._active_agent_run_id
+        ):
+            return None
+        run_path_id = self._active_agent_run_id.rsplit("_", 1)[-1]
+        path = (
+            StateManager.projects_root()
+            / state.project_id
+            / "conversations"
+            / state.conversation_id
+            / "simulation_cases"
+            / state.simulation_case_id
+            / "work"
+            / run_path_id
+            / "opt"
+        )
+        path.mkdir(parents=True, exist_ok=True)
+        try:
+            return path.relative_to(Path(__file__).resolve().parent.parent).as_posix()
+        except ValueError:
+            return str(path)
+
+    def _build_managed_runtime_context(self) -> str:
+        """Expose immutable Runtime paths required by specialized Skills."""
+        workdir = self._optimization_workdir()
+        if not workdir:
+            return ""
+        info(
+            "[RUN_CONTEXT] action=managed_path "
+            f"optimization_workdir={json.dumps(workdir, ensure_ascii=False)}"
+        )
+        return (
+            "[ManagedRuntimePaths]\n"
+            f"agent_run_id={self._active_agent_run_id}\n"
+            f"optimization_workdir={workdir}\n"
+            "The optimization_workdir above is created and owned by Runtime. "
+            "Use it exactly; do not derive, rename, or replace its agent_run_id. "
+            "The execute_python tool receives it as a Path variable named "
+            "optimization_workdir."
+        )
+
+    def _validate_managed_tool_call(self, tc: ToolCall) -> str | None:
+        """Reject optimization Python code that targets another work directory."""
+        expected = self._optimization_workdir()
+        if not expected:
+            return None
+        if (
+            tc.name == "update_workflow_step_status"
+            and tc.input.get("lifecycle_status") == "completed"
+        ):
+            assessment = assess_optimization_closure(
+                expected,
+                self._optimization_artifact_publish_status,
+                project_id=self._lifecycle_state.project_id,
+                conversation_id=self._lifecycle_state.conversation_id,
+                simulation_case_id=self._lifecycle_state.simulation_case_id,
+                workflow_step_id=self._lifecycle_state.workflow_step_id,
+            )
+            if assessment["lifecycle_status"] != "completed":
+                return (
+                    "Optimization WorkflowStep cannot be completed: "
+                    f"{assessment['status_reason']}"
+                )
+        if (
+            tc.name == "publish_artifact"
+            and tc.input.get("artifact_type") == "optimization_bundle"
+        ):
+            publication_error = optimization_publication_error(
+                expected,
+                project_id=self._lifecycle_state.project_id,
+                conversation_id=self._lifecycle_state.conversation_id,
+                simulation_case_id=self._lifecycle_state.simulation_case_id,
+                workflow_step_id=self._lifecycle_state.workflow_step_id,
+            )
+            if publication_error:
+                return publication_error
+        if tc.name != "execute_python":
+            return None
+        code = tc.input.get("code")
+        if not isinstance(code, str):
+            return None
+        try:
+            tree = ast.parse(code)
+        except SyntaxError:
+            return None
+        expected_segment = self._active_agent_run_id or ""
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Constant) or not isinstance(
+                node.value,
+                str,
+            ):
+                continue
+            normalized = node.value.replace("\\", "/")
+            marker = "/work/"
+            if normalized.startswith("work/"):
+                suffix = normalized[len("work/"):]
+            elif marker in normalized:
+                suffix = normalized.split(marker, 1)[1]
+            else:
+                continue
+            first_segment = suffix.split("/", 1)[0]
+            if first_segment and first_segment != expected_segment:
+                return (
+                    "Runtime rejected an optimization write outside the "
+                    f"managed AgentRun directory. Required work directory: "
+                    f"{expected}; found work/{first_segment}. Use the injected "
+                    "optimization_workdir variable."
+                )
+        return None
+
+    def _remember_optimization_publish_status(
+        self,
+        tc: ToolCall,
+        result_str: str,
+    ) -> None:
+        """Remember whether this run published its optimization bundle."""
+        if (
+            tc.name != "publish_artifact"
+            or tc.input.get("artifact_type") != "optimization_bundle"
+        ):
+            return
+        try:
+            payload = json.loads(result_str)
+        except (TypeError, json.JSONDecodeError):
+            self._optimization_artifact_publish_status = "failed"
+            return
+        if payload.get("status") == "succeeded":
+            self._optimization_artifact_publish_status = "succeeded"
+        elif self._optimization_artifact_publish_status != "succeeded":
+            self._optimization_artifact_publish_status = "failed"
+
+    def _finalize_optimization_lifecycle(self) -> dict | None:
+        """Synchronize the active optimization step from gates and Artifact."""
+        workdir = self._optimization_workdir()
+        state = self._lifecycle_state
+        if not (
+            workdir
+            and state.project_id
+            and state.conversation_id
+            and state.simulation_case_id
+            and state.workflow_step_id
+        ):
+            return None
+        try:
+            result = finalize_optimization_workflow(
+                project_id=state.project_id,
+                conversation_id=state.conversation_id,
+                simulation_case_id=state.simulation_case_id,
+                workflow_step_id=state.workflow_step_id,
+                workdir=workdir,
+                artifact_publish_status=(
+                    self._optimization_artifact_publish_status
+                ),
+            )
+            info(
+                "[LIFECYCLE] entity=WorkflowStep "
+                f"id={state.workflow_step_id} action=optimization_closure "
+                f"status={result.get('lifecycle_status')} "
+                f"reason={json.dumps(result.get('status_reason'), ensure_ascii=False)}"
+            )
+            return result
+        except Exception as exc:
+            warn(f"优化生命周期自动收尾失败: {exc}")
+            return {
+                "lifecycle_status": "blocked",
+                "status_reason": f"优化生命周期自动收尾失败：{exc}",
+                "updated": False,
+            }
+
+    def _set_tool_context(self, tool_call_id: str | None, tool_name: str | None) -> None:
+        """设置当前工具上下文，用于 thinking 事件关联工具。"""
+        self._current_tool_call_id = tool_call_id
+        self._current_tool_name = tool_name
+
+    def _remember_tool_context_ids(self, tc: ToolCall, result_str: str) -> None:
+        """从工具输入和输出中记录新的生命周期 ID。"""
+        self._remember_ids_from_mapping(tc.input)
+        try:
+            result_for_ids = json.loads(result_str)
+            if isinstance(result_for_ids, dict):
+                self._remember_ids_from_mapping(result_for_ids)
+        except Exception:
+            pass
+
+    def _append_runtime_progress_hint(self) -> None:
+        """工具轮次结束后，刷新一条 RuntimeContext 快照给下一轮 LLM。"""
+        snapshot = build_runtime_context_snapshot(
+            self._lifecycle_state,
+            active_skill_names=self._active_skill_names(),
+            active_tool_groups=self._active_tool_group_names,
+        )
+        if not snapshot:
+            return
+        self._messages[:] = [
+            message
+            for message in self._messages
+            if not (
+                message.role == "user"
+                and isinstance(message.content, str)
+                and (
+                    message.content.startswith(RUNTIME_CONTEXT_MARKER)
+                    or message.content.startswith("[RuntimeContext]")
+                )
+            )
+        ]
+        self._messages.append(Message(
+            role="user",
+            content=(
+                f"{RUNTIME_CONTEXT_MARKER}\n"
+                + json.dumps(snapshot, ensure_ascii=False, default=str)
+            ),
+        ))
+        self._emit("runtime_context_update", {"snapshot": snapshot})
 
     # ── 昂贵操作确认 ──────────────────────────────────────────────────────
 
     def _confirm_tool(self, tc: ToolCall) -> bool:
-        """提示用户确认是否执行此工具。
-
-        优先使用外部 confirm_callback（SSE/API 模式），
-        回退到 stdin 交互（CLI 模式）。
-        """
-        # 外部回调（SSE 模式）
-        if self._confirm_callback:
-            return self._confirm_callback(tc)
-
-        # CLI 模式：stdin 交互
-        params = tc.input or {}
-        summary_parts = []
-        for k, v in params.items():
-            sv = str(v)
-            if len(sv) > 60:
-                sv = sv[:57] + "..."
-            summary_parts.append(f"{k}={sv}")
-        param_str = ", ".join(summary_parts) if summary_parts else ""
-
-        prompt = f"执行 {tc.name}"
-        if param_str:
-            prompt += f" ({param_str})"
-        prompt += "? (y/N): "
-
-        try:
-            stop_spinner()
-            sys.stdout.write("\n  " + prompt)
-            sys.stdout.flush()
-            reply = sys.stdin.readline().strip().lower()
-            start_spinner()
-            return reply in ("y", "yes")
-        except (EOFError, KeyboardInterrupt):
-            start_spinner()
-            return False
-
-    # ── 上下文压缩 ────────────────────────────────────────────────────────
-
-    def _inject_context_summary(self):
-        """注入 Plan/Trial/错误摘要到消息历史，防止长对话丢失关键信息。
-
-        在每次 run() 完成后调用，将结构化摘要作为 system message 注入，
-        下一轮 LLM 调用时自动读取。
-        """
-        _plan_state = {}
-        _tool_cache = {}
-
-        try:
-            from agent.planning.planner import _PLAN_STATE as _ps
-            _plan_state = dict(_ps)
-        except ImportError:
-            pass
-
-        try:
-            from agent.tools.wrf_tools import _TRIAL_STATE as _ts
-            _tool_cache = dict(_ts.get("_tool_cache", {}))
-        except ImportError:
-            pass
-
-        if not _plan_state and not _tool_cache:
-            return
-
-        try:
-            from agent.context.compressor import build_context_summary
-            # 将消息历史转为 dict 列表用于错误提取
-            _msg_dicts = [m.to_dict() if hasattr(m, 'to_dict') else m for m in self._messages[-50:]]
-            summary = build_context_summary(_plan_state, _tool_cache, _msg_dicts)
-
-            # 实际注入到消息历史（使用 user role，兼容性更好）
-            self._messages.append(Message(
-                role="user",
-                content=f"[上下文摘要]\n{summary}",
-            ))
-            _detail("上下文已注入（保持对话连续性）")
-        except Exception:
-            pass
-
-    # ── 消息历史管理 ──────────────────────────────────────────────────────
-
-    # MAX_HISTORY 已移除：不裁剪消息历史，避免拆散 tool_calls ↔ tool 响应对。
-    # 模型上下文窗口（128K tokens）远大于正常 WRF 任务的对话量。
-    # 超出时 API 会返回清晰的 context length 错误，不会导致崩溃循环。
+        """提示用户确认是否执行此工具。"""
+        return confirm_tool(
+            tc=tc,
+            confirm_callback=self._confirm_callback,
+            start_spinner=start_spinner,
+            stop_spinner=stop_spinner,
+        )
 
     # ── 中断处理 ──────────────────────────────────────────────────────────
 
     def _setup_interrupt_handlers(self):
         """注册中断信号处理器。"""
-        # SIGINT (Ctrl+C) 处理器
-        def _on_sigint(signum, frame):
-            self._interrupted.set()
-            # 恢复默认行为，防止再次 Ctrl+C 时无响应
-            signal.signal(signal.SIGINT, signal.default_int_handler)
-
-        try:
-            signal.signal(signal.SIGINT, _on_sigint)
-        except (ValueError, AttributeError):
-            pass  # Windows 上某些信号不可用
+        setup_interrupt_handlers(self._interrupted)
 
     def interrupt(self):
         """供外部调用的中断方法。"""
@@ -952,14 +1345,3 @@ class WpaAgent:
     @property
     def is_interrupted(self) -> bool:
         return self._interrupted.is_set()
-
-    # ── 模式切换 ──────────────────────────────────────────────────────────
-
-    def set_mode(self, mode: str):
-        """设置运行模式。
-
-        Args:
-            mode: 'normal' = 正常执行工具, 'qa' = 仅回答问题不调工具
-        """
-        self._mode = mode
-        self._apply_mode_prompt()

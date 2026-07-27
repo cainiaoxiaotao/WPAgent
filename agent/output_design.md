@@ -221,7 +221,7 @@
     ● 🔧 上传数据
              上传完成：2 / 2 个文件
              总大小：169M
-             远程路径：/home/zuofengtao/Build_WRF/data/ERA5/
+             远程路径：/home/user/Build_WRF/data/ERA5/
              ✔ 完成（耗时 45.3s）
 ```
 
@@ -402,14 +402,14 @@
 
 ---
 
-### 13. 下载 Trial（download_trial）
+### 13. 收集 WRF 输出（collect_wrf_outputs）
 
 ```
-    ⠋ 🔧 下载 Trial
-             Trial：trial_001
+    ⠋ 🔧 收集 WRF 输出
+             运行目录：trial_001
              远程打包 15 个文件...
              正在下载（45MB）...
-    ● 🔧 下载 Trial
+    ● 🔧 收集 WRF 输出
              下载完成：15 个文件，45MB
              路径：data/trials/chengdu_20250108/trial_001/
              wrfout_d01_2025-01-08_00:00:00
@@ -598,13 +598,13 @@
 
 ---
 
-### 20. 列出 Trial（list_trials）
+### 20. 列出 WRF 运行（list_wrf_runs）
 
 ```
-    ⠋ 🔧 列出 Trial
-             查询远程 trial 目录...
-    ● 🔧 列出 Trial
-             共 3 个 Trial
+    ⠋ 🔧 列出 WRF 运行
+             查询远程 WRF 运行目录...
+    ● 🔧 列出 WRF 运行
+             共 3 个 WRF 运行目录
 
              trial_001（12 文件，2.1G）
                wrfout_d01_2025-01-08_00:00:00
@@ -628,23 +628,23 @@
              ✔ 完成（耗时 1.2s）
 ```
 
-无 trial：
+无 WRF 运行目录：
 ```
-    ● 🔧 列出 Trial
-             无 trial 目录
+    ● 🔧 列出 WRF 运行
+             无 WRF 运行目录
              ✔ 完成（耗时 0.5s）
 ```
 
 ---
 
-### 21. 清理 Trial（cleanup_trials）
+### 21. 清理 WRF 运行（cleanup_wrf_runs）
 
 ```
-    ⠋ 🔧 清理 Trial
-             保留最近 5 个 trial...
+    ⠋ 🔧 清理 WRF 运行
+             保留最近 5 个 WRF 运行目录...
              待删除：trial_001 ~ trial_004（共 4 个）
-    ● 🔧 清理 Trial
-             已删除 4 个 trial
+    ● 🔧 清理 WRF 运行
+             已删除 4 个 WRF 运行目录
              释放磁盘空间：12.5G
              ✔ 完成（耗时 3.2s）
 ```
@@ -724,7 +724,6 @@ dry-run 模式：
              文件不存在：configs/xxx/namelist.input
              ✗ 失败（耗时 0.1s）
 ```
-
 
 
 

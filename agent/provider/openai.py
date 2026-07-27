@@ -7,7 +7,23 @@
 from __future__ import annotations
 
 import json
+import time
+
+import openai
+
+from agent.output import info
 from agent.provider.base import AIProvider, Message, Response, ToolCall, ProviderConfig
+from agent.provider.errors import LLMServiceError
+
+
+LLM_CALL_MAX_ATTEMPTS = 3
+"""Total attempts for one transient LLM request."""
+
+LLM_CALL_RETRY_DELAYS = (2.0, 5.0)
+"""Backoff delays before the second and third attempts."""
+
+LLM_CALL_TIMEOUT_SECONDS = 90.0
+"""Upper bound for one OpenAI-compatible HTTP request."""
 
 
 class OpenAIProvider(AIProvider):
@@ -19,10 +35,99 @@ class OpenAIProvider(AIProvider):
         except ImportError:
             raise ImportError("请安装 openai: pip install openai")
 
-        kwargs = {"api_key": self.config.api_key}
+        kwargs = {
+            "api_key": self.config.api_key,
+            # Disable the SDK's hidden retries so WPAgent owns retry timing,
+            # logging, and the final AgentRun status.
+            "max_retries": 0,
+            "timeout": LLM_CALL_TIMEOUT_SECONDS,
+        }
         if self.config.base_url:
             kwargs["base_url"] = self.config.base_url
         self.client = OpenAI(**kwargs)
+
+    # 判断一次 API 异常是否适合原样重试。
+    @staticmethod
+    def _is_transient_error(exc: Exception) -> bool:
+        if isinstance(
+            exc,
+            (
+                openai.APIConnectionError,
+                openai.APITimeoutError,
+                openai.InternalServerError,
+            ),
+        ):
+            return True
+        if isinstance(exc, openai.RateLimitError):
+            lowered = str(exc).lower()
+            return "insufficient_quota" not in lowered and "insufficient balance" not in lowered
+        if isinstance(exc, openai.APIStatusError):
+            return int(getattr(exc, "status_code", 0) or 0) >= 500
+        return False
+
+    # 把 SDK 异常转换成适合保存到 Conversation 的稳定错误信息。
+    @staticmethod
+    def _service_error(exc: Exception, attempts: int) -> LLMServiceError:
+        if isinstance(exc, openai.APIConnectionError):
+            return LLMServiceError(
+                f"LLM API 连接失败，已自动尝试 {attempts} 次。"
+                "当前工作进度已保留，请在网络恢复后输入“继续”。",
+                error_kind="connection",
+                retryable=True,
+            )
+        if isinstance(exc, openai.APITimeoutError):
+            return LLMServiceError(
+                f"LLM API 响应超时，已自动尝试 {attempts} 次。"
+                "当前工作进度已保留，请稍后输入“继续”。",
+                error_kind="timeout",
+                retryable=True,
+            )
+        if isinstance(exc, openai.RateLimitError):
+            return LLMServiceError(
+                "LLM API 当前受到频率或额度限制。当前工作进度已保留，"
+                "请检查账户额度或稍后输入“继续”。",
+                error_kind="rate_limit",
+                retryable=OpenAIProvider._is_transient_error(exc),
+            )
+        if isinstance(exc, openai.APIStatusError):
+            status_code = int(getattr(exc, "status_code", 0) or 0)
+            return LLMServiceError(
+                f"LLM API 返回错误状态 {status_code or 'unknown'}。"
+                "当前工作进度已保留，请检查服务状态或账户配置后继续。",
+                error_kind="api_status",
+                retryable=status_code >= 500,
+            )
+        return LLMServiceError(
+            f"LLM 调用失败：{exc.__class__.__name__}: {exc}",
+            error_kind="api_error",
+            retryable=False,
+        )
+
+    # 执行一次 OpenAI-compatible 请求，对连接、超时、限流和 5xx 做限次重试。
+    def _create_completion(self, **kwargs):
+        last_error: Exception | None = None
+        for attempt in range(1, LLM_CALL_MAX_ATTEMPTS + 1):
+            try:
+                return self.client.chat.completions.create(**kwargs)
+            except Exception as exc:
+                last_error = exc
+                transient = self._is_transient_error(exc)
+                if not transient or attempt >= LLM_CALL_MAX_ATTEMPTS:
+                    raise self._service_error(exc, attempt) from exc
+
+                delay = LLM_CALL_RETRY_DELAYS[attempt - 1]
+                info(
+                    "[RETRY] operation=llm_call "
+                    f"reason={exc.__class__.__name__} "
+                    f"attempt={attempt + 1}/{LLM_CALL_MAX_ATTEMPTS} "
+                    f"delay={delay:.1f}s"
+                )
+                time.sleep(delay)
+
+        raise self._service_error(
+            last_error or RuntimeError("unknown LLM error"),
+            LLM_CALL_MAX_ATTEMPTS,
+        )
 
     def chat(
         self,
@@ -57,7 +162,7 @@ class OpenAIProvider(AIProvider):
             kwargs["tools"] = tools
 
         # 调用 API
-        response = self.client.chat.completions.create(**kwargs)
+        response = self._create_completion(**kwargs)
         choice = response.choices[0]
 
         # 解析回复

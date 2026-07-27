@@ -1,13 +1,12 @@
-"""统一输出/日志管理器 — console.print 追加模式 + 文件日志。
+"""统一输出/日志管理器 — console.print 追加模式 + AgentRun readable.log。
 
 不依赖 rich.Live，所有内容通过 console.print() 直接追加到终端。
 工具进度使用 \r spinner（线程），不与主输出竞争。
 
 用法：
-    from agent.output import init_output, info, tool, detail, plan, step, session_start
+    from agent.output import init_output, info, tool, detail, plan, step
 
     init_output("data/logs")
-    session_start("成都区域 WRF 模拟")
 
     info("正在检查环境...")
     step(3, 10, "in_progress", "生成 namelist")
@@ -16,6 +15,11 @@
 from __future__ import annotations
 
 import atexit
+import builtins
+import contextvars
+import inspect
+import json
+import re
 import sys
 import threading
 import time
@@ -29,6 +33,40 @@ from rich.panel import Panel
 from rich.text import Text
 from rich import box
 from prompt_toolkit.history import InMemoryHistory
+
+
+_ORIGINAL_PRINT = builtins.print
+_PRINT_PATCHED = False
+
+
+def _render_print_message(*args, sep: str = " ", end: str = "\n") -> str:
+    """把 print 参数渲染成一行 readable.log 文本。"""
+    text = sep.join(str(arg) for arg in args)
+    if end and end != "\n":
+        text += end
+    return text.rstrip("\n")
+
+
+def _patch_print_for_readable_log():
+    """让普通 print() 在 AgentRun 绑定期间也写入 readable.log。"""
+    global _PRINT_PATCHED
+    if _PRINT_PATCHED:
+        return
+
+    def _wpagent_print(*args, **kwargs):
+        _ORIGINAL_PRINT(*args, **kwargs)
+        target_file = kwargs.get("file")
+        if target_file not in (None, sys.stdout, sys.stderr):
+            return
+        om = _output_manager
+        if om is None:
+            return
+        sep = kwargs.get("sep", " ")
+        end = kwargs.get("end", "\n")
+        om.write_print_log(_render_print_message(*args, sep=sep, end=end))
+
+    builtins.print = _wpagent_print
+    _PRINT_PATCHED = True
 
 # ── 日志时间戳 ──────────────────────────────────────────────────────────────
 
@@ -90,6 +128,49 @@ _STEP_STYLE = {"completed": "green", "failed": "red", "skipped": "yellow", "in_p
 
 _SPINNER_CHARS = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 
+_TERMINAL_FIELD_HIGHLIGHTS = (
+    (re.compile(r"(action=skill_read)(?=\s|$)"), "bold bright_cyan"),
+    (re.compile(r"(skills=(?:\[[^\]]*\]|\"[^\"]*\"|\S+))"), "bold bright_magenta"),
+)
+
+
+def _append_highlighted_fields(rendered: Text, text: str, default_style: str = "") -> None:
+    """追加一段文本，并对少量关键键值字段做终端高亮。"""
+    matches: list[tuple[int, int, str]] = []
+    for pattern, style in _TERMINAL_FIELD_HIGHLIGHTS:
+        for match in pattern.finditer(text):
+            matches.append((match.start(1), match.end(1), style))
+    matches.sort(key=lambda item: item[0])
+
+    cursor = 0
+    for start, end, style in matches:
+        if start < cursor:
+            continue
+        if start > cursor:
+            rendered.append(text[cursor:start], style=default_style)
+        rendered.append(text[start:end], style=style)
+        cursor = end
+    if cursor < len(text):
+        rendered.append(text[cursor:], style=default_style)
+
+
+def _format_terminal_text(message: str, default_style: str = "") -> Text:
+    """按行格式化终端日志：标签顶格并标绿，普通行缩进两格。"""
+    rendered = Text()
+    for index, line in enumerate(message.split("\n")):
+        if index:
+            rendered.append("\n")
+
+        candidate = line.lstrip()
+        tag_end = candidate.find("]") if candidate.startswith("[") else -1
+        is_tagged = 1 < tag_end <= 80
+        if is_tagged:
+            rendered.append(candidate[:tag_end + 1], style="green")
+            _append_highlighted_fields(rendered, candidate[tag_end + 1:], default_style)
+        else:
+            rendered.append(f"  {line}", style=default_style)
+    return rendered
+
 
 # ── OutputManager ───────────────────────────────────────────────────────────
 
@@ -104,8 +185,12 @@ class OutputManager:
     def __init__(self, log_dir: str = ""):
         self._log_dir = Path(log_dir) if log_dir else Path.cwd() / "data" / "logs"
         self._log_dir.mkdir(parents=True, exist_ok=True)
-        self._log_file: Path | None = None
-        self._session_start_ts: float = 0.0
+        self._readable_log_file: contextvars.ContextVar[Path | None] = (
+            contextvars.ContextVar("wpagent_readable_log_file", default=None)
+        )
+        self._readable_log_start_ts: contextvars.ContextVar[float] = (
+            contextvars.ContextVar("wpagent_readable_log_start_ts", default=0.0)
+        )
 
         # ── 步骤/工具日志状态 ──────────────────────────────────────────
         self._steps: list[StepNode] = []
@@ -146,21 +231,16 @@ class OutputManager:
         sys.stdout.flush()
 
     def start_spinner(self, msg: str = "AI 思考中..."):
-        """启动 spinner 线程（幂等：已运行则忽略）。"""
-        if self._spinner_thread and self._spinner_thread.is_alive():
-            return
-        self._spinner_stop.clear()
-        self._spinner_label = msg
-        self._spinner_thread = threading.Thread(target=self._spinner_loop, daemon=True)
-        self._spinner_thread.start()
+        """保留接口但不再显示等待动画，避免误导运行阶段。"""
+        return
 
     def stop_spinner(self):
-        """停止 spinner 线程并清除行。"""
+        """停止历史 spinner 线程并清除可能残留的行。"""
         if self._spinner_thread and self._spinner_thread.is_alive():
             self._spinner_stop.set()
             self._spinner_thread.join(timeout=1.0)
             self._spinner_thread = None
-        self._clear_spinner_line()
+            self._clear_spinner_line()
 
     # ── 输出前确保 spinner 已停止 ─────────────────────────────────────────
 
@@ -175,12 +255,63 @@ class OutputManager:
     # ── 文件日志 ─────────────────────────────────────────────────────────
 
     def _write_log(self, msg: str):
-        if self._log_file:
-            try:
-                with open(self._log_file, "a", encoding="utf-8") as f:
-                    f.write(msg + "\n")
-            except OSError:
-                pass
+        log_file = self._readable_log_file.get()
+        if log_file is None:
+            return
+        try:
+            log_file.parent.mkdir(parents=True, exist_ok=True)
+            with open(log_file, "a", encoding="utf-8") as f:
+                f.write(msg + "\n")
+        except OSError:
+            pass
+
+    def write_print_log(self, msg: str):
+        """把普通 print() 输出追加到当前 AgentRun/readable.log。"""
+        if not msg:
+            return
+        self._write_log(f"  {_ts()} [PRINT] {msg}")
+
+    def bind_agent_run_log(
+        self,
+        project_id: str,
+        conversation_id: str,
+        agent_run_id: str,
+        title: str = "",
+    ) -> tuple[contextvars.Token, contextvars.Token]:
+        """把当前执行上下文的文本日志绑定到 AgentRun/readable.log。"""
+        from app.common.state import StateManager
+
+        log_file = StateManager._resolve(
+            project_id,
+            "conversations",
+            conversation_id,
+            "agent_runs",
+            agent_run_id,
+            "readable.log",
+        )
+        file_token = self._readable_log_file.set(log_file)
+        start_token = self._readable_log_start_ts.set(time.time())
+        sep = "=" * 88
+        self._write_log(
+            f"{sep}\n"
+            f"  WPAgent AgentRun 开始  {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+            f"  project_id: {project_id}\n"
+            f"  conversation_id: {conversation_id}\n"
+            f"  agent_run_id: {agent_run_id}\n"
+            f"  输入摘要: {title}\n"
+            f"{sep}\n"
+        )
+        return file_token, start_token
+
+    def unbind_agent_run_log(self, token: tuple[contextvars.Token, contextvars.Token]):
+        """结束当前执行上下文的 readable.log 绑定。"""
+        file_token, start_token = token
+        start_ts = self._readable_log_start_ts.get()
+        if start_ts:
+            elapsed = time.time() - start_ts
+            self._write_log(f"\n══ AgentRun 结束 ({elapsed:.0f}s) ══\n")
+        self._readable_log_start_ts.reset(start_token)
+        self._readable_log_file.reset(file_token)
 
     # ── 公共 API：输出方法 ───────────────────────────────────────────────
     #
@@ -212,31 +343,34 @@ class OutputManager:
         )
         self._console.print(panel)
 
-    def info(self, msg: str):
+    def info(self, msg: str, log_msg: str | None = None):
+        """输出提示信息，并允许 readable.log 保存更完整的版本。"""
         self._prep_output()
-        self._console.print(Text(f"  {msg}"))
-        self._write_log(f"  {_ts()} [INFO] {msg}")
+        self._console.print(_format_terminal_text(msg))
+        self._write_log(f"  {_ts()} [INFO] {log_msg if log_msg is not None else msg}")
 
     def success(self, msg: str):
         self._prep_output()
-        self._console.print(Text(f"  {msg}", style="green"))
+        self._console.print(_format_terminal_text(msg, "green"))
         self._write_log(f"  {_ts()} [OK] {msg}")
 
     def warn(self, msg: str):
         self._prep_output()
-        self._console.print(Text(f"  {msg}", style="yellow"))
+        self._console.print(_format_terminal_text(msg, "yellow"))
         self._write_log(f"  {_ts()} [WARN] {msg}")
 
     def error(self, msg: str):
         self._prep_output()
-        self._console.print(Text(f"  {msg}", style="red"))
+        self._console.print(_format_terminal_text(msg, "red"))
         self._write_log(f"  {_ts()} [ERROR] {msg}")
 
     def user_input(self, msg: str):
         """记录用户输入并回显到终端。"""
         self._prep_output()
-        self._console.print(Text(f">  {msg}", style="bold bright_white"))
-        self._write_log(f"  {_ts()} [用户] {msg}")
+        self._console.print(
+            _format_terminal_text(f">  {msg}", "bold bright_white")
+        )
+        self._write_log(f"  {_ts()} [USER] {msg}")
 
     def ai_response(self, msg: str):
         self._prep_output()
@@ -248,16 +382,23 @@ class OutputManager:
 
     def plan(self, msg: str):
         self._prep_output()
-        self._console.print(Text(f"    {msg}", style="blue"))
-        self._write_log(f"  {_ts()} [规划] {msg}")
+        self._console.print(_format_terminal_text(msg, "blue"))
+        self._write_log(f"  {_ts()} [PLAN] {msg}")
+
+    def _emit_tool_message(self, message: str, style: str):
+        """将同一条工具日志同步输出到终端和 readable.log。"""
+        self._console.print(_format_terminal_text(message, style))
+        self._write_log(f"  {_ts()} {message}")
 
     def tool(self, name: str, detail_text: str | None = None):
         """简单的工具日志（不通过 log_tool 装饰器时的备选）。"""
         self._prep_output()
-        self._console.print(Text(f"  [工具: {name}]", style="cyan"))
-        self._write_log(f"  {_ts()} [工具] {name}")
+        self._emit_tool_message(f"[TOOL] {name}", "cyan")
         if detail_text:
-            self._write_log(f"  {_ts()} [DETAIL] {detail_text}")
+            self._emit_tool_message(
+                f"[TOOL_DETAIL] {name}: {detail_text}",
+                "bright_black",
+            )
 
     def detail(self, msg: str):
         """只写日志，不输出到终端。"""
@@ -269,21 +410,22 @@ class OutputManager:
 
     # ── 工具批处理（被 log_tool 装饰器调用） ────────────────────────────
 
-    def start_tool(self, name: str):
-        """启动一个新工具批。"""
+    def start_tool(self, name: str, arguments: str = ""):
+        """记录一次工具调用开始。"""
         self._prep_output()
         t = ToolNode(name=name, status="running", start_time=time.time())
         self._batch_tool = t
-        self._console.print(Text(f"    ⏳ {name}", style="cyan"))
-        self._write_log(f"  {_ts()} [工具开始] {name}")
+        self._emit_tool_message(f"[TOOL_START] {name}{arguments}", "cyan")
 
     def add_tool_detail(self, name: str, detail_text: str):
         """向当前工具追加详情行。"""
         if self._batch_tool and self._batch_tool.name == name:
             self._prep_output()
             self._batch_tool.details.append(detail_text)
-            self._console.print(Text(f"      {detail_text}", style="bright_black"))
-            self._write_log(f"  {_ts()} [工具详情] {name}: {detail_text}")
+            self._emit_tool_message(
+                f"[TOOL_DETAIL] {name}: {detail_text}",
+                "bright_black",
+            )
 
     def complete_tool(self, name: str):
         """完成当前工具批。"""
@@ -293,9 +435,12 @@ class OutputManager:
             self._batch_tool.elapsed = time.time() - self._batch_tool.start_time
             if self._steps and self._steps[-1].status == "in_progress":
                 self._steps[-1].tools.append(self._batch_tool)
-            self._console.print(Text(f"    ● {name} ✓ ({self._batch_tool.elapsed:.1f}s)", style="green"))
+            message = (
+                f"[TOOL_END] {name} "
+                f"duration={self._batch_tool.elapsed:.1f}s"
+            )
             self._batch_tool = None
-            self._write_log(f"  {_ts()} [工具完成] {name}")
+            self._emit_tool_message(message, "green")
 
     def fail_tool(self, name: str, error: str):
         """标记当前工具批为失败。"""
@@ -303,11 +448,15 @@ class OutputManager:
             self._prep_output()
             self._batch_tool.status = "failed"
             self._batch_tool.error = error
+            self._batch_tool.elapsed = time.time() - self._batch_tool.start_time
             if self._steps and self._steps[-1].status == "in_progress":
                 self._steps[-1].tools.append(self._batch_tool)
-            self._console.print(Text(f"    ✘ {name}: {error}", style="red"))
+            message = (
+                f"[TOOL_ERROR] {name} "
+                f"duration={self._batch_tool.elapsed:.1f}s error={error}"
+            )
             self._batch_tool = None
-            self._write_log(f"  {_ts()} [工具失败] {name}: {error}")
+            self._emit_tool_message(message, "red")
 
     # ── 步骤状态 ─────────────────────────────────────────────────────────
 
@@ -334,31 +483,10 @@ class OutputManager:
         self._prep_output()
         icon = _STEP_ICON.get(status, "·")
         style = _STEP_STYLE.get(status, "default")
-        self._console.print(Text(f"  {icon} {num}/{total}  {note}", style=style))
-        self._write_log(f"  {_ts()} [步骤] {num}/{total} {status}{' — ' + note if note else ''}")
-
-    # ── 对话生命周期 ─────────────────────────────────────────────────────
-
-    def session_start(self, desc: str):
-        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        safe = "".join(c for c in desc[:30] if c.isalnum() or c in " _-").strip()
-        self._log_file = self._log_dir / f"{ts}_{safe[:20]}.log"
-        self._session_start_ts = time.time()
-
-        sep = "=" * 66
-        self._write_log(
-            f"{sep}\n"
-            f"  WPAgent 会话开始  {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
-            f"  用户输入: {desc}\n"
-            f"{sep}\n"
+        self._console.print(
+            _format_terminal_text(f"{icon} {num}/{total}  {note}", style)
         )
-
-    def session_end(self):
-        if self._session_start_ts:
-            elapsed = time.time() - self._session_start_ts
-            self._write_log(f"\n══ 会话结束 ({elapsed:.0f}s) ══\n")
-            self._session_start_ts = 0.0
-            self._log_file = None
+        self._write_log(f"  {_ts()} [STEP] {num}/{total} {status}{' — ' + note if note else ''}")
 
 
 # ── 工具特定格式器（原样保留，用于日志和显示） ──────────────────────────
@@ -415,9 +543,9 @@ def _fmt_remote_env(data: dict) -> tuple[list[str], str]:
 @_reg("生成 namelist")
 def _fmt_generate_namelist(data: dict) -> tuple[list[str], str]:
     details = []
-    cfg = data.get("config_dir", "")
-    if cfg:
-        details.append(f"配置文件：{cfg}")
+    config_dirs = data.get("config_dirs", {})
+    for config_type, config_dir in config_dirs.items():
+        details.append(f"{config_type}：{config_dir}")
     files = data.get("files", [])
     if files:
         details.append(f"文件：{'  '.join('✓ ' + f for f in files)}")
@@ -439,8 +567,18 @@ def _fmt_generate_namelist(data: dict) -> tuple[list[str], str]:
 @_reg("校验 namelist 配置")
 def _fmt_validate_namelist(data: dict) -> tuple[list[str], str]:
     details = []
-    errors = data.get("errors", [])
-    warnings = data.get("warnings", [])
+    errors = [
+        f"{item.get('category', 'validation')}: {item.get('message', item)}"
+        if isinstance(item, dict)
+        else str(item)
+        for item in data.get("errors", [])
+    ]
+    warnings = [
+        f"{item.get('category', 'validation')}: {item.get('message', item)}"
+        if isinstance(item, dict)
+        else str(item)
+        for item in data.get("warnings", [])
+    ]
     if not errors and not warnings:
         details.append("全部校验项通过")
     for e in errors:
@@ -458,7 +596,8 @@ def _fmt_run_wrf(data: dict) -> tuple[list[str], str]:
     details = []
     phases = data.get("phase_status", {})
     for pname, pstatus in phases.items():
-        icon = "✓" if pstatus in ("ok", "done") else "✗"
+        normalized = str(pstatus).lower()
+        icon = "✓" if normalized in ("ok", "done", "succeeded", "completed", "pass", "passed") else "✗"
         details.append(f"{icon} {pname}")
     domains = data.get("domains", [])
     if domains:
@@ -495,14 +634,14 @@ def _fmt_check_wrf_job(data: dict) -> tuple[list[str], str]:
     return details, ""
 
 
-@_reg("下载 Trial")
-def _fmt_download_trial(data: dict) -> tuple[list[str], str]:
+@_reg("收集 WRF 输出")
+def _fmt_collect_wrf_outputs(data: dict) -> tuple[list[str], str]:
     details = []
     if data.get("status") == "ok":
         details.append(f"下载完成：{data.get('downloaded', 0)}/{data.get('total_remote', 0)} 个文件")
-        trial_dir = data.get("trial_dir", "")
-        if trial_dir:
-            details.append(f"路径：{trial_dir}")
+        output_dir = data.get("output_dir", "")
+        if output_dir:
+            details.append(f"路径：{output_dir}")
         files = data.get("files", [])
         wrfouts = [f for f in files if "wrfout" in f]
         others = [f for f in files if "wrfout" not in f]
@@ -517,16 +656,26 @@ def _fmt_download_trial(data: dict) -> tuple[list[str], str]:
 
 @_reg("提取指标")
 def _fmt_extract_metrics(data: dict) -> tuple[list[str], str]:
+    def _pa_to_hpa(value):
+        try:
+            return round(float(value) / 100.0, 2)
+        except (TypeError, ValueError):
+            return value
+
     details = []
     domains = data.get("domains", {})
     if domains:
         for dkey, dval in domains.items():
-            dims = dval.get("dimensions", {})
+            dims = dval.get("dimensions") or dval.get("grid", {})
             surface = dval.get("surface", {})
             t2 = surface.get("T2", {})
             wspd = surface.get("WSPD10", {}) or surface.get("wind_speed", {})
             psfc = surface.get("PSFC", {})
-            line = f"{dkey}（{dims.get('west_east', '?')}×{dims.get('south_north', '?')} 网格）"
+            time_steps = dval.get("time_steps", "?")
+            line = (
+                f"{dkey}（{dims.get('west_east', '?')}×"
+                f"{dims.get('south_north', '?')} 网格，{time_steps} 个时次）"
+            )
             details.append(line)
             if t2:
                 tmin = t2.get("min", "")
@@ -534,9 +683,16 @@ def _fmt_extract_metrics(data: dict) -> tuple[list[str], str]:
                 tmean = t2.get("mean", "")
                 details.append(f"  T2：{tmin} ~ {tmax}（均值 {tmean}）")
             if wspd:
-                details.append(f"  风速：{wspd.get('min', '?')} ~ {wspd.get('max', '?')} m/s")
+                details.append(
+                    f"  风速：{wspd.get('min', '?')} ~ "
+                    f"{wspd.get('max', '?')} m/s"
+                    f"（均值 {wspd.get('mean', '?')}，"
+                    f"标准差 {wspd.get('std', '?')}）"
+                )
             if psfc:
-                details.append(f"  气压：{psfc.get('min', '?')} ~ {psfc.get('max', '?')} hPa")
+                pmin = _pa_to_hpa(psfc.get("min", "?"))
+                pmax = _pa_to_hpa(psfc.get("max", "?"))
+                details.append(f"  气压：{pmin} ~ {pmax} hPa")
     return details, ""
 
 
@@ -587,7 +743,7 @@ def _fmt_requirement_check(data: dict) -> tuple[list[str], str]:
 
 @_reg("生成图表")
 def _fmt_generate_plots(data: dict) -> tuple[list[str], str]:
-    from agent.tools.plot_prompts import PLOT_INDEX
+    from agent.tools.wrf.plot_prompts import PLOT_INDEX
     details = []
     mode = data.get("mode", "catalog")
     prompts = data.get("prompts", {})
@@ -681,8 +837,12 @@ def _fmt_apply_changes(data: dict) -> tuple[list[str], str]:
 
 @_reg("检查 wrfout")
 def _fmt_inspect_wrfout(data: dict) -> tuple[list[str], str]:
+    if data.get("status") in {"failed", "error"}:
+        return [f"错误：{data.get('error', 'wrfout 检查失败')}"], ""
     details = []
     details.append(f"文件：{data.get('file', '?')}（{data.get('size_readable', '?')}）")
+    if data.get("resolved_path"):
+        details.append(f"路径：{data['resolved_path']}")
     dims = data.get("dimensions", {})
     if dims:
         dim_str = "  ".join(f"{k}({v})" for k, v in dims.items())
@@ -697,15 +857,15 @@ def _fmt_inspect_wrfout(data: dict) -> tuple[list[str], str]:
     return details, ""
 
 
-@_reg("列出 Trial")
-def _fmt_list_trials(data: dict) -> tuple[list[str], str]:
+@_reg("列出 WRF 运行")
+def _fmt_list_wrf_runs(data: dict) -> tuple[list[str], str]:
     details = []
-    trials = data.get("trials", [])
-    if not trials:
-        details.append("无 trial 目录")
+    wrf_runs = data.get("wrf_runs", [])
+    if not wrf_runs:
+        details.append("无 WRF 运行目录")
         return details, ""
-    details.append(f"共 {len(trials)} 个 Trial")
-    for t in trials:
+    details.append(f"共 {len(wrf_runs)} 个 WRF 运行目录")
+    for t in wrf_runs:
         name = t.get("name", "")
         nfiles = t.get("files", 0)
         size = t.get("size", "")
@@ -714,13 +874,13 @@ def _fmt_list_trials(data: dict) -> tuple[list[str], str]:
     return details, ""
 
 
-@_reg("清理 Trial")
-def _fmt_cleanup_trials(data: dict) -> tuple[list[str], str]:
+@_reg("清理 WRF 运行")
+def _fmt_cleanup_wrf_runs(data: dict) -> tuple[list[str], str]:
     details = []
     if data.get("dry_run"):
-        details.append(f"模拟运行：可删除 {data.get('to_delete', 0)} 个 trial")
+        details.append(f"模拟运行：可删除 {data.get('to_delete', 0)} 个 WRF 运行目录")
     else:
-        details.append(f"已删除 {data.get('to_delete', 0)} 个 trial")
+        details.append(f"已删除 {data.get('to_delete', 0)} 个 WRF 运行目录")
     freed = data.get("freed_space", "")
     if freed:
         details.append(f"释放磁盘空间：{freed}")
@@ -881,131 +1041,181 @@ def _fmt_read_file(data: dict) -> tuple[list[str], str]:
     return details, ""
 
 
-@_reg("分解任务")
-def _fmt_decompose_task(data: dict) -> tuple[list[str], str]:
+@_reg("检查路径")
+def _fmt_inspect_path(data: dict) -> tuple[list[str], str]:
     details = []
-    steps = data.get("steps", [])
-    total = data.get("total_steps", len(steps))
-    details.append(f"计划已创建，共 {total} 步")
-    for s in steps:
-        num = s.get("step", 0)
-        name = s.get("name", "")
-        desc = s.get("description", "")
-        details.append(f"  {num}. {name} — {desc}")
+    if data.get("status") == "failed":
+        return [], data.get("error", "路径检查失败")
+    kind = "目录" if data.get("is_dir") else "文件"
+    details.append(f"{kind}：{data.get('path', '')}")
+    if data.get("size_bytes") is not None:
+        details.append(f"大小：{data.get('size_bytes')} bytes")
     return details, ""
 
 
-@_reg("回顾计划")
-def _fmt_reflect(data: dict) -> tuple[list[str], str]:
+@_reg("列出文件")
+def _fmt_list_files(data: dict) -> tuple[list[str], str]:
     details = []
-    stats = data.get("stats", {})
-    total = stats.get("total", 0)
-    completed = stats.get("completed", 0)
-    failed = stats.get("failed", 0)
-    skipped = stats.get("skipped", 0)
-    details.append(f"计划完成：{completed}/{total} 步成功，{failed} 步失败，{skipped} 步跳过")
-    for fs in data.get("failed_steps", []):
-        details.append(f"  ✗ 步骤{fs.get('step')}「{fs.get('name')}」: {fs.get('note', '未记录原因')}")
-    advice = data.get("advice", "")
-    if advice:
-        details.append(advice)
-    error = ""
-    if failed > 0:
-        error = f"{failed} 步失败"
-    return details, error
+    if data.get("status") == "failed":
+        return [], data.get("error", "列目录失败")
+    details.append(
+        f"{data.get('path', '')}：共 {data.get('count', 0)} 项，返回 {data.get('returned', 0)} 项"
+    )
+    for item in data.get("items", [])[:5]:
+        marker = "目录" if item.get("kind") == "directory" else "文件"
+        details.append(f"{marker}：{item.get('name', '')}")
+    if data.get("truncated"):
+        details.append("结果已截断")
+    return details, ""
+
+
+@_reg("搜索文件")
+def _fmt_search_files(data: dict) -> tuple[list[str], str]:
+    details = []
+    if data.get("status") == "failed":
+        return [], data.get("error", "搜索文件失败")
+    details.append(
+        f"命中 {data.get('count', 0)} 项，返回 {data.get('returned', 0)} 项"
+    )
+    for item in data.get("items", [])[:5]:
+        details.append(item.get("path", item.get("name", "")))
+    if data.get("truncated"):
+        details.append("结果已截断")
+    return details, ""
+
+
+@_reg("搜索文本")
+def _fmt_search_text(data: dict) -> tuple[list[str], str]:
+    details = []
+    if data.get("status") == "failed":
+        return [], data.get("error", "搜索文本失败")
+    details.append(f"命中 {data.get('match_count', 0)} 行")
+    for item in data.get("matches", [])[:5]:
+        details.append(f"{item.get('path', '')}:{item.get('line', '')}")
+    if data.get("truncated"):
+        details.append("结果已截断")
+    return details, ""
 
 
 # ── log_tool 装饰器（连续相同工具批处理） ──────────────────────────────────
 
-_lt_batch_name = ""
-_lt_om_ref: OutputManager | None = None
+def _format_tool_arguments(
+    func,
+    args: tuple,
+    kwargs: dict,
+    log_fields: tuple[str, ...],
+) -> str:
+    """从实际调用参数中提取允许写入日志的字段。"""
+    if not log_fields:
+        return ""
+    try:
+        bound = inspect.signature(func).bind_partial(*args, **kwargs)
+    except TypeError:
+        return ""
+    parts = []
+    for field_name in log_fields:
+        if field_name not in bound.arguments:
+            continue
+        value = json.dumps(
+            bound.arguments[field_name],
+            ensure_ascii=False,
+            separators=(",", ":"),
+            default=str,
+        )
+        parts.append(f"{field_name}={value}")
+    return f" {' '.join(parts)}" if parts else ""
 
 
-def log_tool(display_name: str):
-    """工具函数装饰器：自动管理工具批处理的起止和详情显示。
-
-    连续相同名称的工具自动归入同一批，只显示一个工具图标。
-    """
+def log_tool(
+    formatter_name: str,
+    *,
+    log_fields: tuple[str, ...] = (),
+):
+    """记录每次工具调用，并按需附加经过允许的调用参数。"""
     import functools
-    import json
 
     def decorator(func):
+        tool_name = func.__name__.removeprefix("_handle_")
+
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
-            global _lt_batch_name, _lt_om_ref
             om = _output_manager
             if om is None:
                 return func(*args, **kwargs)
-            _lt_om_ref = om
 
-            # 不同工具：关闭前一批
-            if _lt_batch_name and _lt_batch_name != display_name:
-                om.complete_tool(_lt_batch_name)
-                _lt_batch_name = ""
-
-            # 新工具：启动批
-            if _lt_batch_name != display_name:
-                om.start_tool(display_name)
-                om.start_spinner()  # 工具执行期间 spinner 动画
-                _lt_batch_name = display_name
+            arguments = _format_tool_arguments(
+                func,
+                args,
+                kwargs,
+                log_fields,
+            )
+            om.start_tool(tool_name, arguments)
+            om.start_spinner()
 
             try:
                 result = func(*args, **kwargs)
-                _append_tool_detail(om, display_name, result)
+                _append_tool_detail(
+                    om,
+                    tool_name,
+                    formatter_name,
+                    result,
+                )
+                om.complete_tool(tool_name)
                 return result
             except Exception as e:
-                om.fail_tool(display_name, str(e))
-                _lt_batch_name = ""
+                om.fail_tool(tool_name, str(e))
                 raise
 
         return wrapper
     return decorator
 
 
-def _append_tool_detail(om: OutputManager, name: str, result: str):
+def _append_tool_detail(
+    om: OutputManager,
+    tool_name: str,
+    formatter_name: str,
+    result: str,
+):
     """解析工具结果并追加到详情行。"""
-    import json
     try:
         data = json.loads(result) if isinstance(result, str) else result
     except json.JSONDecodeError:
         if isinstance(result, str):
             lines = result.count("\n")
             if lines > 1:
-                om.add_tool_detail(name, f"已读取 {lines} 行")
+                om.add_tool_detail(tool_name, f"已读取 {lines} 行")
             elif result:
-                om.add_tool_detail(name, result[:200])
+                om.add_tool_detail(tool_name, result[:200])
         return
 
     if not isinstance(data, dict):
-        om.add_tool_detail(name, str(data)[:200])
+        om.add_tool_detail(tool_name, str(data)[:200])
         return
 
-    if data.get("status") in ("failed", "error", "rejected"):
-        err = data.get("error", data.get("message", "未知错误"))
-        om.add_tool_detail(name, f"✗ {err}")
-        return
-
-    formatter = _TOOL_FORMATTERS.get(name)
+    formatter = _TOOL_FORMATTERS.get(formatter_name)
     if formatter:
         details, error = formatter(data)
         for d in details:
-            om.add_tool_detail(name, d)
+            om.add_tool_detail(tool_name, d)
         if error:
-            om.add_tool_detail(name, f"✗ {error}")
+            om.add_tool_detail(tool_name, f"✗ {error}")
+        return
+
+    if data.get("status") in ("failed", "error", "rejected"):
+        err = data.get("error") or data.get("message")
+        if not err:
+            errors = data.get("errors")
+            if isinstance(errors, list) and errors:
+                err = "; ".join(str(item) for item in errors[:3])
+        if not err:
+            err = "未知错误"
+        om.add_tool_detail(tool_name, f"✗ {err}")
         return
 
     for key in ("summary", "message"):
         val = data.get(key)
         if val:
-            om.add_tool_detail(name, _safe_str(val))
-
-
-def flush_tool_batch():
-    """刷新待处理的工具批处理。"""
-    global _lt_batch_name, _lt_om_ref
-    if _lt_batch_name and _lt_om_ref:
-        _lt_om_ref.complete_tool(_lt_batch_name)
-        _lt_batch_name = ""
+            om.add_tool_detail(tool_name, _safe_str(val))
 
 
 # ── Spinner（模块级接口） ──────────────────────────────────────────────────
@@ -1057,6 +1267,7 @@ _output_manager: OutputManager | None = None
 def init_output(log_dir: str = ""):
     global _output_manager
     _output_manager = OutputManager(log_dir)
+    _patch_print_for_readable_log()
 
     @atexit.register
     def _cleanup():
@@ -1072,8 +1283,27 @@ def _get() -> OutputManager:
     return _output_manager
 
 
-def info(msg: str):
-    _get().info(msg)
+def get_terminal_content_width() -> int:
+    """返回普通日志行可使用的终端宽度，预留两个前导空格。"""
+    if _output_manager is None:
+        return 118
+    return max(40, _output_manager._console.width - 2)
+
+
+def get_readable_log_path() -> str:
+    """返回当前 AgentRun 的 readable.log 路径；未绑定时返回空字符串。"""
+    if _output_manager is None:
+        return ""
+    log_file = _output_manager._readable_log_file.get()
+    return str(log_file) if log_file is not None else ""
+
+
+def info(msg: str, log_msg: str | None = None):
+    """输出提示信息；log_msg 仅写入 readable.log。"""
+    if _output_manager is None:
+        print(msg)
+        return
+    _output_manager.info(msg, log_msg)
 
 
 def success(msg: str):
@@ -1128,13 +1358,23 @@ def ai_response(msg: str):
     _get().ai_response(msg)
 
 
+def bind_agent_run_log(
+    project_id: str,
+    conversation_id: str,
+    agent_run_id: str,
+    title: str = "",
+):
+    return _get().bind_agent_run_log(
+        project_id,
+        conversation_id,
+        agent_run_id,
+        title,
+    )
+
+
+def unbind_agent_run_log(token):
+    _get().unbind_agent_run_log(token)
+
+
 def show_welcome():
     _get().show_welcome()
-
-
-def session_start(desc: str):
-    _get().session_start(desc)
-
-
-def session_end():
-    _get().session_end()

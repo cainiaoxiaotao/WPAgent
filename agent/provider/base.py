@@ -75,6 +75,29 @@ class ProviderConfig:
     max_tokens: int = 4096
     temperature: float = 0.7
     system_prompt: str = ""
+    context_window: int = 128000
+    compact_trigger_ratio: float = 0.75
+    compact_target_ratio: float = 0.50
+
+    def __post_init__(self):
+        if self.provider is None:
+            self.provider = "openai"
+        if self.model is None:
+            self.model = "gpt-4o"
+        if self.api_key is None:
+            self.api_key = ""
+        if self.base_url is None:
+            self.base_url = ""
+        if self.max_tokens is None:
+            self.max_tokens = 4096
+        if self.temperature is None:
+            self.temperature = 0.7
+        if self.context_window is None:
+            self.context_window = 128000
+        if self.compact_trigger_ratio is None:
+            self.compact_trigger_ratio = 0.75
+        if self.compact_target_ratio is None:
+            self.compact_target_ratio = 0.50
 
 
 class AIProvider(ABC):
