@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "contract_id": "__contract_id__",
+  "hypothesis_id": "__hypothesis_id__",
+  "simulation_case_id": "__simulation_case_id__",
+  "workflow_step_id": "__workflow_step_id__",
+  "decision_basis": "candidate_comparison",
+  "baseline": {
+    "run_id": "__baseline_software_run_id__",
+    "config_version_id": "__baseline_config_version_id__",
+    "output_artifact_ids": [
+      "__baseline_output_artifact_id__"
+    ]
+  },
+  "candidate": {
+    "run_id": "__candidate_software_run_id_or_pending__",
+    "config_version_id": "__candidate_config_version_id_or_pending__",
+    "execution_mode": "planned_candidate_run",
+    "planned_modification": "__only_the_controlled_candidate_change__",
+    "expected_output_artifact_types": [
+      "__candidate_output_artifact_type__"
+    ]
+  },
+  "user_confirmation": {
+    "status": "confirmed",
+    "scope": "candidate_execution",
+    "action": "run_candidate",
+    "message_id": "__real_user_message_id__",
+    "message_content": "__exact_user_message_content__",
+    "message_sha256": "__sha256_of_exact_user_message_content__"
+  },
+  "budget": {
+    "mode": "__low_cost_or_formal__",
+    "max_candidate_runs": 1,
+    "runtime_limit": "__runtime_limit_description__"
+  },
+  "expected_outputs": [
+    {
+      "name": "__expected_candidate_output_name__",
+      "artifact_type": "__expected_candidate_artifact_type__",
+      "required": true
+    }
+  ],
+  "notes": [
+    "__do_not_change_baseline_identity__",
+    "__fill_candidate_run_id_after_candidate_is_created__"
+  ]
+}

@@ -1,121 +1,105 @@
-"""Visualization/reporting and experience extraction tests."""
+"""可视化报告和经验候选生命周期测试。"""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-import pytest
-
 from agent.tools import get_tool_names_for_groups
-from agent.tools.control_tools import _handle_create_case
-from agent.tools.experience_control_tools import _handle_extract_experience_candidates
-from agent.tools.report_control_tools import _handle_generate_simulation_report
+from agent.tools.experience_control.tools import _handle_extract_experience_candidates
+from agent.tools.report_control.tools import _handle_generate_simulation_report
 from app.common.artifact import ArtifactManager
-from app.common.models import Artifact
+from app.common.conversation import ConversationManager
+from app.common.project import ProjectManager
+from app.common.simulation_case import SimulationCaseManager
 from app.common.state import StateManager
+from app.common.workflow_step import WorkflowStepManager
 
 
-@pytest.fixture
-def tmp_root(tmp_path: Path) -> Path:
-    root = tmp_path / "projects"
-    root.mkdir()
-    StateManager._projects_root = root
-    yield root
-    StateManager._projects_root = None
+# 创建报告和经验提取所需的完整生命周期范围。
+def _prepare_scope(tmp_path, monkeypatch) -> tuple[str, str, str, str]:
+    monkeypatch.setattr(StateManager, "_projects_root", tmp_path / "projects")
+    ids = ("project_report", "conversation_report", "simulation_report", "step_report")
+    ProjectManager.create_project(ids[0])
+    ConversationManager.create_conversation(ids[0], ids[1])
+    SimulationCaseManager.create_simulation_case(ids[0], ids[1], ids[2])
+    WorkflowStepManager.create_workflow_step(ids[0], ids[1], ids[2], ids[3], order_index=1)
+    return ids
 
 
-def _loads(raw: str) -> dict:
-    return json.loads(raw)
-
-
-def _create_case_with_validated_output() -> str:
-    _handle_create_case.entrypoint(
-        project_id="proj",
-        case_id="case_001",
-        metadata_json=json.dumps({
-            "target_area": {"name": "成都中心城区"},
-            "target_time": {"start": "2024-07-10T00:00:00", "end": "2024-07-10T01:00:00"},
-        }),
-    )
-    output_path = StateManager._resolve("proj", "cases", "case_001", "palm", "runs", "palm_run_001", "outputs", "palm_3d.nc")
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+# 创建一份可供报告工具使用的模拟输出 Artifact。
+def _create_output(scope, tmp_path):
+    project_id, conversation_id, simulation_case_id, workflow_step_id = scope
+    output_path = tmp_path / "palm_3d.nc"
     output_path.write_text("fake output", encoding="utf-8")
-    ArtifactManager.register_artifact("proj", "case_001", Artifact(
-        artifact_id="palm_output_001",
+    return ArtifactManager.create_artifact(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        "palm_output_test",
+        name="PALM output",
         artifact_type="palm_output",
-        case_id="case_001",
-        project_id="proj",
-        path=str(output_path),
-        status="available",
-    ))
-    validation_path = StateManager._resolve("proj", "cases", "case_001", "palm", "validation", "palm_output_validation_v1.json")
-    validation_path.parent.mkdir(parents=True, exist_ok=True)
-    validation_path.write_text(json.dumps({"status": "passed"}), encoding="utf-8")
-    ArtifactManager.register_artifact("proj", "case_001", Artifact(
-        artifact_id="palm_output_validation_v1",
-        artifact_type="palm_output_validation",
-        case_id="case_001",
-        project_id="proj",
-        path=str(validation_path),
-        status="passed",
-    ))
-    return "palm_output_001"
-
-
-def test_generate_simulation_report_registers_report_artifact(tmp_root: Path):
-    output_id = _create_case_with_validated_output()
-
-    result = _loads(_handle_generate_simulation_report.entrypoint(
-        project_id="proj",
-        case_id="case_001",
-        output_artifact_ids_json=json.dumps([output_id]),
-        report_id="simulation_report_v1",
-    ))
-
-    assert result["status"] == "ready"
-    assert result["next_stage"] == "experience-and-evolution"
-    assert result["analysis_scope"]["area_basis"] == "target_area"
-    assert Path(result["report_path"]).is_file()
-    artifact = ArtifactManager.get_artifact("proj", "case_001", "simulation_report_v1")
-    assert artifact is not None
-    assert artifact.artifact_type == "visualization_report"
-
-
-def test_extract_experience_candidates_uses_report_and_issue_registry(tmp_root: Path):
-    output_id = _create_case_with_validated_output()
-    _handle_generate_simulation_report.entrypoint(
-        project_id="proj",
-        case_id="case_001",
-        output_artifact_ids_json=json.dumps([output_id]),
-        report_id="simulation_report_v1",
+        workflow_step_id=workflow_step_id,
+        locations=[{"kind": "local_file", "path": str(output_path)}],
+        lifecycle_status="verified",
     )
-    StateManager.append_jsonl({
-        "issue_id": "wrf_issue_001",
-        "scope": "wrf",
-        "status": "candidate",
-        "applies_to_stages": ["wrf-namelist-generation"],
-        "evidence_artifacts": ["wrf_diagnosis_v1"],
-    }, "proj", "diagnosis", "wrf", "issue_resolution_registry.jsonl")
 
-    result = _loads(_handle_extract_experience_candidates.entrypoint(
-        project_id="proj",
-        case_id="case_001",
-        extraction_id="experience_v1",
+
+# 验证报告和经验候选都登记为当前生命周期下的 Artifact。
+def test_report_and_experience_are_registered_artifacts(tmp_path, monkeypatch):
+    scope = _prepare_scope(tmp_path, monkeypatch)
+    project_id, conversation_id, simulation_case_id, workflow_step_id = scope
+    output = _create_output(scope, tmp_path)
+    figure_work_dir = StateManager.ensure_dir(
+        project_id,
+        "conversations",
+        conversation_id,
+        "simulation_cases",
+        simulation_case_id,
+        "work",
+        "agent_run_report",
+    )
+    figure_path = figure_work_dir / "summary.png"
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (16, 16), color=(255, 255, 255))
+    ImageDraw.Draw(image).line((1, 14, 14, 1), fill=(20, 80, 160), width=2)
+    image.save(figure_path)
+    figure = ArtifactManager.publish_local_artifact(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        "figure_artifact_test",
+        [figure_path],
+        name="Summary figure",
+        artifact_type="plot",
+        workflow_step_id=workflow_step_id,
+    )
+
+    report_result = json.loads(_handle_generate_simulation_report.entrypoint(
+        project_id=project_id,
+        conversation_id=conversation_id,
+        simulation_case_id=simulation_case_id,
+        workflow_step_id=workflow_step_id,
+        output_artifact_ids_json=json.dumps([output.artifact_id]),
+        figure_artifact_ids_json=json.dumps([figure.artifact_id]),
     ))
+    assert report_result["status"] == "ok"
+    assert Path(report_result["artifact"]["locations"][0]["path"]).is_file()
+    assert report_result["artifact"]["content_urls"][0]["url"].startswith("/api/projects/")
 
-    assert result["status"] == "candidates_created"
-    assert result["auto_published"] is False
-    assert len(result["candidates"]) >= 2
-    artifact = ArtifactManager.get_artifact("proj", "case_001", "experience_v1")
-    assert artifact is not None
-    assert artifact.artifact_type == "experience_extraction"
+    experience_result = json.loads(_handle_extract_experience_candidates.entrypoint(
+        project_id=project_id,
+        conversation_id=conversation_id,
+        simulation_case_id=simulation_case_id,
+        workflow_step_id=workflow_step_id,
+    ))
+    assert experience_result["status"] == "ok"
+    assert experience_result["artifact"]["artifact_type"] == "experience_candidates"
 
 
+# 验证报告与经验工具仍处于原有工具组。
 def test_reporting_and_experience_tool_groups_registered():
-    plot_names = set(get_tool_names_for_groups(["plot"]))
-    evolution_names = set(get_tool_names_for_groups(["evolution"]))
-
-    assert "generate_simulation_report" in plot_names
-    assert "extract_experience_candidates" in evolution_names
-    assert "list_evolution_candidates" in evolution_names
+    assert "generate_simulation_report" in get_tool_names_for_groups(["plot"])
+    assert "publish_artifact" in get_tool_names_for_groups(["plot"])
+    assert "extract_experience_candidates" in get_tool_names_for_groups(["evolution"])

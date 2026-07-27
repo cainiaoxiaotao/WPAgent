@@ -13,7 +13,7 @@
 - 新数据源注册（register_source）
 - 气象数据源检查（check_data_source）
 - 数据上传到远程（upload_data）
-- ERA5/GFS 下载管理（提交/查询进度/列出任务）
+- ERA5/GFS 下载管理（提交/查询进度/列出 DownloadRun）
 
 ## 预计依赖
 
@@ -26,4 +26,4 @@
 
 - `check_data_source`、`upload_data`
 - `list_sources`、`inspect_source`、`fetch_data`、`register_source`
-- `download_wrf_input`、`check_download_progress`、`list_download_jobs`
+- `download_wrf_input`、`check_download_progress`、`list_download_runs`

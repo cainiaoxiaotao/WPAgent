@@ -1,4 +1,4 @@
-"""SkillLoader — 按需加载 docs/refactor/skills 下的 Skill 文档。
+"""SkillLoader — 按需加载 skills/{name}/SKILL.md 下的 Skill 文档。
 
 本模块只负责读取和校验 Skill 文档，不执行 tool，不调用 LLM。
 """
@@ -8,6 +8,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 from typing import Any
+
+import yaml
 
 from app.skills.models import SkillDocument, SkillLoadBundle
 
@@ -41,7 +43,7 @@ class SkillLoader:
     ) -> None:
         if skills_root is None:
             v4_root = Path(__file__).resolve().parents[2]
-            skills_root = v4_root / "docs" / "refactor" / "skills"
+            skills_root = v4_root / "skills"
         self.skills_root = Path(skills_root).resolve()
         self.backend_skills_by_parent = (
             backend_skills_by_parent or _DEFAULT_BACKEND_SKILLS_BY_PARENT
@@ -54,14 +56,14 @@ class SkillLoader:
 
     def _resolve_skill_path(self, skill_name: str) -> Path:
         self.validate_skill_name(skill_name)
-        path = (self.skills_root / f"{skill_name}.md").resolve()
+        path = (self.skills_root / skill_name / "SKILL.md").resolve()
         try:
             path.relative_to(self.skills_root)
-        except ValueError as exc:
-            raise InvalidSkillNameError(f"Skill 路径逃逸: {skill_name}") from exc
-        if not path.exists() or not path.is_file():
-            raise SkillNotFoundError(f"Skill 文档不存在: {skill_name}")
-        return path
+        except ValueError:
+            raise SkillNotFoundError(f"Skill 路径逃逸: {skill_name}")
+        if path.exists() and path.is_file():
+            return path
+        raise SkillNotFoundError(f"Skill 文档不存在: {skill_name}")
 
     def is_backend_skill(self, skill_name: str) -> bool:
         """判断某 Skill 是否为 backend 子类。"""
@@ -70,11 +72,18 @@ class SkillLoader:
             for backend_names in self.backend_skills_by_parent.values()
         )
 
-    def list_skill_names(self, include_backend: bool = True) -> list[str]:
-        """列出可用 Skill 名称。"""
+    def _discover_skill_names(self) -> list[str]:
+        """发现可用 Skill 名称（子目录中的 SKILL.md）。"""
         if not self.skills_root.exists():
             return []
-        names = sorted(p.stem for p in self.skills_root.glob("*.md"))
+        return sorted(
+            d.name for d in self.skills_root.iterdir()
+            if d.is_dir() and (d / "SKILL.md").exists()
+        )
+
+    def list_skill_names(self, include_backend: bool = True) -> list[str]:
+        """列出可用 Skill 名称。"""
+        names = self._discover_skill_names()
         if include_backend:
             return names
         return [name for name in names if not self.is_backend_skill(name)]
@@ -83,20 +92,79 @@ class SkillLoader:
         """列出顶层 Skill 名称。"""
         return self.list_skill_names(include_backend=False)
 
+    @staticmethod
+    def _parse_frontmatter(content: str) -> tuple[dict, str]:
+        """解析 YAML frontmatter，返回 (metadata, body)。"""
+        if not content.startswith("---"):
+            return {}, content
+        parts = content.split("---", 2)
+        if len(parts) < 3:
+            return {}, content
+        try:
+            metadata = yaml.safe_load(parts[1]) or {}
+        except Exception:
+            metadata = {}
+        return metadata, parts[2].strip()
+
     def load_skill(self, skill_name: str, kind: str | None = None) -> SkillDocument:
         """加载单个 Skill 文档。"""
         path = self._resolve_skill_path(skill_name)
         resolved_kind = kind or ("backend" if self.is_backend_skill(skill_name) else "top_level")
+        raw = path.read_text(encoding="utf-8")
+        metadata, body = self._parse_frontmatter(raw)
         return SkillDocument(
             name=skill_name,
             path=str(path),
-            content=path.read_text(encoding="utf-8"),
+            content=body,
             kind=resolved_kind,
+            metadata=metadata,
         )
 
     def load_many(self, skill_names: list[str], kind: str | None = None) -> list[SkillDocument]:
         """按顺序加载多个 Skill 文档。"""
         return [self.load_skill(name, kind=kind) for name in skill_names]
+
+    def resolve_required_skill_names(self, skill_names: list[str]) -> list[str]:
+        """递归展开 requires_skills，并让依赖始终排在目标 Skill 前面。"""
+        resolved_names: list[str] = []
+        resolved_set: set[str] = set()
+        visiting_names: list[str] = []
+
+        def visit(skill_name: str) -> None:
+            if skill_name in resolved_set:
+                return
+            if skill_name in visiting_names:
+                cycle = " → ".join([*visiting_names, skill_name])
+                raise SkillLoadError(f"Skill 依赖出现循环: {cycle}")
+
+            document = self.load_skill(skill_name)
+            required_names = document.metadata.get("requires_skills", [])
+            if not isinstance(required_names, list) or not all(
+                isinstance(name, str) and name for name in required_names
+            ):
+                raise SkillLoadError(
+                    f"Skill {skill_name} 的 requires_skills 必须是字符串列表"
+                )
+
+            visiting_names.append(skill_name)
+            for required_name in required_names:
+                visit(required_name)
+            visiting_names.pop()
+            resolved_set.add(skill_name)
+            resolved_names.append(skill_name)
+
+        for skill_name in skill_names:
+            visit(skill_name)
+        return resolved_names
+
+    def load_many_with_dependencies(
+        self,
+        skill_names: list[str],
+        kind: str | None = None,
+    ) -> list[SkillDocument]:
+        """加载请求 Skill 及其递归依赖，保持依赖优先且无重复。"""
+        resolved_names = self.resolve_required_skill_names(skill_names)
+        return self.load_many(resolved_names, kind=kind)
 
     def load_backend_skills_by_parent(
         self,

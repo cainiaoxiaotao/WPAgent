@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0",
+  "decision_id": "__decision_id__",
+  "contract_id": "__contract_id__",
+  "evidence_id": "__evidence_id__",
+  "evidence_status": "__supported_or_rejected_or_inconclusive_or_invalid_experiment__",
+  "evidence_scope": "__independent_skill_or_assimilation_fit_or_sensitivity_or_process_or_mixed__",
+  "simulation_case_id": "__simulation_case_id__",
+  "workflow_step_id": "__workflow_step_id__",
+  "baseline_run_id": "__baseline_software_run_id__",
+  "candidate_run_id": "__candidate_software_run_id_or_empty_for_baseline_review__",
+  "decision_basis": "__candidate_comparison_or_baseline_review__",
+  "decision": "__accept_candidate_or_keep_baseline_or_continue_iteration_or_request_more_evidence_or_request_user_decision_or_repair_experiment__",
+  "scientific_conclusion": "__only_claim_what_the_evidence_supports__",
+  "limitations": [
+    "__copy_every_limitation_from_optimization_evidence__"
+  ],
+  "user_confirmation_required": false,
+  "user_confirmation": {
+    "status": "confirmed",
+    "scope": "optimization_decision",
+    "action": "__same_as_terminal_decision__",
+    "message_id": "__real_user_message_id__",
+    "message_content": "__exact_user_message_content__",
+    "message_sha256": "__sha256_of_exact_user_message_content__"
+  },
+  "script_paths": [
+    "validate_contract.py",
+    "candidate_comparison.py",
+    "validate_optimization_bundle.py",
+    "__scenario_metric_script.py__"
+  ],
+  "document_paths": {
+    "evaluation_contract": "evaluation_contract.json",
+    "hypothesis_cards": "hypothesis_cards.json",
+    "experiment_plan": "experiment_plan.json",
+    "optimization_evidence": "optimization_evidence.json",
+    "optimization_decision": "optimization_decision.json",
+    "baseline_metrics": "metric_package_baseline.json",
+    "candidate_metrics": "metric_package_candidate.json"
+  },
+  "artifact_ids": [
+    "__related_artifact_id__"
+  ],
+  "next_workflow_step_ids": []
+}
