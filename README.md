@@ -49,6 +49,24 @@ For real WRF/PALM runs, you also need a remote Linux environment with the requir
 
 ## Quick Start
 
+If you downloaded a release zip on Windows, use the bundled scripts:
+
+```bash
+install.bat
+start_cli.bat
+```
+
+For the web UI, run these in two terminal windows:
+
+```bash
+start_server.bat
+start_frontend.bat
+```
+
+See [Release Zip Quickstart](docs/user/release-zip-quickstart.md) for details.
+
+Manual installation is also supported.
+
 Install Python dependencies:
 
 ```bash

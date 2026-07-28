@@ -8,10 +8,11 @@
 
 如果你第一次使用 WPAgent，按下面顺序阅读：
 
-1. [快速开始](quickstart.md)：确认项目能启动，并完成一次最短对话。
-2. [配置说明](configuration.md)：检查 LLM、SSH、WRF、PALM 和数据目录。
-3. [命令行使用](cli-usage.md)：学习如何新建、恢复和列出对话。
-4. [前端使用](frontend-usage.md)：学习如何查看对话、日志和产物。
+1. [Release Zip Quickstart](release-zip-quickstart.md)：如果你下载的是 zip 包，先按这个文档安装和启动。
+2. [快速开始](quickstart.md)：确认项目能启动，并完成一次最短对话。
+3. [配置说明](configuration.md)：检查 LLM、SSH、WRF、PALM 和数据目录。
+4. [命令行使用](cli-usage.md)：学习如何新建、恢复和列出对话。
+5. [前端使用](frontend-usage.md)：学习如何查看对话、日志和产物。
 
 如果你要运行真实模拟，按任务类型阅读：
 
