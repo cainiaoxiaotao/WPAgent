@@ -28,6 +28,9 @@ data/
 !agent/tools/data/
 !agent/tools/data/*.py
 
+# Local private helper scripts
+scripts/download_ftp_data.py
+
 # Generated outputs (trial runs, charts, results)
 trials/
 results/

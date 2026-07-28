@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/cainiaoxiaotao/WPAgent/releases/tag/v4.0.0">下载发布包</a>
+  <a href="https://github.com/cainiaoxiaotao/WPAgent/releases/tag/v4.0.1">下载发布包</a>
   ·
   <a href="docs/user/README.md">用户文档</a>
   ·
@@ -76,7 +76,9 @@ WPAgent 面向城市气象、边界层过程与微尺度环境研究，构建了
 
 - Python 3.10 或更高版本。
 - Node.js 18 或更高版本。
-- 一个兼容 OpenAI API 的 LLM 服务与 API key。
+- 一个兼容 OpenAI API 的 LLM 服务与 API Key。
+- 如果需要 Web 搜索，需要 Tavily API Key，统一填写到 `web.search_api_key`。
+- 如果需要自动下载 ERA5，需要 Copernicus Climate Data Store（CDS）账号，并在本机配置 `.cdsapirc`。
 
 真实 WRF/PALM 运行还需要远程 Linux 环境，例如：
 
@@ -85,13 +87,36 @@ WPAgent 面向城市气象、边界层过程与微尺度环境研究，构建了
 - 本机可以通过 SSH 访问远程服务器。
 - 任务需要的 ERA5、雷达、GIS、建筑物、地形等输入数据。
 
+## 必填配置概览
+
+首次运行前，复制 `config/user_config.yaml.example` 为 `config/user_config.yaml`，至少检查下面几类配置：
+
+| 配置块 | 作用 | 常见必填内容 |
+|---|---|---|
+| `ai` | LLM 服务。 | `provider`、`model`、`api_key`、`base_url`、`context_window`。 |
+| `web` | Web 搜索。 | `enabled`、`search_provider`、`search_api_key`。 |
+| `server` | 远程 SSH 入口。 | `ssh_alias`、`project_root`、`allowed_paths`。 |
+| `wrf` | 远程 WRF/WPS 环境。 | `wps_dir`、`wrf_run_dir`、`wps_geog_dir`。 |
+| `palm` | 远程 PALM/PALMPY/WRF4PALM 环境。 | `palmpy_dir`、`wrf4palm_dir`、`palmrun_path`、`palm_jobs_dir`。 |
+| `data` | 本地和远程数据目录。 | `local_path`、`remote_path`、`radar_local_path`、`gis_local_path`。 |
+
+ERA5 自动下载不把账号写入 `user_config.yaml`。请先到 Copernicus CDS 注册账号，并按 CDS API 页面提示在本机用户目录配置 `.cdsapirc`。Windows 通常是 `C:\Users\<用户名>\.cdsapirc`，Linux/macOS 通常是 `~/.cdsapirc`。
+
+SSH 连接优先使用 `server.ssh_alias`，该别名必须能在普通终端中直接连接，例如：
+
+```bash
+ssh wrf-server
+```
+
+对应配置通常写在 `~/.ssh/config` 或 Windows 的 `C:\Users\<用户名>\.ssh\config` 中。
+
 ## 快速开始
 
 ### 方式一：下载发布压缩包
 
 如果只是想试用，推荐先下载：
 
-[WPAgent-v4.0.0.zip](https://github.com/cainiaoxiaotao/WPAgent/releases/tag/v4.0.0)
+[WPAgent-v4.0.1.zip](https://github.com/cainiaoxiaotao/WPAgent/releases/tag/v4.0.1)
 
 解压后运行：
 

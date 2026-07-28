@@ -54,7 +54,7 @@
 WRF：
 
 ```text
-做某区域的 WRF 模拟，时间为 YYYY-MM-DD HH:MM 到 YYYY-MM-DD HH:MM（UTC），目标分辨率为 X km，中心点为 LAT / LON，使用 ERA5 数据。如需融合雷达数据，雷达文件在 data/sources/radar/。请完成运行、收集、验证和报告。
+做某区域的 WRF 模拟，时间为 YYYY-MM-DD HH:MM 到 YYYY-MM-DD HH:MM（UTC），目标分辨率为 X km，中心点为 LAT / LON，使用 ERA5 数据。如需融合雷达数据，雷达文件在 data/sources/radar_csv/{station}/{date}/。请完成运行、收集、验证和报告。
 ```
 
 WRF→PALM：

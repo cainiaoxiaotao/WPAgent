@@ -32,6 +32,16 @@ config/user_config.yaml
 | `compact_trigger_ratio` | 上下文压缩触发比例。 | 否 |
 | `compact_target_ratio` | 压缩后目标比例。 | 否 |
 
+建议：
+
+- `provider` 写当前使用的服务类型，例如 `openai` 或兼容 OpenAI API 的服务。
+- `model` 必须写服务商真实支持的模型名。
+- `api_key` 可以写在 `user_config.yaml` 中，也可以使用环境变量 `OPENAI_API_KEY` 或 `ANTHROPIC_API_KEY`。
+- `base_url` 是 API 根地址。使用第三方中转或本地代理时尤其要检查。
+- `context_window` 应与模型真实上下文能力一致，写得过小会频繁压缩上下文，写得过大可能导致 API 报错。
+- `compact_trigger_ratio` 表示达到上下文窗口多少比例时触发压缩。
+- `compact_target_ratio` 表示压缩后保留到上下文窗口多少比例。
+
 排查建议：
 
 - 如果出现 `Insufficient Balance`，检查服务商余额。
@@ -50,6 +60,36 @@ config/user_config.yaml
 | `port` | SSH 端口。 |
 
 所有远程操作应优先使用这里的配置。用户不需要在提示词里额外写 SSH 用户名和地址，除非临时切换环境。
+
+当前主链路优先使用 `server.ssh_alias` 建立 SSH 长连接。因此，`ssh_alias` 必须对应本机 SSH 配置文件中的 `Host`。请先在普通终端确认：
+
+```bash
+ssh wrf-server
+```
+
+Windows 常见 SSH 配置文件：
+
+```text
+C:\Users\<用户名>\.ssh\config
+```
+
+Linux/macOS 常见 SSH 配置文件：
+
+```text
+~/.ssh/config
+```
+
+示例：
+
+```sshconfig
+Host wrf-server
+  HostName 10.0.0.1
+  User your_user
+  Port 22
+  IdentityFile ~/.ssh/id_ed25519
+```
+
+其中 `wrf-server` 要与 `server.ssh_alias` 完全一致。SSH 私钥、密码和真实服务器地址不要提交到公开仓库。
 
 ## `wrf`
 
@@ -96,6 +136,8 @@ PALM 运行前应先做 smoke test，确认配置、driver、palmrun 和输出�
 | `type` | 默认气象输入类型，例如 ERA5。 |
 | `local_path` | 本地 WRF 输入数据目录。 |
 | `remote_path` | 远程 WRF 输入数据目录。 |
+| `radar_local_path` | 本地雷达数据目录。 |
+| `gis_local_path` | 本地 GIS 数据目录。 |
 | `palmpy_input_dir_remote` | 远程 PALMPY 输入目录。 |
 | `palmpy_input_dir_local` | 本地 PALMPY 输入目录。 |
 | `sources.base_dir` | 本地数据源根目录。 |
@@ -106,14 +148,51 @@ PALM 运行前应先做 smoke test，确认配置、driver、palmrun 和输出�
 推荐结构：
 
 ```text
-data/sources/
-├── radar/
-├── gis/
-├── wrf_input/
-├── building/
-├── terrain/
-└── landuse/
+data/
+├── sources/
+│   ├── radar/
+│   ├── wrf_input/
+│   ├── building/
+│   ├── terrain/
+│   └── landuse/
+└── gis/
 ```
+
+常见数据放置规则：
+
+- ERA5 或其它 WRF 输入数据放在 `data/sources/wrf_input/`。
+- 雷达 CSV、Little_r `obs` 文件或站点元数据放在 `data/sources/radar/`。
+- PALMPY 使用的建筑、地形、土地利用等 GIS 数据放在 `data/gis/` 或 `data/sources/building/`、`data/sources/terrain/`、`data/sources/landuse/`。
+- `data/` 是运行数据目录，默认不进入 Git。发布包也不包含真实 ERA5、雷达、GIS、WRF 输出或 PALM 输出。
+
+## ERA5 / CDS API
+
+WPAgent 的 ERA5 自动下载使用 Copernicus Climate Data Store 的 CDS API。第一次使用前需要用户自己注册 CDS 账号，并在本机配置 `.cdsapirc`。
+
+Windows 常见位置：
+
+```text
+C:\Users\<用户名>\.cdsapirc
+```
+
+Linux/macOS 常见位置：
+
+```text
+~/.cdsapirc
+```
+
+`.cdsapirc` 示例：
+
+```yaml
+url: https://cds.climate.copernicus.eu/api
+key: <你的 CDS API Key>
+```
+
+注意：
+
+- `.cdsapirc` 不属于 WPAgent 代码目录，也不要提交到 GitHub。
+- Python 环境需要安装 `cdsapi`。
+- 如果 ERA5 下载失败，先检查 CDS 账号、API Key、数据集授权、网络连接和磁盘空间。
 
 ## `web`
 
@@ -128,6 +207,21 @@ data/sources/
 | `max_results` | 返回结果数量。 |
 | `allowed_domains` | 限制允许访问的域名。 |
 | `blocked_domains` | 禁止访问的域名。 |
+
+当前推荐配置：
+
+```yaml
+web:
+  enabled: true
+  search_provider: tavily
+  search_api_key: "你的 Tavily API Key"
+  timeout_seconds: 30
+  max_results: 5
+  allowed_domains: []
+  blocked_domains: []
+```
+
+字段统一使用 `web.search_api_key`。也可以用环境变量 `TAVILY_API_KEY`。不要再在新配置中使用旧字段 `web.tavily_api_key`。
 
 Web 搜索适合查官方 namelist 文档、参数含义和错误信息。搜索结果不能直接替代当前版本的日志、配置校验和实际运行结果。
 

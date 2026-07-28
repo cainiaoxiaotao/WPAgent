@@ -46,6 +46,8 @@ def _parse_little_r_reports(path: Path) -> list[dict]:
             if not time_match:
                 i += 1
                 continue
+            station_match = re.search(r"STATION:\s*(.*?)\s+TIME:", header_line)
+            station_id = station_match.group(1).strip() if station_match else "CDWL"
             timestamp = datetime.strptime(time_match.group(1), "%Y-%m-%d_%H:%M:%S")
 
             # The writer places a second separator before the location line.
@@ -71,6 +73,7 @@ def _parse_little_r_reports(path: Path) -> list[dict]:
                     levels.append(lev)
 
             reports.append({
+                "station_id": station_id,
                 "lat": lat,
                 "lon": lon,
                 "elevation": elevation,
@@ -250,11 +253,6 @@ def _handle_prepare_radar_obsgrid(
             "error": f"无法解析 {obs_files[0].name} 中的任何报告",
         }, ensure_ascii=False)
 
-    # 从第一个报告获取站址
-    lat = station.get("lat", all_reports[0]["lat"])
-    lon = station.get("lon", all_reports[0]["lon"])
-    elevation = station.get("alt", all_reports[0]["elevation"])
-
     # Preserve report timestamps and apply QC independently to each profile.
     qc_stats = {"total": 0, "passed": 0, "rejected_speed_max": 0,
                  "rejected_speed_min": 0, "rejected_snr": 0}
@@ -284,33 +282,54 @@ def _handle_prepare_radar_obsgrid(
 
     detail(f"QC: {qc_stats['passed']}/{qc_stats['total']} 层通过")
 
-    pressure_interp_meta = None
+    pressure_interp_meta = {"stations": []}
     try:
         from app.data_sources.handlers.radar.pressure_interp import interp_pressure_at_station
-        heights = [
-            lev["height_msl"]
-            for report in valid_reports
-            for lev in report["levels"]
-        ]
-        pres_result, pressure_interp_meta = interp_pressure_at_station(
-            met_em_dir=met_em_dir,
-            domain=domain,
-            station_lat=lat,
-            station_lon=lon,
-            obs_heights_msl=heights,
-        )
-        if any(float(value) <= 0 for value in pres_result):
-            return json.dumps({
-                "status": "failed",
-                "error": "部分观测高度超出 met_em 垂直范围，无法得到有效气压",
-                "pressure_interp": pressure_interp_meta,
-            }, ensure_ascii=False)
-        p_idx = 0
+
+        reports_by_station: dict[tuple, list[dict]] = {}
         for report in valid_reports:
-            for lev in report["levels"]:
-                lev["pressure_hpa"] = float(pres_result[p_idx])
-                p_idx += 1
-        info(f"气压插值完成: {pressure_interp_meta.get('n_interpolated', 0)} 层")
+            key = (
+                report.get("station_id", "CDWL"),
+                round(float(report["lat"]), 6),
+                round(float(report["lon"]), 6),
+                round(float(report["elevation"]), 1),
+            )
+            reports_by_station.setdefault(key, []).append(report)
+
+        total_interpolated = 0
+        for (station_id, lat, lon, elevation), station_reports in reports_by_station.items():
+            heights = [
+                lev["height_msl"]
+                for report in station_reports
+                for lev in report["levels"]
+            ]
+            pres_result, station_interp_meta = interp_pressure_at_station(
+                met_em_dir=met_em_dir,
+                domain=domain,
+                station_lat=float(lat),
+                station_lon=float(lon),
+                obs_heights_msl=heights,
+            )
+            if any(float(value) <= 0 for value in pres_result):
+                return json.dumps({
+                    "status": "failed",
+                    "error": f"站点 {station_id} 部分观测高度超出 met_em 垂直范围，无法得到有效气压",
+                    "pressure_interp": station_interp_meta,
+                }, ensure_ascii=False)
+            p_idx = 0
+            for report in station_reports:
+                for lev in report["levels"]:
+                    lev["pressure_hpa"] = float(pres_result[p_idx])
+                    p_idx += 1
+            total_interpolated += station_interp_meta.get("n_interpolated", 0)
+            pressure_interp_meta["stations"].append({
+                "station_id": station_id,
+                **station_interp_meta,
+            })
+
+        pressure_interp_meta["n_stations"] = len(reports_by_station)
+        pressure_interp_meta["n_interpolated"] = total_interpolated
+        info(f"气压插值完成: {total_interpolated} 层, {len(reports_by_station)} 个站点")
     except Exception as e:
         return json.dumps({
             "status": "failed",

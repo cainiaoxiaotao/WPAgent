@@ -124,7 +124,7 @@ data/sources/landuse/
 给 WPAgent 提示词时可以使用相对路径，例如：
 
 ```text
-雷达 CSV 文件在 data/sources/radar/
+雷达 CSV 文件在 data/sources/radar/{station}/{date}/
 ```
 
 ## 远程目录和本地产物的关系

@@ -99,7 +99,7 @@ python main.py --resume --project-id proj_xxx --conversation-id conv_xxx
 WRF：
 
 ```text
-做成都区域的 WRF 模拟，2026 年 5 月 22 日 12:00 到 15:00（UTC），4 层嵌套 27-9-3-1km，中心点 30.54°N / 104.31°E，使用已有 ERA5 数据和 data/sources/radar/ 下的 CDWL 雷达数据。请完成规划、数据准备、配置、运行、收集、验证和报告。
+做成都区域的 WRF 模拟，2026 年 5 月 22 日 12:00 到 15:00（UTC），4 层嵌套 27-9-3-1km，中心点 30.54°N / 104.31°E，使用已有 ERA5 数据和 data/sources/radar/209-1/20260522/ 下的 CDWL 雷达数据。请完成规划、数据准备、配置、运行、收集、验证和报告。
 ```
 
 PALM：

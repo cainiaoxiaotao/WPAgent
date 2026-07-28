@@ -77,7 +77,7 @@ KeyError: 'intent'
 提示词：
 
 ```text
-请先列出并检查 data/sources/radar/ 下的文件，不要猜文件名。
+请先列出并检查 data/sources/radar/{station}/{date}/ 下的文件，不要猜文件名。
 ```
 
 ### 远程运行成功但本地没有结果

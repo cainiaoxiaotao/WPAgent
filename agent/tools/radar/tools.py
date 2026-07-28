@@ -26,7 +26,7 @@ REGISTER_RADAR_SCHEMA = {
     "properties": {
         "data_dir": {
             "type": "string",
-            "description": "CDWL 雷达 CSV 文件所在目录（如 E:/下载/radar_csv/209-1）",
+            "description": "CDWL 雷达 CSV 文件目录；可为单日目录 data/sources/radar_csv/{station}/{date}，也可为 radar_csv 根目录",
         },
         "station_lat": {
             "type": "number",
@@ -42,7 +42,7 @@ REGISTER_RADAR_SCHEMA = {
         },
         "copy_to_default": {
             "type": "boolean",
-            "description": "是否将数据复制到 data/sources/radar/ 默认目录（推荐，方便系统管理）",
+            "description": "是否将数据复制到 data/sources/radar_csv/{station}/{date}/ 默认结构（推荐，方便系统管理）",
         },
     },
     "required": ["data_dir"],
@@ -78,7 +78,9 @@ def _handle_register_radar_source(
             "error": f"目录不存在: {data_dir}",
         }, ensure_ascii=False)
 
-    csv_files = list(d.glob("*.csv"))
+    csv_files = sorted(d.glob("*.csv"))
+    if not csv_files:
+        csv_files = sorted(d.rglob("*.csv"))
     if not csv_files:
         return json.dumps({
             "status": "failed",
@@ -115,8 +117,8 @@ def _handle_register_radar_source(
         }, ensure_ascii=False)
 
     # 检查 data_dir 是否在默认目录下，处理 copy_to_default
-    root = Path(__file__).resolve().parents[2]
-    default_radar_dir = root / "data" / "sources" / "radar"
+    root = Path(__file__).resolve().parents[3]
+    default_radar_dir = root / "data" / "sources" / "radar_csv"
     resolved_data_dir = data_dir
 
     if copy_to_default:
@@ -124,10 +126,13 @@ def _handle_register_radar_source(
             import shutil
             default_radar_dir.mkdir(parents=True, exist_ok=True)
             for f in csv_files:
-                shutil.copy2(str(f), str(default_radar_dir))
+                station, date = _parse_station_date_from_name(f.name)
+                target_dir = default_radar_dir / station / date
+                target_dir.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(str(f), str(target_dir / f.name))
             resolved_data_dir = str(default_radar_dir)
             # 重扫 target dir 中的 CSV
-            csv_files = list(default_radar_dir.glob("*.csv"))
+            csv_files = sorted(default_radar_dir.rglob("*.csv"))
 
     # 注册到用户源列表（覆盖更新）
     from app.data_sources.registry import register_source, inspect_source
@@ -394,6 +399,15 @@ def _safe_float(v: str) -> float | None:
         return float(v.strip())
     except (ValueError, AttributeError):
         return None
+
+
+def _parse_station_date_from_name(filename: str) -> tuple[str, str]:
+    """从 CDWL 文件名解析站点和日期，失败时落到 unknown 目录。"""
+    match = re.search(r"RADAR_Z_RADR_I_(.*?)_(\d{8})\d{6}_", filename)
+    if not match:
+        return "unknown", "unknown_date"
+    station = re.sub(r"[^A-Za-z0-9_.-]+", "_", match.group(1)).strip("_")
+    return station or "unknown", match.group(2)
 
 
 def _parse_optional_datetime(value: str | None) -> datetime | None:

@@ -8,7 +8,7 @@
 
 如果你第一次使用 WPAgent，按下面顺序阅读：
 
-1. [Release Zip Quickstart](release-zip-quickstart.md)：如果你下载的是 zip 包，先按这个文档安装和启动。
+1. [发布包快速开始](release-zip-quickstart.md)：如果你下载的是 zip 包，先按这个文档安装和启动。
 2. [快速开始](quickstart.md)：确认项目能启动，并完成一次最短对话。
 3. [配置说明](configuration.md)：检查 LLM、SSH、WRF、PALM 和数据目录。
 4. [命令行使用](cli-usage.md)：学习如何新建、恢复和列出对话。

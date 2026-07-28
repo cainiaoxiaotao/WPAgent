@@ -19,6 +19,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -90,6 +91,20 @@ def _parse_metadata_line(line: str) -> dict:
         elif p.startswith("海拔:"):
             alt = _safe_float(p[3:])
     return {"lat": lat, "lon": lon, "alt": alt}
+
+
+def _parse_station_id(filename: str) -> str:
+    """从 CDWL 文件名提取站点 ID。"""
+    match = re.search(r"RADAR_Z_RADR_I_(.*?)_\d{14}_", filename)
+    if not match:
+        return "CDWL"
+    return match.group(1)
+
+
+def _safe_station_id(value: str) -> str:
+    """将站点 ID 规整为适合文件名的短字符串。"""
+    cleaned = re.sub(r"[^A-Za-z0-9_.-]+", "_", value).strip("_")
+    return cleaned or "CDWL"
 
 
 def _parse_iso_time(s: str) -> datetime | None:
@@ -183,11 +198,11 @@ class CdwlRadarHandler(DataSourceHandler):
 
         csv_files = sorted(src.glob("*.csv"))
         if not csv_files:
+            csv_files = sorted(src.rglob("*.csv"))
+        if not csv_files:
             return FetchResult.failed(message=f"目录下没有 CSV 文件: {data_dir}")
 
-        station_info: dict = {"lat": None, "lon": None, "alt": 0}
-        profiles: dict[datetime, list[dict]] = {}
-        file_count = 0
+        station_groups: dict[str, dict] = {}
         parse_errors = 0
 
         for csv_path in csv_files:
@@ -215,8 +230,18 @@ class CdwlRadarHandler(DataSourceHandler):
                 continue
 
             meta = _parse_metadata_line(",".join(rows[1]) if len(rows) > 1 else "")
-            if meta.get("lat") is not None and station_info["lat"] is None:
-                station_info = meta
+            station_id = _safe_station_id(_parse_station_id(csv_path.name))
+            group = station_groups.setdefault(
+                station_id,
+                {
+                    "station_id": station_id,
+                    "station": {"lat": None, "lon": None, "alt": 0},
+                    "profiles": {},
+                    "file_count": 0,
+                },
+            )
+            if meta.get("lat") is not None:
+                group["station"] = meta
 
             levels = []
             for row in rows[4:]:
@@ -244,65 +269,100 @@ class CdwlRadarHandler(DataSourceHandler):
                 })
 
             if levels:
-                profiles.setdefault(utc_ts.replace(tzinfo=None), []).extend(levels)
-                file_count += 1
+                group["profiles"].setdefault(utc_ts.replace(tzinfo=None), []).extend(levels)
+                group["file_count"] += 1
 
-        if not profiles:
+        station_groups = {
+            station_id: group
+            for station_id, group in station_groups.items()
+            if group["profiles"]
+        }
+
+        if not station_groups:
             return FetchResult.failed(
                 message=f"无法从 {len(csv_files)} 个 CSV 中解析到有效风场数据",
                 errors=[] if parse_errors == 0 else [f"{parse_errors} 个文件解析失败"],
             )
 
         # 用户参数覆盖站址
-        for key, pkey in [("lat", "station_lat"), ("lon", "station_lon"), ("alt", "station_alt")]:
-            val = params.get(pkey)
-            if isinstance(val, (int, float)):
-                station_info[key] = float(val)
+        if len(station_groups) == 1:
+            only_group = next(iter(station_groups.values()))
+            for key, pkey in [("lat", "station_lat"), ("lon", "station_lon"), ("alt", "station_alt")]:
+                val = params.get(pkey)
+                if isinstance(val, (int, float)):
+                    only_group["station"][key] = float(val)
 
-        if station_info["lat"] is None:
-            return FetchResult.failed(
-                message="无法确定站点经纬度，请在 params 中提供 station_lat/station_lon"
+        output_files: list[str] = []
+        station_meta: list[dict] = []
+        all_profile_times: list[datetime] = []
+        total_files_parsed = 0
+        total_profiles = 0
+        total_levels = 0
+
+        for station_id, group in sorted(station_groups.items()):
+            station_info = group["station"]
+            profiles = group["profiles"]
+            total_files_parsed += group["file_count"]
+
+            if station_info["lat"] is None or station_info["lon"] is None:
+                return FetchResult.failed(
+                    message=f"无法确定站点 {station_id} 经纬度，请检查 CSV 元数据或单站点调用时提供 station_lat/station_lon"
+                )
+
+            aggregated: dict[datetime, list[dict]] = {}
+            for ts, levs in profiles.items():
+                agg = _aggregate_levels(levs, station_info["alt"] or 0, height_interval, max_height_agl)
+                if agg:
+                    aggregated[ts] = agg
+
+            if not aggregated:
+                continue
+
+            first_ts = min(aggregated.keys())
+            obs_path = out / f"radar_{station_id}_{first_ts.strftime('%Y%m%d_%H%M%S')}.obs"
+            meta = write_little_r_file(
+                path=obs_path,
+                station_id=station_id,
+                lat=station_info["lat"],
+                lon=station_info["lon"],
+                elevation=station_info["alt"] or 0,
+                profiles=aggregated,
             )
+            output_files.append(str(obs_path))
+            all_profile_times.extend(aggregated.keys())
+            total_profiles += len(aggregated)
+            total_levels += meta.get("num_levels", 0)
+            station_meta.append({
+                "station_id": station_id,
+                "station": {
+                    "lat": station_info["lat"],
+                    "lon": station_info["lon"],
+                    "alt": station_info["alt"] or 0,
+                },
+                "files_parsed": group["file_count"],
+                "time_profiles": len(aggregated),
+                "profile_exchange_meta": meta,
+            })
 
-        # 聚合高度层并写入内部交换文件
-        station_id = "CDWL"
-        first_ts = min(profiles.keys())
-        obs_path = out / f"radar_{first_ts.strftime('%Y%m%d_%H%M%S')}.obs"
-
-        aggregated: dict[datetime, list[dict]] = {}
-        for ts, levs in profiles.items():
-            agg = _aggregate_levels(levs, station_info["alt"] or 0, height_interval, max_height_agl)
-            if agg:
-                aggregated[ts] = agg
-
-        if not aggregated:
+        if not output_files:
             return FetchResult.failed(message="高度聚合后无有效数据")
 
-        meta = write_little_r_file(
-            path=obs_path,
-            station_id=station_id,
-            lat=station_info["lat"],
-            lon=station_info["lon"],
-            elevation=station_info["alt"] or 0,
-            profiles=aggregated,
-        )
+        first_station = station_meta[0]["station"]
 
         meta_out = {
             "source": "cdwl",
             "data_dir": data_dir,
             "source_timezone": source_tz,
-            "station": {
-                "lat": station_info["lat"],
-                "lon": station_info["lon"],
-                "alt": station_info["alt"] or 0,
-            },
-            "files_parsed": file_count,
+            "station": first_station,
+            "stations": station_meta,
+            "station_count": len(station_meta),
+            "files_parsed": total_files_parsed,
             "files_failed": parse_errors,
             "total_csvs": len(csv_files),
-            "time_profiles": len(profiles),
+            "time_profiles": total_profiles,
             "time_range": {
-                "start": min(profiles.keys()).isoformat(),
-                "end": max(profiles.keys()).isoformat(),
+                "start": min(all_profile_times).isoformat(),
+                "end": max(all_profile_times).isoformat(),
                 "requested_start": t_start.isoformat() if t_start else None,
                 "requested_end": t_end.isoformat() if t_end else None,
             },
@@ -312,15 +372,18 @@ class CdwlRadarHandler(DataSourceHandler):
                 "height_reference": "MSL",
                 "conversion": "height_msl = height_agl + station_altitude",
             },
-            "output_files": [str(obs_path)],
-            "profile_exchange_meta": meta,
+            "output_files": output_files,
+            "profile_exchange_meta": station_meta[0]["profile_exchange_meta"],
         }
 
         meta_path = out / "radar_metadata.json"
         meta_path.write_text(json.dumps(meta_out, ensure_ascii=False, indent=2), encoding="utf-8")
 
         return FetchResult.succeeded(
-            message=f"CDWL 雷达已转换: {file_count} 个文件 → {len(aggregated)} 个时次风廓线",
-            files=[str(obs_path), str(meta_path)],
+            message=(
+                f"CDWL 雷达已转换: {total_files_parsed} 个文件、"
+                f"{len(station_meta)} 个站点 → {total_profiles} 个时次风廓线"
+            ),
+            files=[*output_files, str(meta_path)],
             data=meta_out,
         )

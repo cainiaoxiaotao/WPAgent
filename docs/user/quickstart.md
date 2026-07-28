@@ -20,12 +20,115 @@ cd D:\workspace_2026\20260518_WPAgent\code\V4
 确认这些内容已经配置：
 
 - `config/user_config.yaml` 存在。
-- `ai` 配置能访问 LLM API。
-- `server` 配置能通过 SSH 访问远程服务器。
+- `ai` 配置能访问 LLM API，包括 `provider`、`model`、`api_key`、`base_url`、`context_window`。
+- 如果需要 Web 搜索，`web.search_api_key` 已填写 Tavily API Key。
+- 如果需要自动下载 ERA5，本机已经配置 Copernicus CDS 的 `.cdsapirc`。
+- `server.ssh_alias` 能通过普通终端直接连接远程服务器。
 - `wrf`、`palm`、`data` 路径根据实际环境设置。
-- 本地输入数据放在 `data/sources/` 下，例如雷达数据放在 `data/sources/radar/`。
+- 本地输入数据放在 `data/sources/` 下，例如雷达数据放在 `data/sources/radar/`，GIS 数据放在 `data/gis/`。
 
 不要把真实 API Key、token 或密码写入文档、截图和公开日志。
+
+## 最小配置文件
+
+复制模板：
+
+```powershell
+copy config\user_config.yaml.example config\user_config.yaml
+```
+
+然后至少填写：
+
+```yaml
+ai:
+  provider: openai
+  model: gpt-4.1
+  api_key: "你的 LLM API Key"
+  base_url: "你的 LLM API 地址"
+  context_window: 128000
+
+web:
+  enabled: true
+  search_provider: tavily
+  search_api_key: "你的 Tavily API Key"
+
+server:
+  ssh_alias: wrf-server
+  project_root: /home/user/wpagent-project
+  allowed_paths:
+    - /home/user/wpagent-project
+
+wrf:
+  wps_dir: /home/user/Build_WRF/WPS
+  wrf_run_dir: /home/user/Build_WRF/WRF/test/em_real
+  wps_geog_dir: /home/user/Build_WRF/WPS_GEOG
+
+data:
+  local_path: data/sources/wrf_input
+  radar_local_path: data/sources/radar
+  gis_local_path: data/gis
+```
+
+字段含义见 [配置说明](configuration.md)。
+
+## ERA5 账号配置
+
+WPAgent 的 ERA5 下载使用 Copernicus Climate Data Store 的 CDS API。第一次使用前需要：
+
+1. 注册并登录 Copernicus CDS。
+2. 在 CDS 个人页面找到 API URL 和 Key。
+3. 在本机用户目录创建 `.cdsapirc`。
+
+Windows 常见位置：
+
+```text
+C:\Users\<用户名>\.cdsapirc
+```
+
+Linux/macOS 常见位置：
+
+```text
+~/.cdsapirc
+```
+
+`.cdsapirc` 示例：
+
+```yaml
+url: https://cds.climate.copernicus.eu/api
+key: <你的 CDS API Key>
+```
+
+不要把 `.cdsapirc` 提交到 GitHub。
+
+## SSH 配置
+
+WPAgent 优先使用 `server.ssh_alias` 建立 SSH 长连接。请先确认普通终端里能连接：
+
+```powershell
+ssh wrf-server
+```
+
+`wrf-server` 对应本机 SSH 配置文件中的 `Host`。Windows 通常是：
+
+```text
+C:\Users\<用户名>\.ssh\config
+```
+
+Linux/macOS 通常是：
+
+```text
+~/.ssh/config
+```
+
+示例：
+
+```sshconfig
+Host wrf-server
+  HostName 10.0.0.1
+  User your_user
+  Port 22
+  IdentityFile ~/.ssh/id_ed25519
+```
 
 ## 第一次启动
 
@@ -156,13 +259,13 @@ LLM API 连接失败
 用户提供相对路径时，默认相对于 `code/V4`。例如：
 
 ```text
-data/sources/radar/
+data/sources/radar/209-1/20260522/
 ```
 
 实际对应：
 
 ```text
-D:\workspace_2026\20260518_WPAgent\code\V4\data\sources\radar\
+D:\workspace_2026\20260518_WPAgent\code\V4\data\sources\radar\209-1\20260522\
 ```
 
 ## 下一步

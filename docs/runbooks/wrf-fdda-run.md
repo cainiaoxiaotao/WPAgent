@@ -16,7 +16,7 @@
 ## 推荐提示词
 
 ```text
-继续当前 SimulationCase，使用 CDWL 激光雷达数据进行 WRF FDDA 同化。雷达 CSV 在 data/sources/radar/。请先检查雷达文件、时间覆盖和列名，转换为 WRF 可用观测文件，再生成包含 FDDA 设置的 namelist，运行 WPS/WRF，下载结果并验证同化是否实际生效。
+继续当前 SimulationCase，使用 CDWL 激光雷达数据进行 WRF FDDA 同化。雷达 CSV 在 data/sources/radar_csv/{station}/{date}/。请先检查雷达文件、时间覆盖和列名，转换为 WRF 可用观测文件，再生成包含 FDDA 设置的 namelist，运行 WPS/WRF，下载结果并验证同化是否实际生效。
 ```
 
 ## 应加载 Skill

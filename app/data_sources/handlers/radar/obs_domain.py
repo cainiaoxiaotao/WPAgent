@@ -90,7 +90,7 @@ def write_obs_domain(
     output.parent.mkdir(parents=True, exist_ok=True)
     lines: list[str] = []
     for report in sorted(reports, key=lambda item: item["timestamp"]):
-        lines.extend(_format_profiler_report(report, station_id))
+        lines.extend(_format_profiler_report(report, str(report.get("station_id") or station_id)))
     output.write_text("\n".join(lines) + "\n", encoding="ascii")
 
     validation = validate_obs_domain(output)
@@ -105,6 +105,14 @@ def write_obs_domain(
             "lon": float(reports[0]["lon"]),
             "elevation_m": float(reports[0]["elevation"]),
         },
+        "station_count": len({
+            (
+                str(report.get("station_id") or station_id),
+                round(float(report["lat"]), 6),
+                round(float(report["lon"]), 6),
+            )
+            for report in reports
+        }),
     })
     return validation
 

@@ -1,6 +1,6 @@
 {
   "source": "cdwl",
-  "data_dir": "data/sources/radar",
+  "data_dir": "data/sources/radar_csv/209-1/20260522",
   "station": {
     "lat": 30.540155,
     "lon": 104.314474,

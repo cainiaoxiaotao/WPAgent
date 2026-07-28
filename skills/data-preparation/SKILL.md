@@ -58,7 +58,7 @@ tool_groups:
 
 3. **检查已有数据**
    - 先检查当前 `SimulationCase` 已登记的 `Artifact`。
-   - 再检查公共数据目录，例如 `data/sources/wrf_input/`、`data/sources/radar/`、`data/sources/terrain/`、`data/sources/landuse/`。
+   - 再检查公共数据目录，例如 `data/sources/wrf_input/`、`data/sources/radar_csv/`、`data/sources/terrain/`、`data/sources/landuse/`。
    - 再检查远程目录是否已有可复用数据。
    - 如果数据已经满足当前需求，应复用并登记，不要重复下载或重复转换。
 

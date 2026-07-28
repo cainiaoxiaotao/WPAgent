@@ -2,7 +2,7 @@
 
 设计：
   - SearchProvider(ABC) — 抽象基类
-  - TavilySearchProvider — Tavily API（需安装 tavily 包）
+  - TavilySearchProvider — Tavily API（通过 requests 调用 HTTP API）
   - HttpSearchProvider — 通用 HTTP 搜索 API（可对接 Serper/Bing/自定义端点）
 
 API Key 优先级：
