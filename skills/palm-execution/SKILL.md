@@ -20,6 +20,10 @@ tool_groups:
 
 palm-namelist-validation 通过后，palm-job-monitoring 之前。
 
+对 WRF 驱动 PALM 的任务，PALM 执行前必须已经完成 WRF4PALM。也就是说，`input_artifact_ids` 中必须包含由 `run_wrf4palm` 生成并通过有效值检查的 `palm_dynamic_driver` Artifact。没有这个 Artifact 时，不能启动 `run_palm`，应返回 [palm-driver-generation](../palm-driver-generation/SKILL.md) 和 [wrf4palm-workflow](../wrf4palm-workflow/SKILL.md) 补做 dynamic driver。
+
+执行前必须再次对照 [PALM driver 与网格契约](../palm-driver-generation/references/palm-driver-contract.md)。如果 namelist、static driver 或 dynamic driver 中任何一个缺失、不一致或未验收，不得启动 PALM。
+
 ## 执行流程
 
 1. **确认校验通过**：核实 namelist validation artifact 已通过
@@ -31,9 +35,12 @@ palm-namelist-validation 通过后，palm-job-monitoring 之前。
    - smoke test 必须创建新的 `palm_namelist` ConfigVersion，并保留正式长时段 namelist 的父子关系。smoke test 成功后，如果用户目标需要长时段结果，必须再创建或激活正式长时段配置运行，不能把 smoke test 当成最终模拟成果。
 4. **准备运行目录**：
    - 选择已通过验收的 static driver 和 dynamic driver `Artifact`
+   - dynamic driver 必须来自 WRF4PALM 标准工具链，或来自用户明确指定且已验收的既有 WRF4PALM Artifact；不得用普通 wrfout、临时 NetCDF、安装目录文件或旧运行残留文件替代
    - `run_palm` 自动创建 `JOBS/{software_run_id}` 独立目录，并按 PALM I/O 规则暂存 `{software_run_id}_p3d`、`_static`、`_dynamic`
    - namelist 选择 `rrtmg` 时，工具自动绑定服务器配置中的 `_rlw` 和 `_rsw` 公共输入
    - 工具在启动前检查 namelist 与两个 driver 的网格、分辨率、垂直层数、时间覆盖、核心变量有效值以及 `psolver`/MPI 分解约束
+   - `run_palm` 会自动探测远程核心数并按当前网格测算最优处理器布局（`-X npex -Y npey`，网格分解约束内尽可能多用核心）。`mpi_ranks_override` 仅用于显式限制本次运行的进程数上限，例如 smoke test 用 `1` 做链路快速验证；正式长时段运行除非必要不得传 `1`，应使用自动测算结果。
+   - static driver 的 `x/y` 维度必须等于 namelist `nx+1/ny+1`；dynamic driver 必须采用同一水平维度和分辨率
    - 生成 `SoftwareRun` 标识并记录运行目录、输入产物和尝试次数
 5. **提交作业**：使用 `run_palm` 通过服务器标准 `palmrun` 入口提交作业，并通过 `input_artifact_ids` 绑定本次实际使用的 static driver 和 dynamic driver
    - `run_palm` 会根据 `config/user_config.yaml` 中的 `palm.home` 读取 `${palm.home}/.palm.config.{identifier}`，并暂存到本次 `JOBS/{software_run_id}/.palm.config.{identifier}`，使本次运行目录自包含
@@ -58,6 +65,7 @@ palm-namelist-validation 通过后，palm-job-monitoring 之前。
 - `input_artifact_ids` 必须同时绑定本次实际使用的 `palm_static_driver` 和 `palm_dynamic_driver`；不得引用安装目录或只凭文件名猜测
 - `palm_dynamic_driver` 必须已经通过有效值和物理范围检查。关键大气变量全为 `_FillValue`、`-9999`、mask，或出现极端风速、极端位温、异常水汽时，不能启动 PALM，应回到 `wrf4palm-workflow` 重新生成 dynamic driver。不要重用已经被 `palm-output-validation` 判定为不合格的历史 dynamic driver Artifact
 - 启动前若发现 `poisfft` 与 `nx+1` 奇偶性不匹配，或 `multigrid` 与当前 MPI 分解不匹配，应回到 `palm-namelist-generation` 调整，不要直接提交作业
+- 若 `multigrid` 分解校验失败，先查看 `run_palm` 返回的自动测算布局与错误原因；网格和 driver 一致时不要为并行分解修改 `nx/ny`（会破坏 driver 契约）。`mpi_ranks_override=1` 仅限 smoke test 或网格过小的场景，正式运行应确认自动测算布局后再提交。
 - 如果修复了 static/dynamic driver 文件，必须用 `publish_artifact` 发布新的 driver Artifact；发布时传入 `remote_target_path`，目标路径放在远程 SimulationCase 目录下，使新 Artifact 同时具备 `local_file` 和 `remote_file`
 - PALM 进程结束但没有非空 NetCDF 输出时仍是失败，不得仅凭提交成功或存在旧输出标记 `SoftwareRun=completed`
 - 不得用 `ssh_execute` 直接调用 PALM 二进制或自行改名输入；直接运行会绕过服务器的 MPI、RRTMG、I/O 映射和输出归档配置

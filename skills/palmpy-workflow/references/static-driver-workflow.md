@@ -7,11 +7,12 @@
 - `SimulationCase` 中已明确 PALM 目标区域、网格分辨率和模拟范围。
 - data-preparation 已准备或确认地形、土地利用、建筑物等 GIS 数据。
 - 远程 PALMPY 环境已通过 `check_palm_env(scope="palmpy")` 或等价检查。
+- 已读取 [PALM driver 与网格契约](../../palm-driver-generation/references/palm-driver-contract.md)，并明确 PALM namelist 的 `nx/ny` 是最大索引，static driver 的 `x/y` 维度应为 `nx+1/ny+1`。
 
 ## 工具
 
 - `query_knowledge("palm/palmpy_config")`：查询 PALMPY 参数说明、默认值和典型配置。
-- `clip_raster(target_crs="auto_utm")`：在本地裁剪并真正重投影 DEM、土地利用栅格。
+- `clip_raster(target_crs="auto_utm")`：在本地裁剪并真正重投影 DEM、土地利用栅格；如果需要 PALM 精确网格，可使用 `target_bounds`、`target_width`、`target_height` 强制输出尺寸。
 - `reproject_vector(target_crs="auto_utm")`：在本地重投影建筑物等矢量数据。
 - `generate_palmpy_config`：生成 palmpy.ini。
 - `validate_palm_config`：校验配置及空间契约，通过后自动激活该 ConfigVersion。
@@ -23,14 +24,16 @@
 
 1. 查询 PALMPY 参数知识，不凭训练数据猜参数。
 2. 确认 terrain、landuse、building 数据是否已存在；缺数据时回到 `data-preparation`。
-3. 所有空间处理必须在本地完成。对 DEM 使用 `clip_raster(target_crs="auto_utm", resampling="bilinear")`，对土地利用分类栅格使用 `resampling="nearest"`，对建筑物使用 shapefile 文件组；若需要重投影，使用 `reproject_vector(target_crs="auto_utm", output_format="shapefile")`。
+3. 所有空间处理必须在本地完成。对 DEM 使用 `clip_raster(target_crs="auto_utm", resampling="bilinear")`，对土地利用分类栅格使用 `resampling="nearest"`，对建筑物使用 shapefile 文件组；若需要重投影，使用 `reproject_vector(target_crs="auto_utm", output_format="shapefile")`。DEM、土地利用和建筑必须使用同一目标 PALM 域契约；不要让 PALMPY 在远程运行时再临时决定投影或范围。
 4. 检查每个工具返回的 `target_crs`。全部输入必须相同，而且必须是当地米制投影；成都通常得到 `EPSG:32648`，北京通常得到 `EPSG:32650`，但不得写死地区编号。
-5. 使用 `generate_palmpy_config` 生成配置。`params_json` 只能使用工具 Schema 中的规范字段，不能把 `palmpy.ini` 的 `casename`、`mapdialect`、`dhm`、`bb`、`xlen`、`xmin` 等原始字段直接传入。必须提供中心经纬度、PALM 网格参数及启用要素对应的处理后本地文件路径；建筑路径必须指向 `.shp` 主文件，不要传 `.geojson`；不要手工计算 UTM、`input_crs_epsg`、`xlen/ylen` 或 `xmin/ymin`。
-6. 使用 `validate_palm_config(config_version_id=...)`。工具会校验配置结构、CRS、覆盖范围、分辨率和域尺寸；通过后自动将该 ConfigVersion 激活，失败则标记为 rejected。
+5. 使用 `generate_palmpy_config` 生成配置。`params_json` 只能使用工具 Schema 中的规范字段，不能把 `palmpy.ini` 的 `casename`、`mapdialect`、`dhm`、`bb`、`xlen`、`xmin` 等原始字段直接传入。必须提供中心经纬度、PALM 网格参数及启用要素对应的处理后本地文件路径；建筑路径必须指向 `.shp` 主文件，不要传 `.geojson`；不要手工计算 UTM、`input_crs_epsg`、`xlen/ylen` 或 `xmin/ymin`。该工具会按当前 PALM 域契约自动把 DEM 和 landuse 对齐到 `nx+1` × `ny+1` 的精确栅格，后续应使用工具返回和 ConfigVersion 记录中的 `aligned_inputs`，不要继续用旧的裁剪结果反复微调 bbox。
+6. 使用 `validate_palm_config(config_version_id=...)`。工具会校验配置结构、CRS、覆盖范围、分辨率和域尺寸；通过后自动将该 ConfigVersion 激活，失败则标记为 rejected。若校验指出 `xlen/ylen` 与 `(nx+1)*dx/(ny+1)*dy` 不一致，或输入栅格尺寸、投影、覆盖不一致，必须创建新的子 ConfigVersion 修复，不得直接运行 PALMPY。
 7. 只有上一步成功后，才可使用 `upload_palm_data(config_version_id=同一版本)`。上传工具从 ConfigVersion 读取文件清单和独立远程目录，逐项核对文件名与大小；保存返回的 `palm_data_upload` Artifact ID。
 8. 使用 `run_palmpy(input_artifact_ids=[上传 Artifact ID])` 执行。不要省略该绑定，也不要传其它 ConfigVersion 的上传产物。
 9. 读取本次 `palmpy.log`，记录 PALMPY 输出的 `origin_z` 或 `Topo shifted down by (origin_z)` 数值。只要 static driver 使用真实地形，该值就是后续 WRF4PALM 的 `palm_z_origin`，不得在 dynamic driver 阶段重新估计或默认为 0。
 10. 只有独立 SoftwareRun 目录中的预期 static driver 存在、非空且 NetCDF 可读，并通过 static driver 质量检查时，才可接受运行成功。安装目录中的旧文件不能作为成功证据。
+
+11. 如果 PALMPY 报 `operands could not be broadcast together`、`shape mismatch`、`100×100 vs 101×101` 等错误，优先判定为 static 输入网格契约或 PALMPY 栅格化边界问题。处理顺序为：读取 `palmpy.log` → 检查 `palmpy.ini` 的 `xlen/ylen/xres/yres` → 检查 DEM/landuse/building 输入投影和覆盖 → 创建新 ConfigVersion 或重新准备输入。只有这些都正确且仍复现，才在用户确认后把 PALMPY 源码补丁作为临时实验修复。
 
 ## Static Driver 质量检查
 
@@ -42,6 +45,7 @@
 - 若 static driver 中存在 `pavement_type=0`，必须同时具备 PALM 可读取的 `pavement_pars`。否则 PALM 会在运行阶段报 `DRV0018`。
 - 若 PALMPY 进程退出码为 0，`zt` 和建筑变量正常，但验收只因 `surface_fraction is all zero or empty` 失败，说明当前土地利用 mapdialect 未能映射本地地类。此时不需要继续重复重跑 PALMPY，也不要询问用户选择方案；`run_palmpy` 会执行受限自动后处理，补齐 `surface_fraction`、`vegetation_type` 和建筑格点 `pavement_type` 后重新验收。验收通过后才能登记 static driver Artifact。
 - static driver 的网格、投影、`nx/ny/dx/dy` 和 `origin_z` 共同构成 PALM 静态域契约，后续 dynamic driver 和 PALM namelist 必须沿用，不得各自重新设定。
+- static driver 的 `x/y` 维度必须等于 PALM namelist 预期的 `nx+1/ny+1`。如果建筑栅格化后比 DEM 或土地利用少一格，不得进入 WRF4PALM 或 PALM namelist 阶段。
 
 ## 注意事项
 

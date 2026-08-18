@@ -50,7 +50,7 @@ PALM 失败或质量门不通过
 - driver 与 namelist 网格不一致：回到 `palm-driver-generation` 或 `palm-namelist-generation`。
 - dynamic driver 能打开但 PALM 报输入无效，或检查发现关键大气变量全为 `_FillValue` / `-9999`：回到 `wrf4palm-workflow`，优先核对 static driver 日志中的 `origin_z` 是否正确传入 `palm_z_origin`，再检查中心点、投影、网格和 WRF 覆盖范围。
 - `PAC0071`、`poisfft`、`number of gridpoints along x must be even`：`psolver='poisfft'` 要求 `nx+1` 为偶数，回到 `palm-namelist-generation` 调整 `nx` 或求解器。若保留当前 static/dynamic driver 网格，优先重新调用 `generate_palm_namelist` 并设置 `palm_psolver='multigrid'`，不要原地改旧 ConfigVersion。
-- `PAC0239`、`multigrid`、`non-uniform number of gridpoints`：当前 MPI 分解与网格点数不兼容。优先调整 `nx/ny` 或 MPI 核数；小规模调试可先用单核验证流程，但正式运行需重新形成一致资源配置。
+- `PAC0239`、`multigrid`、`non-uniform number of gridpoints`，或 `parallel_contract` 报 `multigrid with current palm.mpi_ranks`：当前 MPI 分解与网格点数不兼容。如果 static/dynamic driver 和 namelist 网格已经一致，不要优先修改 `nx/ny`，因为这会破坏 driver 契约；小规模调试优先重新调用 `run_palm` 并设置 `mpi_ranks_override=1`，只覆盖本次运行。正式长时段运行再根据目标资源重新规划 MPI 与网格。
 - `more than one surface type` 或地表类型冲突：static driver 的 vegetation/pavement/water 出现重叠，回到 `palmpy-workflow` 修复土地利用映射或 surface_fraction。
 - static/dynamic driver 修复后不得覆盖旧 Artifact，也不得绕过 `run_palm` 直接执行 `palmrun`；应使用 `publish_artifact` 发布新的 driver Artifact，并传入远程 case 目录下的 `remote_target_path`，再用新 Artifact ID 调用 `run_palm`。
 - `DRV0018`、`pavement_type=0`、`pavement_pars`：这是 static driver 地表参数不完整，不是 namelist 普通参数缺失。必须回到 `palmpy-workflow` 或 static driver 产物修复；不要在 `palm_p3d` 中添加 `pavement_pars`、`pavement_type`、`pavement_heat_capacity`。

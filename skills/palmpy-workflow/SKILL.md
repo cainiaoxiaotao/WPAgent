@@ -16,6 +16,7 @@ PALM 的 static driver 生成后端。基于 `SimulationCase` 配置和地理数
 ## 分文件
 
 - 需要准备 PALMPY GIS 数据、生成 palmpy.ini、运行 PALMPY 或处理 static driver 时，读取 [PALMPY static driver 流程](references/static-driver-workflow.md)。
+- 任何涉及 `nx/ny/dx/dy`、`100×100` 或 `101×101`、static/dynamic driver 对齐的问题，同时读取 [PALM driver 与网格契约](../palm-driver-generation/references/palm-driver-contract.md)。
 
 ## 进入条件
 
@@ -51,6 +52,7 @@ PALM 的 static driver 生成后端。基于 `SimulationCase` 配置和地理数
 - `palmpy.ini`、GIS 路径、配置版本和运行记录必须由上述标准工具管理；不得使用 `ssh_execute` 或临时脚本手写配置、替代校验或绕过上传顺序
 - 每个 ConfigVersion 的 GIS 输入和每个 SoftwareRun 的输出使用独立远程目录；不得把共享 PALMPY 安装目录或共享 `PALM_INPUT` 目录登记为本次产物
 - DEM、土地利用和建筑输入必须使用不同文件名；即使本地处理结果同名，也要由配置工具映射为不同角色文件名
+- PALMPY 失败时先判断输入契约、配置契约和远程 Python 依赖；确认这些都正确后，才把第三方源码补丁作为用户确认后的临时修复，不要把补丁作为标准工作流。
 
 ## 生命周期路由
 

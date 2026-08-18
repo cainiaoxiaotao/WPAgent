@@ -38,7 +38,7 @@ tool_groups:
 
 1. 当前 `RuntimeContext` 指向正确的 `SimulationCase` 和 `visualization-and-reporting` WorkflowStep。
 2. 当前案例存在已验证的输出 Artifact，例如 `wrf_output` 或 `palm_output`。
-3. 输出验证步骤的 L1/L2/L3 已完成；如果用户要求专项验证，还要确认 L4 状态。
+3. 输出验证步骤的 L1/L2 基础验证已完成；如果用户或下游流程要求 L3/L4，还要确认对应状态并在报告中保留限制。
 4. 图表和报告目标来自 `SimulationCase.objective`、`metadata.success_criteria` 或用户当前明确要求。
 
 ## 强制规则

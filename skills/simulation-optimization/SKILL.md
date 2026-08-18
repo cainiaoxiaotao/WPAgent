@@ -28,6 +28,8 @@ tool_groups:
 
 本 Skill 只负责“优化闭环”，不替代配置生成、软件执行、结果收集、固定验证或失败恢复。需要修改配置、运行软件、收集输出、验证结果或处理失败时，必须通过 `load_skill` 加载对应业务 Skill。
 
+WRF Candidate 若只修改物理、同化或数值参数，可在加载 WRF 配置能力后使用 `apply_changes` 形成候选参数。若工具返回 `requires_regeneration`，说明候选涉及 domain／投影结构，当前参数没有被原地应用；必须加载 `wrf-namelist-generation`，以当前有效 ConfigVersion 为父版本重新生成成对的 WPS／WRF 配置，并重新校验。若返回 `rejected`，不得绕过工具直接改文件。
+
 优化闭环统一采用：
 
 ```text

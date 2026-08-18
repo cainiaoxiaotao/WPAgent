@@ -52,7 +52,8 @@
 ```text
 确认用户要融合雷达数据
 → 本地调用 register_radar_source 注册雷达数据源
-→ 本地调用 convert_radar_to_obs 转换雷达 CSV / PPI 为 little_r .obs
+→ 先跨当前案例、当前对话、当前项目和其它项目查找可复用 radar_obs / little_r .obs
+→ 若没有可复用 .obs，再本地调用 convert_radar_to_obs 转换雷达 CSV / PPI 为 little_r .obs
 → 生成启用 obs nudging 的 namelist.input
 → 校验 namelist 和 FDDA 数据条件
 → 调用 run_wrf(mode="real")
@@ -90,13 +91,19 @@
 在 data-preparation 阶段完成：
 
 1. 确认雷达原始数据路径存在，不能杜撰路径。
-2. 使用 `register_radar_source` 登记数据源、站点经纬度、高度、扫描类型和数据目录。工具实现见 [agent/tools/radar/tools.py](../../../agent/tools/radar/tools.py)。
-3. 使用 `convert_radar_to_obs` 将原始 CSV / PPI 转换为 little_r `.obs`。工具实现见 [agent/tools/radar/tools.py](../../../agent/tools/radar/tools.py)。
-4. 检查 `.obs` 覆盖时间是否满足用户要求。
-5. 检查观测高度、风速、风向或 u/v 分量是否足够支撑目标同化。
-6. 将 `.obs`、metadata、时间覆盖、站点信息登记为当前 `SimulationCase` 的 Artifact。
+2. 使用 `register_radar_source` 登记数据源并读取全部站点清单、位置、文件数量和源时间范围。工具实现见 [agent/tools/radar/tools.py](../../../agent/tools/radar/tools.py)。
+3. 按当前案例的实际空间范围、已确认 UTC 时段和用户明确站点选择筛选站点。多站点根目录不得默认选择第一个子目录，也不得从历史案例指定“主站点”。
+4. 调用 `convert_radar_to_obs` 前，先查找已有可复用 `radar_obs` / `.obs` Artifact。查找顺序为当前 `SimulationCase`、当前 `Conversation` 的其它案例、当前 `Project` 的其它对话、其它 `Project`。只有原始数据源、站点集合、UTC 时间覆盖、空间覆盖、转换参数和同化用途均满足当前需求时，才能复用；复用后必须关联为当前 `SimulationCase` Artifact。不能复用 `OBS_DOMAIN*`，它依赖本次 WRF 网格和本次 `met_em`。
+5. 找不到可复用 `.obs` 时，使用 `convert_radar_to_obs` 将筛选后的原始 CSV / PPI 转换为 little_r `.obs`。多站点输入使用 `station_ids`、`domain_bbox`、`source_timezone` 和 UTC `time_start/time_end`。工具实现见 [agent/tools/radar/tools.py](../../../agent/tools/radar/tools.py)。
+6. 检查整体及各站点 `.obs` 覆盖时间是否满足用户要求。
+7. 检查观测高度、风速、风向或 u/v 分量是否足够支撑目标同化。
+8. 将 `.obs`、metadata、时间覆盖、站点信息登记为当前 `SimulationCase` 的 Artifact。
 
-`convert_radar_to_obs` 是 FDDA 数据准备的门控工具。只有当它返回 `status="ok"` 且 `coverage.ok=true` 时，才能认为 `.obs` 已满足当前案例要求。公共目录、历史运行或其他案例下已有的 `radar_*.obs` 不能自动替代本次转换产物；它们最多只能用于诊断。若转换失败或覆盖不足，当前步骤保持 blocked，并转入 `recovery-management`。
+`convert_radar_to_obs` 是没有可复用 `.obs` 时的 FDDA 数据准备门控工具。只有当它返回 `status="ok"` 且 `coverage.ok=true` 时，才能认为新生成的 `.obs` 已满足当前案例要求。公共目录、历史运行或其他案例下已有的 `radar_*.obs` 不能自动替代本次转换产物；只有完成复用核对并登记到当前案例后，历史 `.obs` 才能作为当前 FDDA 输入。若转换失败或覆盖不足，当前步骤保持 blocked，并转入 `recovery-management`。
+
+雷达文件名时区只用于把观测时间转换到 WRF 使用的 UTC，不得据此改变用户
+给出的模拟时间。用户时区未确认时应先澄清；spin-up 未经用户确认时不得扩展
+模拟时段或触发额外 ERA5 下载。
 
 雷达数据准备必须在本地完成。除非用户明确要求上传原始雷达文件，否则不要把原始 CSV、转换脚本或中间处理代码上传到远程服务器。
 
@@ -113,55 +120,55 @@ data-preparation 完成时，必须能回答：
 
 在 [wrf-namelist-generation/SKILL.md](../../wrf-namelist-generation/SKILL.md) 阶段完成。FDDA 参数参考 [knowledge/namelist/fdda.md](../../../knowledge/namelist/fdda.md)。
 
-1. 选择同化 domain。雷达/CDWL 风廓线通常作用于最内层或目标精细网格，例如 d04；不要默认对所有 domain 启用。
-2. 设置 `obs_nudge_opt`。例如只同化 d04：
+1. 根据当前案例实际 domain 设计选择同化 domain。雷达/CDWL 风廓线通常作用于目标精细网格；不要从历史案例推断 domain 数量，也不要默认对所有 domain 启用。
+2. 设置 `obs_nudge_opt`。数组长度必须等于当前案例实际 `max_dom`，只在已确认的目标 domain 上设置为 1：
 
 ```text
-obs_nudge_opt = 0, 0, 0, 1
+obs_nudge_opt = {按当前 domain 顺序生成；目标 domain 为 1，其余为 0}
 ```
 
 3. 设置同化时段：
 
 ```text
-fdda_start = 0.0, 0.0, 0.0, 0.0
-fdda_end   = 0.0, 0.0, 0.0, {assimilation_end_minutes}
+fdda_start = {每个 domain 的同化开始分钟；数组长度等于 max_dom}
+fdda_end   = {每个 domain 的同化结束分钟；数组长度等于 max_dom}
 ```
 
-`fdda_start` 和 `fdda_end` 的单位都是分钟。若模拟从 06:00 UTC 开始，
-同化到 15:00 UTC，则目标 domain 的 `fdda_end` 为 `540.0`，不能写成
-`9.0` 或 `32400.0`。
+`fdda_start` 和 `fdda_end` 的单位都是分钟。目标 domain 的结束值应按
+“已确认同化结束 UTC 时刻减去已确认模拟起始 UTC 时刻”的总分钟数计算，
+不能写成小时数或秒数。
 
 4. 对雷达风场，默认 nudging 风，不默认 nudging 温度和水汽：
 
 ```text
-obs_nudge_wind = 0, 0, 0, 1
-obs_coef_wind  = 0.0, 0.0, 0.0, 0.0006
-obs_nudge_temp = 0, 0, 0, 0
-obs_nudge_mois = 0, 0, 0, 0
+obs_nudge_wind = {目标 domain 为 1，其余为 0}
+obs_coef_wind  = {目标 domain 使用有依据的系数，其余为 0}
+obs_nudge_temp = {只有当前观测包含温度且任务明确需要时才启用}
+obs_nudge_mois = {只有当前观测包含水汽且任务明确需要时才启用}
 ```
 
 5. 设置影响半径和时间窗口：
 
 ```text
-obs_rinxy  = 0.0, 0.0, 0.0, {evidence_based_radius_km}
+obs_rinxy  = {每个 domain 的有依据影响半径；未启用 domain 为 0}
 obs_rinsig = 0.1
-obs_twindo = 0.0, 0.0, 0.0, 0.5
-obs_ionf   = 2, 2, 2, 2
-max_obs    = 150000
+obs_twindo = {每个 domain 的时间半窗口，单位小时}
+obs_ionf   = {每个 domain 的 nudging 计算频率}
+max_obs    = {依据当前观测数量和目标 WRF 版本确定}
 ```
 
 `obs_twindo` 的单位是小时，表示观测生效时间窗的半宽；30 分钟必须写为
 `0.5`，不能写为 `30.0`。标记为逐 domain 的参数必须显式提供
-`max_dom` 个值，即使只在 d04 启用，也不要依赖 WRF 对缺失数组项的默认值或继承行为。
-`obs_rinxy` 必须依据雷达代表性和 domain 尺度确定，不能把成都某次案例的
-`300 km` 当成通用默认值。`obs_rinsig` 是单值，而且官方详细指南指出当前
+`max_dom` 个值，即使只在一个目标 domain 启用，也不要依赖 WRF 对缺失数组项的默认值或继承行为。
+`obs_rinxy` 必须依据当前雷达代表性和 domain 尺度确定，不能把任何历史案例值
+当成通用默认值。`obs_rinsig` 是单值，而且官方详细指南指出当前
 WRF 实现不使用它，不得通过调整它声称改变了垂直同化范围。
 
 6. 设置 `&time_control` 中的观测输入检查参数。参数名必须与单位一致：
 
 ```text
-auxinput11_interval_s = {check_interval_seconds}, {check_interval_seconds}, {check_interval_seconds}, {check_interval_seconds}
-auxinput11_end_h      = {assimilation_end_hours}, {assimilation_end_hours}, {assimilation_end_hours}, {assimilation_end_hours}
+auxinput11_interval_s = {将 check_interval_seconds 按 max_dom 显式展开}
+auxinput11_end_h      = {将每个 domain 的 assimilation_end_hours 按 max_dom 显式展开}
 ```
 
 不得把 `1800` 秒写成 `auxinput11_interval = 1800`。如果选择不带单位后缀的

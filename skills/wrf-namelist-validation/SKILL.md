@@ -27,6 +27,7 @@ tool_groups:
    - domain 合理性校验：子域不得贴边，d01 不得出现与区域任务不匹配的超大跨度。
    - domain 空间校验：读取 `SimulationCase.metadata.domain_requirement`，确定性复算目标 domain 的真实中心和覆盖范围；中心偏移或覆盖不足属于 error，不能仅凭 WPS／WRF 两个文件参数一致而通过。
    - 物理方案兼容性校验：方案组合是否冲突。
+   - 陆面输入兼容性：Noah 等陆面方案要求正的 `num_metgrid_soil_levels`；`fractional_seaice=1` 只能与 Noah LSM（`sf_surface_physics=2`）组合。
    - 数据一致性校验：环境快照中的强迫数据间隔、软件版本和数据路径是否匹配。
    - 运行期依赖校验：`ghg_input` 等参数是否会触发额外 WRF 运行目录依赖；普通短时天气模拟应显式 `ghg_input=0`。
    - FDDA 校验：如果用户要求雷达融合或 `obs_nudge_opt` 启用，检查目标 domain、变量开关和系数、观测覆盖，以及以下硬规则：
@@ -61,6 +62,7 @@ tool_groups:
 - `max_dom > 1` 时必须存在结构化 `SimulationCase.metadata.domain_requirement`；缺失即为 error，不能退回只检查子域是否越界的旧逻辑。
 - warning 不影响运行但应记录，便于后续诊断。
 - namelist 校验是 WPS 前的配置 gate。WPS 完成后，`run_wrf` 还会在 `real.exe` 前执行真实 `met_em` 数据 gate。
+- `num_metgrid_levels` 和 `num_metgrid_soil_levels` 的最终值必须来自当前 WPS-only 运行返回的真实 `met_em_metadata`，不能用环境预检估算值替代。
 - `run_wrf` 会在 `geogrid.exe` 成功后读取目标 `geo_em.d0*.nc` 的真实坐标，再执行第二道空间门禁。该门禁失败时不得继续 ungrib、metgrid 或 WRF。
 - 雷达 FDDA 场景中，WPS 前没有 `OBS_DOMAIN*` 是正常的；但必须已经有可追踪的雷达 `.obs`，并确认 `run_wrf` 会在 WPS 后、real.exe 前生成 `OBS_DOMAIN*`。
 - warning 不能覆盖硬约束。只要目标分辨率、目标时段、FDDA、后续 PALM/WRF4PALM 需求不满足，就不能进入 wrf-execution。

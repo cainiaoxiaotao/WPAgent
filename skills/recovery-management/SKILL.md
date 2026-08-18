@@ -21,6 +21,7 @@ tool_groups:
   - knowledge
   - file_control
   - simulation_control
+  - execution
 ---
 
 ## 职责
@@ -41,6 +42,7 @@ tool_groups:
 | WRF 诊断后需要受控重试、回退步骤或限制 attempt | [WRF 重试](references/wrf-retry.md) | 判断是否允许重试，回到合适 WorkflowStep |
 | PALM `run_palm`、`check_palm_job`、RUN_CONTROL、PALM 日志或 PALM 输出验证失败 | [PALM 恢复](references/palm-recovery.md) | 收集 PALM 日志、driver、namelist 和验证报告，定位原因 |
 | PALM 诊断后需要受控重试、回退步骤或限制 attempt | [PALM 重试](references/palm-retry.md) | 判断是否允许重试，回到合适 WorkflowStep |
+| PALMPY static driver 失败、建筑/地形/土地利用尺寸不一致、`shape mismatch`、`100×100 vs 101×101` | [PALM driver 与网格契约](../palm-driver-generation/references/palm-driver-contract.md) 和 [PALMPY static driver 流程](../palmpy-workflow/references/static-driver-workflow.md) | 先查输入契约、配置契约和环境依赖，再判断是否为 PALMPY 软件 bug |
 | namelist 校验失败 | 回到对应 namelist generation Skill | 修复配置，不跳过校验 |
 | 数据缺失、时间覆盖不足、雷达/ERA5/driver 输入不满足 | 加载 `data-preparation` | 补齐数据或停止反馈缺失项 |
 | 远程连接、上传、下载、目录或权限异常 | 先按本 Skill 判定失败类型，再用远程工具诊断 | 不猜测 host、username、ssh_alias，不手工替代标准流程 |
@@ -51,7 +53,7 @@ tool_groups:
 
 1. 业务工具返回 `status=failed`、`status=error`、`status=rejected`，或返回内容说明阶段失败时，下一步必须先按本 Skill 路由，不要自由发挥。只读查询、列表、搜索、路径定位和文件检查失败不自动进入恢复，也不修改业务生命周期；先从 Artifact 和生命周期记录重新取证。
 2. 如果工具结果包含 `recommended_next_skill`、`runtime_next_step_hint` 或类似下一步提示，必须优先执行该路由；若提示不是本 Skill，但属于失败恢复场景，应先加载本 Skill 统一判断。
-3. 专用工具失败后，不得直接用 `ssh_execute` 或 `execute_python` 手工替代完整标准流程；只能用于读取日志、检查目录、确认文件或受控清理。
+3. 专用工具失败后，不得直接用 `ssh_execute` 手工替代完整标准流程；`ssh_execute` 只能用于读取日志、检查目录、确认文件或受控清理。`execute_python` 可用于失败数据修复、格式转换和诊断分析，但不得替代软件执行类标准工具，持久文件必须通过 `publish_artifact` 登记。
 4. 用户硬约束未满足时，不能返回 succeeded，也不能说“完成”。必须说明未满足项、证据和下一步恢复方案。
 5. 降级方案只能作为建议提出，不能自动执行。包括关闭 FDDA、缩短时间、降低分辨率、跳过 domain、把完整 WRF 改成 WPS-only。
 6. 每次失败恢复都要保留失败证据：`SoftwareRun`、`WorkflowStep`、配置、日志、关键 artifact 和修复建议。
@@ -59,6 +61,7 @@ tool_groups:
 8. 需要更新生命周期状态时，先读取 [统一生命周期操作](../lifecycle-management/references/lifecycle-operations.md)，按保守原则更新原有记录。
 9. 雷达 FDDA 场景中，`convert_radar_to_obs` 失败或 `coverage.ok=false` 时，不得使用历史 `radar_*.obs` 顶替本次产物；必须回到 `data-preparation` 修复转换或向用户说明数据不足。
 10. WRF 正常结束且 wrfout 已生成时，FDDA 证据不足记为 `unconfirmed`，不得把它解释为零摄入，也不得把 SoftwareRun 误判为 failed；只有日志明确给出观测计数时才能判断摄入数量。FM-35 PROFILER 中 `QC=129` 表示地球相对风，不是坏数据。
+11. PALMPY 或 WRF4PALM 失败时，先检查本次 ConfigVersion、Artifact 和 SoftwareRun 的输入契约。只有确认输入、配置和运行环境都正确，且错误位于第三方软件内部时，才可提出修改远程第三方源码；执行前必须说明这是临时实验补丁，并获得用户确认。
 
 ## 输出要求
 

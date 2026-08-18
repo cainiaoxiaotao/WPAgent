@@ -22,8 +22,10 @@
 - 变量不是全 NaN、全零或明显损坏。
 - rsl 日志中没有未处理的 FATAL、CFL 爆炸或异常终止。
 - 输出文件属于当前 `SoftwareRun` 的归档目录，不能来自旧远程目录或其它 `SimulationCase`。
+- 远程检查的 `expected_files` 必须由目标时段、各 domain 的 `history_interval` 和预期 domain 数计算；不能使用检查当下已经存在的文件数倒推预期。
 
 L1 不通过时，不继续 L2/L3，加载 `recovery-management` 进行恢复路由。
+L1 通过后必须立即执行 L2；L1 结果不能作为标准验证完成结论。
 
 ## 用户需求覆盖 Gate
 
@@ -46,6 +48,7 @@ L1 不通过时，不继续 L2/L3，加载 `recovery-management` 进行恢复路
 
 - `project_id`、`conversation_id`、`simulation_case_id`、`software_run_id` 一致。
 - 本地归档目录来自当前 `collect_wrf_outputs`。
+- 工具参数中的文件路径必须取自 Artifact `locations[].path`，这是本地文件系统路径。Artifact API URL 和 `content_urls` 只供前端读取，不能作为 `local_file`。
 - 远程来源目录来自当前 `SoftwareRun`。
 - `wrfout`、`rsl.*`、`namelist.input` 的时间戳和路径不应指向旧运行。
 - Artifact 已登记，并能追溯到当前 `WorkflowStep` 或 `SoftwareRun`。
@@ -68,6 +71,8 @@ L1 不通过时，不继续 L2/L3，加载 `recovery-management` 进行恢复路
 
 目标是判断结果是否违反基本物理常识。
 
+L2 的最小代表样本为目标时段的初始、中间和末时刻；跨昼夜模拟还必须同时包含昼间与夜间。对每个样本分别调用 `validate_output(level=2)` 并保留 Artifact。任何样本为 `implausible` 时，不得用其它时刻的通过结果覆盖。
+
 常见检查：
 
 - T2：区域和季节允许范围内，通常不应出现极端非物理值。
@@ -77,6 +82,8 @@ L1 不通过时，不继续 L2/L3，加载 `recovery-management` 进行恢复路
 - 三维场：温度、湿度、风场垂直廓线不应出现大面积 NaN 或突变。
 
 L2 可返回 plausible / questionable / implausible。`implausible` 阻断后续流程；`questionable` 需要记录并视用户目标判断是否继续。
+
+L2 通过后，L1/L2 基础验证闭环成立。先查询当前 `SimulationCase` 已登记的 ERA5、雷达或其它参考数据 Artifact；已有数据应复用并继续执行 L3，缺少时记录限制。对于 WRF→PALM 或用户明确要求交叉验证的任务，再回到 `data-preparation` 补齐必要参考数据。
 
 ## L3：交叉验证
 
@@ -93,6 +100,13 @@ WRF vs ERA5 时，不应只比较表面场。若目标包含风场或边界层�
 - surface_temperature
 - surface_wind
 - wind_profiles
+
+时间输入必须来自用户目标时段，而不是任意抽取一个输出文件：
+
+- 使用 `params_json.local_files` 传入目标 domain 在目标时段内的全部 wrfout 文件。
+- 如果 `local_file` 传入目录，该目录必须只包含本次需要验证的目标时段输出，工具会按 `domain` 选择并合并 wrfout。
+- 不得默认使用排序后的第一个 wrfout 代表完整目标时段。
+- 工具负责将 WRF 与 ERA5 分别按真实时间索引配对，并把 ERA5 插值到 WRF 覆盖范围后再计算区域统计量。
 
 ### 尺度一致性 Gate
 
@@ -115,6 +129,14 @@ L3 的结论必须区分“模拟结果错误”和“验证方法不成立”�
 
 缺少参考数据时，记录缺失原因并回到 data-preparation，不要声称已完成完整 L3。
 
+## 标准验证闭环
+
+- WRF 独立模拟的基础闭环固定要求 L1、L2。
+- L1、L2 必须分别由 `validate_output` 生成 `passed=true` 的验证 Artifact，文字总结或人工浏览文件不能替代通过证据。
+- L1 通过后继续 L2；L2 通过后，验证步骤允许完成并切换到下一 WorkflowStep。
+- L3 是扩展交叉验证。已有参考数据时应继续执行并形成 Artifact，但其失败、数据不足或尺度不匹配只记录为警告，除非用户成功标准或后续任务明确要求 L3 通过。
+- L4 是用户自定义验证；只有被用户原始要求或下游门控列为硬性条件时，才阻止 SimulationCase 完成。
+
 ## L4：用户自定义验证
 
 目标是覆盖用户提出的任务特定验证，不把 WPAgent 限死在固定的 L1/L2/L3 框架里。
@@ -127,7 +149,7 @@ L3 的结论必须区分“模拟结果错误”和“验证方法不成立”�
 
 执行要求：
 
-- L4 不替代 L1/L2/L3。除非用户明确只要求专项检查，否则必须先完成基础验证。
+- L4 不替代 L1/L2 基础验证。L3 和 L4 的强制性由用户原始要求与下游门控决定。
 - 先写清楚 `validation_goal`、所需变量、空间范围、时间范围、参考数据和判定标准。
 - 优先使用已下载到本地的当前 `SoftwareRun` 输出 Artifact，不得混用旧案例或旧运行目录。
 - 如果需要额外参考数据，应先确认数据是否已登记为 Artifact；缺失时将当前步骤设为 `blocked`，并说明需要回到 data-preparation 补齐什么。
@@ -159,5 +181,5 @@ WRF 输出用于 WRF4PALM 前，必须至少完成：
 
 - 验证通过：WRF 独立模拟进入 `simulation-optimization`；WRF→PALM 中间结果进入 `palm-driver-generation`。
 - 验证失败：记录失败 gate、变量、文件路径和建议诊断方向。
-- 参考数据不足：进入 data-preparation，而不是跳过 L3。
+- 参考数据不足：独立 WRF 模拟记录 L3 限制；若用户或下游流程要求 L3，再进入 data-preparation 补齐。
 - L4 缺少证据：将当前 `WorkflowStep` 设为 `blocked`，不要用文字报告冒充完成。

@@ -50,7 +50,11 @@ Project
   "target_area": "用户关心区域",
   "simulation_domain": "计算区域或待定",
   "target_time": "用户关心时段",
-  "simulation_time": "含 spin-up 的运行时段或待定",
+  "target_timezone": "已确认的用户时区或待确认",
+  "simulation_time": "已确认的实际运行时段；未确认 spin-up 时与 target_time 相同",
+  "source_timezones": {},
+  "parameter_provenance": {},
+  "assumptions": [],
   "known_constraints": [],
   "hard_constraints": [],
   "success_criteria": [],
@@ -61,6 +65,11 @@ Project
 ```
 
 如果信息不足，应把缺失项写入 `missing_required_info`，并参考 [追问策略](clarification-policy.md) 追问。
+
+`metadata` 中的关键参数必须区分来源。用户明确值写为 `user_explicit`，当前数据
+检查结果写为 `verified_data`，当前案例计算结果写为 `derived`，历史经验和模板
+建议写为 `proposed`。`proposed` 参数不得进入 `hard_constraints`，也不得在用户
+确认前改变模拟时段、区域、站点集合或计算规模。
 
 ## 硬约束记录
 

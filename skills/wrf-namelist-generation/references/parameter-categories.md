@@ -29,3 +29,10 @@
 | `bdy_control` | 边界控制和 nested 设置 | 由真实数据模式、domain 数量和目标版本决定。 |
 
 用户未指定物理参数，不代表参数可以随意填写。LLM 应选择兼容方案并记录依据；影响用户目标且没有可靠依据的值，应先查证或向用户说明。
+
+## 垂直层参数边界
+
+- `num_metgrid_levels` 表示 `met_em` 输入气象场提供的垂直层数，必须与当前 `met_em` 的真实维度一致。
+- `e_vert` 表示 WRF 模式自身的 eta 垂直层数，由目标顶压、近地层加密和垂直分辨率设计决定。
+- 两者属于不同坐标和不同阶段，不存在 `e_vert <= num_metgrid_levels` 的约束；合法配置中 `e_vert` 可以大于 `num_metgrid_levels`。
+- 发现 `num_metgrid_levels` 与 `met_em` 不一致时，只修正前者。不得仅为匹配输入层数而降低 `e_vert`，也不得把 `e_vert` 的值复制给 `num_metgrid_levels`。

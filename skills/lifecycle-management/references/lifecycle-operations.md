@@ -10,6 +10,7 @@ LLM 负责需要理解用户语义的判断：阶段是否真正开始、用户�
 
 - 创建工作流时，步骤初始状态通常为 `pending`。
 - 更新当前步骤时，使用 `update_workflow_step_status`，并提供具体的 `status_reason`。
+- `workflow_step_id` 只能使用当前 RuntimeContext 或 `list_workflow_steps` 返回的现有 ID；不得根据步骤标题拼接或猜测 `step_wps_prep` 一类 ID。找不到目标步骤时先查询，不执行状态更新。
 - `SimulationCase` 的 `planning`、`ready`、`running` 与 `blocked` 由代码根据 WorkflowStep 保守同步；LLM 可在语义明确时通过 `update_workflow_step_status` 的案例状态参数更新总状态。
 - 不要因为所有步骤都完成就自动把 SimulationCase 设为 `completed`；只有用户原始要求已满足时，后续再进行案例完成判断。
 - 取消任务时，仅将 SimulationCase 设为 `cancelled`；当前 WorkflowStep 保持取消发生时的真实状态。

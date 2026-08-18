@@ -7,7 +7,7 @@
 以下任一情况触发 WRF 恢复：
 
 - `run_wrf`、`check_wrf_job`、`real.exe` 或 `wrf.exe` 报告失败。
-- `wrf-output-validation` 的 L1/L2/L3 gate 不通过。
+- `wrf-output-validation` 的 L1/L2 基础 gate 不通过，或 L3 扩展验证异常需要诊断。
 - rsl 日志出现 FATAL、CFL、NaN、Inf 或持续异常信号。
 - 输出文件缺失、时间范围不足、domain 缺失或不满足用户硬约束。
 - `check_requirement` 表明用户需求未满足。
@@ -20,6 +20,8 @@
 
 修改 `namelist.input` 前必须先给出证据来源。新增或修改参数必须来自以下至少一种来源：本地官方模板、已读取的成功案例、知识库条目、NCAR 官方文档或 `wrf-model/WRF` 官方仓库。只有错误日志中出现某个字段名，不等于可以直接把该字段写入 namelist。
 
+使用 `apply_changes` 修复参数时必须按工具状态继续：`applied` 表示普通参数候选可以进入后续保存与校验；`requires_regeneration` 表示 domain／投影结构需要加载 `wrf-namelist-generation` 并创建新的完整 ConfigVersion，不能继续原地修改；`rejected` 表示触及用户约束或环境绑定，必须先核对用户要求。三种状态都不能跳过 namelist 校验。
+
 `nproc_x`、`nproc_y`、`comm_start`、`nest_pes_x`、`nest_pes_y` 等 MPI／嵌套通信参数默认归运行层处理，不得凭推理手动写入。若确需修改，必须先查到目标 WRF 版本的官方依据或当前服务器成功案例，并说明该参数为什么对本次运行是必要的。
 
 同一 `WorkflowStep` 下 WRF real 模式连续失败后，不允许继续凭猜测修改 namelist 并重跑。继续重试前必须先满足以下条件：
@@ -28,6 +30,8 @@
 - 已用 `diagnose_rsl_log`、`search_knowledge` 或 `web_search` / `fetch_webpage` 查证错误含义。
 - 如果要新增或修改 namelist 参数，必须说明参数来源、适用 WRF 版本和为什么本次需要它。
 - 如果无法给出证据，停止重试，把当前 `WorkflowStep` 标记为 `blocked`，向用户报告阻塞原因和下一步需要的人工信息。
+
+知识库 topic 不确定时先调用 `search_knowledge`，再使用搜索结果中的准确 topic 调用 `query_knowledge`。不要把完整错误描述、自然语言问题或经验标题直接作为 topic。
 
 ## 证据收集
 
@@ -67,6 +71,12 @@
 - geogrid 失败：检查地理数据路径、domain 范围和格式。
 - ungrib 失败：检查 GRIB 数据、VTable 和时间覆盖。
 - real.exe 失败：检查 met_em、namelist 时间、垂直层和输入路径一致性。
+- real.exe 报告输入垂直层数与 `num_metgrid_levels` 不一致：以当前 `met_em` 的真实维度为证据，只修正 `num_metgrid_levels`，保留有效 WPS 输出和 `e_vert`。`e_vert` 是 WRF eta 层数，可以大于 `num_metgrid_levels`，不得将两者强行设成相同或要求前者小于后者。修复必须保存为新的 WRF ConfigVersion；已有 WPS ConfigVersion 可以复用。
+- `ERROR while reading namelist`：`Maybe here?` 只表示解析器发现错误的
+  附近位置，不代表参数不受支持。先用 `diagnose_rsl_log` 取得原始错误，再查
+  目标 WRF Registry／README 的参数类型和单位。若是 FDDA 配置，加载
+  `wrf-namelist-generation` 并读取其 FDDA 规则，创建新的 ConfigVersion，
+  通过校验后才能重跑；不得删除用户要求的 FDDA 参数来绕过解析错误。
 - wrf.exe 失败：检查 CFL、MPI、内存、磁盘、物理方案和 FDDA 输入。
 - NetCDF / HDF5 错误：检查 io_form、库环境和输出文件完整性。
 - 输出异常：回到 `wrf-output-validation` 提供的失败 gate 和变量。

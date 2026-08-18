@@ -7,6 +7,7 @@
 - WRF `SoftwareRun` 已完成，wrfout 已收集为 `Artifact`。
 - WRF 输出已通过 `wrf-output-validation` 的关键门控。
 - PALM 目标区域和模拟时间在 WRF 输出覆盖范围内。
+- 已读取 [PALM driver 与网格契约](../../palm-driver-generation/references/palm-driver-contract.md)。若需要真实地形或建筑，优先使用已验收 static driver 的域契约和 `origin_z`；没有 static driver 时只能使用明确记录的临时高度基准，并在 static driver 完成后复核。
 
 ## 工具
 
@@ -17,11 +18,11 @@
 
 ## 流程
 
-1. 用 `list_wrf_outputs_for_wrf4palm` 扫描当前 Conversation 中的候选 WRF 输出，记录返回的 `source_simulation_case_id`、`software_run_id` 和 `artifact_id`。
+1. 用 `list_wrf_outputs_for_wrf4palm` 查询候选 WRF 输出。上游不在当前 Conversation 时，传入它的 `source_project_id`、`source_conversation_id` 和 `source_simulation_case_id`。记录工具返回的完整来源作用域、`software_run_id` 和 `artifact_id`。用户已提供全部 ID 时直接查询指定来源，不要扫描所有项目目录。
 2. 保持 Runtime 当前指针指向 PALM SimulationCase。读取上游产物不是切换业务案例，不要调用 `set_runtime_context` 指向 WRF 案例。
-3. 确认哪一个 WRF 域覆盖 PALM 区域。一次转换只允许一个域；优先选覆盖目标区域且分辨率最高的域。用 `prepare_wrf4palm_data(wrf_simulation_case_id=..., wrf_software_run_id=..., wrf_domain="d04")` 准备输入；无法提前确定时可用 `auto`，工具会选择现有输出中编号最大的最内层域。工具优先使用仍存在的远程 Artifact；远程目录已清理时，从本地 Artifact 回传 wrfout，并在当前 PALM 案例登记新的 `wrf4palm_input` Artifact。后续必须把这个工具返回的 `artifact_id` 作为 `run_wrf4palm(input_artifact_ids=[...])` 的输入，不要因为输入路径表现为目录就改找旧 dynamic driver。
+3. 确认哪一个 WRF 域覆盖 PALM 区域。一次转换只允许一个域；优先选覆盖目标区域且分辨率最高的域。用 `prepare_wrf4palm_data(wrf_project_id=..., wrf_conversation_id=..., wrf_simulation_case_id=..., wrf_software_run_id=..., wrf_artifact_id=..., wrf_domain="d04")` 准备输入；无法提前确定时可用 `auto`，工具会选择现有输出中编号最大的最内层域。工具会验证 Artifact 确实属于指定 SoftwareRun，优先使用仍存在的远程位置；远程目录已清理时，从本地 Artifact 回传 wrfout，并在当前 PALM 案例登记带完整来源链的 `wrf4palm_input` Artifact。后续必须把这个工具返回的 `artifact_id` 作为 `run_wrf4palm(input_artifact_ids=[...])` 的输入，不要因为输入路径表现为目录就改找旧 dynamic driver。
 4. 生成 WRF4PALM 配置，`wrf_output_path` 固定使用 `./wrf_output/`。`palm_nx/palm_ny` 表示 PALM 最大网格索引，工具会把 WRF4PALM 的网格点数推导为 `palm_nx+1`、`palm_ny+1`。`center_lat`、`center_lon`、`palm_nx`、`palm_ny`、`palm_dx_m`、`palm_dy_m`、`palm_proj` 必须来自已验收的 PALM static driver 或同一 PALM 域契约，不得重新估计，不得四舍五入。比如 SimulationCase 写明中心为 `30.54/104.31`，就不能写成 `30.5/104.3`。
-5. `palm_z_origin` 必须来自 PALMPY static driver 日志中的 `origin_z` / `Topo shifted down by (origin_z)`。修复或复制 static driver 时应继承原 PALMPY 日志中的 `origin_z`，不要用 `zt` 某个网格点的值替代。只有明确使用平坦地形且 PALMPY 未发生地形下移时，才允许为 0。
+5. `palm_z_origin` 必须来自 PALMPY static driver 日志中的 `origin_z` / `Topo shifted down by (origin_z)`。修复或复制 static driver 时应继承原 PALMPY 日志中的 `origin_z`，不要用 `zt` 某个网格点的值替代。如果 static driver 尚未生成，优先使用 `prepare_wrf4palm_data` 返回的 `recommended_palm_z_origin` 作为临时高度基准，并在输出 metadata 中标记为 `temporary_origin_z`。只有明确使用平坦地形且 PALMPY 未发生地形下移时，才允许为 0。
 6. `wrf4palm_geostrophic` 优先使用 `z`。只有已有成功案例、日志或文档能证明压力坐标方案更适合当前场景时，才改为 `p`。
 7. 用 `validate_palm_config` 校验并激活配置。
 8. 用 `run_wrf4palm(input_artifact_ids=[wrf4palm_input Artifact ID])` 执行 dynamic driver 生成。
@@ -48,3 +49,4 @@
 - WRF4PALM 的输出质量受 WRF 质量限制；不要把 WRF 验证失败的问题推迟到 PALM 相关 `WorkflowStep`。
 - WRF4PALM 安装目录、旧 dynamic 文件和其它 SoftwareRun 的文件都不能作为本次成功依据。
 - 执行失败时加载 `recovery-management`，读取本次 SoftwareRun 的 `wrf4palm.log`；不得直接在安装目录手改配置后宣称修复。
+- 如果 static driver 尚未验收而任务又要求真实地形或建筑，优先回到 [palmpy-workflow](../../palmpy-workflow/SKILL.md) 完成 static driver；不要为了推进流程而提前生成生产 dynamic driver。

@@ -12,6 +12,8 @@ tool_groups:
 
 校验 PALM namelist 与 driver `Artifact` 是否满足网格、时间、输出和物理一致性要求，是 PALM 运行前的严格 gate。
 
+本 Skill 必须读取 [PALM driver 与网格契约](../palm-driver-generation/references/palm-driver-contract.md)。`validate_palm_config` 通过只说明配置文件本身可接受；PALM 执行前还必须确认 static driver、dynamic driver 和 namelist 三者契约一致。
+
 ## 进入条件
 
 palm-namelist-generation 完成后，palm-execution 之前。
@@ -22,6 +24,7 @@ palm-namelist-generation 完成后，palm-execution 之前。
 2. **执行校验**：
    - namelist 格式校验
    - 网格一致性（driver 与 namelist 的网格数、分辨率匹配）
+   - PALM 官方索引一致性：namelist `nx/ny` 对应 driver `x/y = nx+1/ny+1`
    - 时间覆盖一致性（driver 时间范围覆盖模拟周期）
    - dynamic driver 的垂直层数和初始化变量完整性
    - 辐射方案依赖检查；`rrtmg` 必须具备 `_rlw`、`_rsw` 公共输入
@@ -41,6 +44,7 @@ palm-namelist-generation 完成后，palm-execution 之前。
 - 禁止跳过校验直接运行 PALM
 - driver `Artifact` 与 namelist 的网格不一致是典型的运行时崩溃原因
 - `validate_palm_config` 通过只表示配置版本自身可解析；`run_palm` 还会执行配置与实际 driver 的最终联合校验，联合校验失败时不得绕过
+- 若 static driver 与 dynamic driver 不一致，或任一 driver 与 namelist 不一致，不能通过手工复制、改名或路径替换绕过；必须回到对应 driver 或 namelist 生成阶段创建新版本。
 
 ## 生命周期路由
 

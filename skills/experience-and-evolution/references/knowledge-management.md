@@ -16,6 +16,7 @@
 
 - 已知 topic 时，优先用 `query_knowledge`。
 - 不确定 topic 或需要搜索关键词时，用 `search_knowledge`。
+- `query_knowledge` 的 `topic` 必须使用知识索引中的准确相对主题；自然语言问题和完整文档标题应先交给 `search_knowledge`，不能直接作为 topic。
 - 需要浏览知识库索引时，用 `list_knowledge`。
 - 查询用户导入内容时，用 `list_user_knowledge`。
 

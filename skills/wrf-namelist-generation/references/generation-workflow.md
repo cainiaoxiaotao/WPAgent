@@ -10,6 +10,17 @@
 2. 使用 `search_knowledge` 查找同区域、同数据源、同嵌套结构、同物理目标或同 FDDA 模式的成功案例。成功案例用于提供已验证组合，不能覆盖本次用户约束。
 3. 按 [资料查找与 Web 补偿](source-retrieval.md) 查证目标版本中的参数名称、参数维度和方案兼容性。
 4. 默认模板用于建立文件结构；`all-options` 和 `examples.namelist` 只用于查找候选参数，禁止整份复制到最终配置。
+5. 资料读取必须遵循 [恢复与去重规则](resume-and-dedup.md)。如果当前阶段已经具备生成条件，立即停止资料查找并进入配置生成。
+
+## 2.1．资料读取停止条件
+
+资料基线不是越多越好。达到以下条件后，必须停止读取模板、经验和知识库：
+
+- WPS 阶段：用户约束、目标版本、模板文件、domain 计算结果、地理数据路径和输入数据时间范围已经确认。
+- WRF 阶段：active WPS ConfigVersion、WPS-only SoftwareRun、`num_metgrid_levels`、`num_metgrid_soil_levels`、domain 尺寸、FDDA obs 文件和目标模板已经确认。
+- 修复阶段：校验报告已经指出具体错误字段，并且本轮只需要修复这些字段。
+
+停止条件满足后，下一步只能是生成完整配置文本、调用 `save_namelist_config`，或加载下一阶段 Skill。不得继续以“谨慎”“再确认”“读取同类经验”为理由调用读取工具。
 
 ## 3．第一阶段：生成 WPS 配置
 
@@ -33,6 +44,8 @@
 7. 普通短时天气模拟在 `&physics` 中显式写入 `ghg_input = 0`，避免 WRF 4.4+ 默认读取逐时变温室气体文件。只有气候情景任务或明确成功案例要求时才使用 `ghg_input = 1`，并注明需要运行目录中的 `CAMtr_volume_mixing_ratio`。
 8. 不得把运行目录缺文件错误修成无依据参数；例如 `CAMtr_volume_mixing_ratio` 缺失时，不要添加 `cam_abs_dim1`、`cam_abs_dim2`。
 9. 调用 `save_namelist_config(wrf_content=..., parent_wps_config_version_id=...)` 保存完整 `namelist.input`。
+
+恢复运行时，如果日志或上下文已经明确记录 `num_metgrid_levels=38`、`num_metgrid_soil_levels=4` 等 met_em 元数据，不要再次读取 `met_em` 头部。直接用这些已确认事实生成 `namelist.input`。
 
 ## 5．生成前自检
 

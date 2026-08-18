@@ -7,9 +7,8 @@
 ### grid_fdda = 1 — 格点分析 nudging
 每个格点向时间插值的分析场松弛。适合**粗分辨率**（如 d01/d02）。
 
-```
-grid_fdda = 1, 0, 0, 0   仅 d01
-```
+`grid_fdda` 是逐 domain 数组。数组长度等于当前 `max_dom`；只在当前案例
+确认需要分析 nudging 的 domain 上设为 1，其余为 0。
 
 - 需 `real.exe` 生成 `wrffdda_d01` 文件（由 `grid_fdda=1` 触发）
 - 低频分析时建议 **不要在边界层内对温度做 3D nudging**
@@ -19,11 +18,8 @@ grid_fdda = 1, 0, 0, 0   仅 d01
 ### grid_fdda = 2 — 谱 nudging
 仅对选定的**大尺度波数**做 nudging。适合长模拟，补偿低频侧边界误差。
 
-```
-grid_fdda = 2, 0, 0, 0
-xwavenum  = 3
-ywavenum  = 3
-```
+`grid_fdda=2` 只写入当前案例确认使用谱 nudging 的 domain。`xwavenum` 和
+`ywavenum` 必须依据当前 domain 尺度计算，不能复制历史案例值。
 
 - 约束条件：`(domain size) / (wavenumber) ≈ 1000 km`
 - 只 nudging u, v, theta, geopotential（不包含 q）
@@ -32,9 +28,8 @@ ywavenum  = 3
 ### obs_nudge_opt = 1 — 观测 nudging（重点）
 每个格点根据影响半径和时间窗口内的观测差异做加权平均松弛。适合**精细化网格 + 非定时观测**（如雷达、探空）。
 
-```
-obs_nudge_opt = 0, 0, 0, 1   仅 d04
-```
+`obs_nudge_opt` 是逐 domain 数组。数组长度等于当前 `max_dom`；只在当前
+观测覆盖且已确认的目标 domain 上设为 1。
 
 ## obs_nudge_opt 关键参数
 
@@ -42,10 +37,10 @@ obs_nudge_opt = 0, 0, 0, 1   仅 d04
 
 | 参数 | 描述 | 推荐值 |
 |------|------|--------|
-| `obs_nudge_opt` | 逐域启用观测 nudging | `0, 0, 0, 1` |
-| `fdda_start` | nudging 开始时间（分钟，逐 domain） | `0.0, 0.0, 0.0, 0.0` |
+| `obs_nudge_opt` | 逐域启用观测 nudging | 当前目标 domain 为 1，其余为 0；数组长度等于 `max_dom` |
+| `fdda_start` | nudging 开始时间（分钟，逐 domain） | 根据当前同化起点计算；数组长度等于 `max_dom` |
 | `fdda_end` | nudging 结束时间（分钟，逐 domain） | 目标域等于计划同化结束时刻相对模拟起点的分钟数 |
-| `obs_ionf` | nudging 计算频率（时间步间隔，逐 domain） | `2, 2, 2, 2` |
+| `obs_ionf` | nudging 计算频率（时间步间隔，逐 domain） | 依据当前时间步和目标 WRF 版本确定；数组长度等于 `max_dom` |
 | `max_obs` | 任一时间窗内允许使用的最大观测数（单值） | `150000`，并依据实际观测量确认 |
 
 `fdda_start` 和 `fdda_end` 不是小时，也不是秒。模拟 3 小时并在全时段
@@ -126,6 +121,14 @@ WRF `run/README.namelist` 中有以 `obsnudgezfullr1_*` 开头的参数集合，
 4. **逐 domain 参数长度必须等于 `max_dom`** — 包括 `obs_nudge_opt`、`fdda_start`、`fdda_end`、`obs_nudge_wind`、`obs_coef_wind`、`obs_nudge_temp`、`obs_nudge_mois`、`obs_rinxy`、`obs_twindo` 和 `obs_ionf`。
 5. **单值参数不能按 domain 展开** — `max_obs`、`obs_rinsig`、`obs_idynin`、`obs_dtramp`、`obs_npfi`、`obs_prt_max` 和 `obs_ipf_*` 只写一个值。
 6. **时间控制参数单位不同** — `fdda_end` 是分钟，`auxinput11_end_h` 是小时。不得直接复制数值。`auxinput11_interval_s` 才以秒为单位；若使用 `auxinput11_interval`，不得把秒数写入该参数。
+7. **时间控制参数必须使用整数** — `auxinput11_interval`、
+   `auxinput11_interval_s` 和 `auxinput11_end_h` 是整数数组。3 小时必须写
+   `auxinput11_end_h=3`，不能写 `3.0`；4 分钟必须写
+   `auxinput11_interval=4`，不能按“时间步次数”解释。
+8. **解析位置不等于参数不受支持** — `real.exe` 的 `Maybe here?` 只表示
+   namelist 解析器发现问题的附近位置。先查目标构建的 Registry 和
+   `README.obs_fdda`；若参数存在，应检查整数／浮点字面量、数组长度和单位，
+   不得直接删除 FDDA 必需参数。
 
 ## 来源
 

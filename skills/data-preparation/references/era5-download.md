@@ -51,18 +51,23 @@ download_wrf_input
 
 ## 工作流
 
-1. 从 `SimulationCase` 或当前 `WorkflowStep` 中读取 `target_time`、`simulation_time`、`target_area` 和 `simulation_domain`。
-2. 将模拟时间转换为 ERA5 下载日期范围，必要时包含 spin-up。
+1. 从 `SimulationCase` 或当前 `WorkflowStep` 中读取已确认的 `target_time`、`target_timezone`、`simulation_time`、`target_area` 和 `simulation_domain`。
+2. 将已确认的模拟时间转换为 UTC ERA5 日期范围。只有用户明确要求或确认后才包含 spin-up；不得为 `proposed` spin-up 下载额外数据。
 3. 将计算区域转换为 `bbox`，不要用用户目标小区域替代模式边界所需区域。
 4. 调用 `download_wrf_input` 提交下载，并记录返回的 `download_run_id`。
 5. 用 `check_download_progress(download_run_id=...)` 轮询或在后续轮次恢复。
 6. 下载完成后调用 `check_data_source`，确认 GRIB 文件齐全。
 7. 将下载结果登记为 `Artifact`，并与当前 `WorkflowStep` 关联。
 8. 需要远程运行时再调用 `upload_data`。
+   - 先列出当前模拟时段实际需要的 ERA5 文件名，再调用 `upload_data(data_type="ERA5", file_names=[...])`。
+   - `file_names` 只写文件名，不写本地目录，不传任何生命周期 ID。
+   - 不得因为本地目录还有其它日期文件就整目录上传。
 
 ## 注意事项
 
+- 下载前依次检查当前 Artifact、本地公共目录和远程 ERA5 目录，并核对实际 UTC 时间、层次、变量和空间覆盖。已满足要求时必须复用，不能仅凭文件名猜测不足后重复下载。
 - 如果 `data/sources/wrf_input/` 已有目标日期文件，下载工具会跳过已有数据。
 - 不要把 `download_wrf_input` 的返回理解为“下载完成”；它通常只是“任务已提交”。
 - 不要跳过 `check_data_source`，因为下载完成不等于 WRF 可直接使用。
 - CDS API 凭据或网络错误属于数据准备失败，应记录到 `DownloadRun` 和当前 `WorkflowStep`，并给出用户可处理的信息。
+- HTTP 400、401、403、连接错误或其它状态码不能直接解释为“数据未发布”。必须读取并报告下载任务保存的实际 API 错误；没有证据时只说明请求失败，不推测原因。

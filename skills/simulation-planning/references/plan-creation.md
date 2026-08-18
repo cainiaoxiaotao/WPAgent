@@ -82,6 +82,9 @@
 ]
 ```
 
+以上 JSON 只说明步骤结构。示例中的 Skill、文字和顺序需要按当前任务调整；
+任何示例数值、历史案例参数或旧案例完成条件都不能复制到当前计划。
+
 ### 依赖与顺序规则
 
 - 默认使用 `sequential=true`。数组第一个步骤没有依赖，后一个步骤自动依赖前一个步骤。
@@ -106,38 +109,71 @@ WRF、PALM 或 WRF-PALM 模拟任务至少应确认或记录：
 
 ```text
 □ 模拟区域或中心经纬度
-□ 模拟起止时间
+□ 模拟起止时间和时区
+□ 目标水平分辨率，或用户明确说明且足以形成分辨率建议的研究对象及其特征尺度
 □ 模拟目标，例如天气过程复盘、城市热环境、污染扩散或 WRF 驱动 PALM
 □ 模式类型：wrf、palm、wrf_to_palm、data_preparation、visualization 或诊断类任务
 □ 已有数据、已有结果、远程环境或用户指定约束
 □ 用户硬约束、禁止降级项和最终成功标准
 ```
 
-以下信息不一定阻塞创建 `WorkflowStep`，但如果缺失，应写入 `SimulationCase.metadata` 或对应步骤的 `description / metadata`，交给后续步骤继续确认：
+PALM 或 WRF→PALM 任务还应额外确认或记录：
 
 ```text
-□ 嵌套层数和水平分辨率
+□ PALM 运行类型：PALM-only、WRF→PALM、复用已有 WRF 输出、复用已有 driver 或 smoke test
+□ PALM 目标：城市街区风场、建筑影响、热环境、污染扩散、流程验证或其它
+□ static driver 需求：DEM、土地利用、建筑物、树木、地表参数
+□ dynamic driver 需求：是否由 WRF / WRF4PALM 提供气象边界和初始场
+□ PALM 域契约草案：中心点、投影策略、dx/dy/dz、nx/ny/nz、模拟时间和输出间隔
+□ 已有 WRF 输出或 WRF4PALM dynamic driver 的 Project / Conversation / SimulationCase / SoftwareRun / Artifact ID
+□ 是否执行 5 分钟 smoke test；新区域、新 driver 或新配置默认纳入流程，无需用户确认
+```
+
+PALM 域契约是 planning 的产物之一，不是独立第一步。创建工作流时要把它写入相关步骤的 `description` 或 `metadata`，并交给 `palm-driver-generation` 继续具体化。不得让 PALMPY、WRF4PALM 和 PALM namelist 各自重新估计中心点、投影和网格。
+
+以下信息不阻塞创建 `WorkflowStep`。如果缺失，应写入 `SimulationCase.metadata` 或对应步骤的 `description / metadata`，交给后续步骤自主确定和校验，不要要求用户代替 Agent 选择：
+
+```text
+□ 嵌套层数、各层网格数量和嵌套位置
 □ 计算区域 simulation_domain
-□ 含 spin-up 的 simulation_time
-□ 物理方案偏好或默认方案是否可接受
+□ simulation_time；用户未指定 spin-up 时初始值与 target_time 相同
+□ 物理方案选择及其科学依据
 □ 数据源偏好，例如 ERA5、GFS、用户上传数据或已有 wrfout
 □ 远程环境状态和资源限制
 ```
 
-如果缺少区域、时间、模拟目标或模式类型等关键输入，先追问用户。一次追问控制在 3～5 个问题以内，优先问会影响工作流边界的问题。
+如果缺少模式类型、区域、时间与时区、目标水平分辨率或研究尺度，当前回复先追问用户并停止规划。缺少一项只问一项，同时缺少多项时一次最多问 3 个核心问题。模拟目标已经能从用户执行请求中理解时，不要机械追问；嵌套、文件路径和远程环境由 Agent 后续处理。
+
+检查分辨率时，不得把 domain 范围、ERA5 网格、WRF dynamic driver 网格、GIS 栅格或历史配置当作用户目标水平分辨率。区域范围和分辨率是两个独立字段，缺少后者时仍必须追问。
 
 ## 标准创建流程
 
 创建工作流步骤时按以下顺序处理：
 
 1. 解析用户需求，形成 `simulation_type`、`target_area`、`target_time`、`objective` 和推荐 workflow。用户给出中心经纬度或明确目标 domain 时，同时创建结构化 `domain_requirement`，不能只保留自然语言描述。
-2. 判断关键输入是否缺失。缺失时先追问；不阻塞但待确认的信息写入 metadata。
-3. 检查是否已有当前 `SimulationCase`。当前任务与其一致时复用，否则建议创建新 `SimulationCase`。
-4. 根据推荐 workflow 创建有序 `WorkflowStep` 列表。
-5. 把 `SimulationCase.metadata.hard_constraints`、`success_criteria` 和 `forbidden_downgrades` 复制或摘要到相关 `WorkflowStep.metadata`，防止后续阶段遗忘。
-6. 将当前 `RuntimeContext.workflow_step_id` 指向第一个未完成步骤，通常是 `simulation-planning` 的下一步。
-7. 规划完成后，可将 `simulation-planning` 对应步骤标记为 `completed`，并记录规划摘要、缺失信息和下一步。
-8. 进入 [WorkflowStep 交接](stage-handoff.md)，向用户说明 `project_id`、`conversation_id`、`simulation_case_id`、当前或下一 `workflow_step_id`。
+   `domain_requirement` 必须直接使用顶层 `latitude` 和 `longitude` 字段，不要写成 `center`、`center.lat`、`center.lon` 或数组形式。推荐格式：
+
+```json
+{
+  "target_domain": "d03",
+  "mode": "center",
+  "latitude": 30.659881,
+  "longitude": 104.063331,
+  "extent_km": 76,
+  "tolerance_km": 2.0,
+  "description": "目标 domain 覆盖用户指定中心和范围"
+}
+```
+2. 判断必要信息门控是否通过。缺失时在当前回复直接追问并结束本轮；不读取其它参考、不检索知识库、不检查数据或环境，也不创建生命周期对象。不阻塞的技术参数留给门控通过后的对应阶段自主确定，并写入 metadata 记录依据。
+   每个关键参数同时记录来源。历史经验和模板产生的值只能标记为 `proposed`，
+   不能写成用户硬约束。
+3. 门控通过后，调用 `search_knowledge` 检索当前任务最相关的 1～3 个短关键词。雷达 FDDA 任务至少检索“多站雷达”或“FDDA”；同区域重复实验还应检索区域名。命中相似成功案例后，比较中心、范围、分辨率、时间、数据源和实验变量。若属于同条件基线或配对实验，把参考 Project／Conversation／SimulationCase／ConfigVersion ID 写入 metadata；不属于时只记录为候选经验。
+4. 检查是否已有当前 `SimulationCase`。当前任务与其一致时复用，否则建议创建新 `SimulationCase`。
+5. 根据推荐 workflow 创建有序 `WorkflowStep` 列表。
+6. 把 `SimulationCase.metadata.hard_constraints`、`success_criteria` 和 `forbidden_downgrades` 复制或摘要到相关 `WorkflowStep.metadata`，防止后续阶段遗忘。
+7. 将当前 `RuntimeContext.workflow_step_id` 指向第一个未完成步骤，通常是 `simulation-planning` 的下一步。
+8. 规划完成后，可将 `simulation-planning` 对应步骤标记为 `completed`，并记录规划摘要、缺失信息和下一步。
+9. 进入 [WorkflowStep 交接](stage-handoff.md)，向用户说明 `project_id`、`conversation_id`、`simulation_case_id`、当前或下一 `workflow_step_id`。
 
 创建步骤时使用 `create_workflow_steps` 一次提交完整的有序步骤数组。默认使用顺序依赖；当前不为同批次新步骤手写并行依赖。`project_id`、`conversation_id` 和当前 `simulation_case_id` 由 Runtime 注入，具体字段约定见 [`steps_json` 输入契约](#steps_json-输入契约)。
 
@@ -155,6 +191,36 @@ WRF、PALM 或 WRF-PALM 模拟任务至少应确认或记录：
 - `optimization`：针对已有 WRF／PALM 结果执行场景审阅、补充验证和迭代优化。
 
 根据 [需求解析](requirement-analysis.md) 中的推荐结果选择模板。
+
+### PALM 标准步骤建议
+
+PALM-only 且需要真实 GIS 时，推荐步骤为：
+
+```text
+data-preparation
+→ palm-driver-generation
+→ palm-namelist-generation
+→ palm-namelist-validation
+→ palm-execution
+→ palm-output-collection
+→ palm-output-validation
+→ visualization-and-reporting
+```
+
+WRF→PALM 或复用 WRF 输出驱动 PALM 时，推荐步骤为：
+
+```text
+data-preparation
+→ palm-driver-generation
+→ palm-namelist-generation
+→ palm-namelist-validation
+→ palm-execution
+→ palm-output-collection
+→ palm-output-validation
+→ visualization-and-reporting
+```
+
+区别不在步骤名称，而在 `palm-driver-generation` 的 `description/metadata`：必须说明 static driver 由 PALMPY 生成，dynamic driver 由 WRF4PALM 生成或复用已有已验收 Artifact。若没有已验收的 static driver，真实 GIS 场景优先完成 PALMPY static driver，再执行 WRF4PALM dynamic driver。
 
 ## 什么时候自定义 WorkflowStep
 
@@ -175,6 +241,8 @@ WRF、PALM 或 WRF-PALM 模拟任务至少应确认或记录：
   "lifecycle_status": "pending"
 }
 ```
+
+用户只要求基于已声明有效的现有产物制定后续方案时，方案应从下一个未完成业务阶段开始。例如动态驱动和静态驱动均已有效时，直接规划“PALM 配置生成 → 配置与驱动一致性校验 → 运行与监控 → 输出收集与验证 → 报告归档”。不要为了重新证明用户已给出的前提而增加独立的数据准备、驱动复用确认或驱动生成步骤；执行阶段所需的路径与 Artifact 核验并入配置校验的前置检查，不能再单独编号为一个业务阶段。
 
 ## 状态更新
 
@@ -197,6 +265,14 @@ WRF、PALM 或 WRF-PALM 模拟任务至少应确认或记录：
 - 不要承诺后续 Skill 已自动加载。
 - 不要在缺少关键输入时把执行类步骤标记为 `completed`。
 - 不要创建会违背用户硬约束的步骤。例如用户要求雷达融合时，不要创建“普通 WRF 执行”作为替代，除非用户确认降级。
+- 不要在规划阶段自行定义 L1～L4 的具体含义；验证步骤只要求加载对应验证 Skill，并以该 Skill 的当前门控定义为准。
+- 不要把历史案例中的站点、嵌套层数、spin-up、物理方案、路径或成功标准复制到新案例。
+- 不要把嵌套层数、物理方案、垂向网格、数值时间步长、普通输出变量或 smoke test 列为用户必须确认的事项。只有必要输入缺失、硬约束变更、互斥任务歧义或降级方案才等待用户决定。
+- 不要在用户可见的规划中说明 Skill、tool group、工具数量、Runtime 注入失败或测试适配器限制。内部能力不足确实阻止任务时，简要报告受影响的业务步骤和恢复办法。
+- 面向用户的步骤标题只使用“数据与驱动核验”“配置生成”“配置校验”“运行与监控”“输出收集与验证”“报告归档”等业务名称，不要在标题或括号中附带 Skill 名称。Skill 名称仅写入内部 `title`、`skill_refs` 和交接记录。
+- 不要把 smoke test 的运行时长写入正式模拟配置说明。正式时长必须由用户的开始和结束时刻计算，且在需求摘要、配置步骤和成功标准中保持一致。
+- 面向用户的正文、注释和下一步也不得出现“加载某 Skill”“以某 Skill 定义为准”等内部表述。改写为“进入配置生成阶段”“按输出验证规则检查”等业务语言。
+- 只规划任务的结尾固定表达为：“本轮停在规划阶段；收到后续执行指令后，从〈下一业务阶段〉开始。”不得写“方案确认后”“如果你认可”“请确认方案”或再次询问是否继续。
 
 ## 下一步
 
