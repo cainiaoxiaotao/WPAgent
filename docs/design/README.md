@@ -11,7 +11,8 @@
 5. [Artifact 管理](artifact-management.md)
 6. [恢复路由](recovery-routing.md)
 7. [优化闭环](optimization-loop.md)
-8. [经验沉淀与进化](experience-evolution.md)
+8. [PALM 流程差异分析](palm-workflow-gap-analysis.md)
+9. [经验沉淀与进化](experience-evolution.md)
 
 ## 设计原则
 

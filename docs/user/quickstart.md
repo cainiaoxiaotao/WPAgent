@@ -23,7 +23,7 @@ cd D:\workspace_2026\20260518_WPAgent\code\V4
 - `ai` 配置能访问 LLM API，包括 `provider`、`model`、`api_key`、`base_url`、`context_window`。
 - 如果需要 Web 搜索，`web.search_api_key` 已填写 Tavily API Key。
 - 如果需要自动下载 ERA5，本机已经配置 Copernicus CDS 的 `.cdsapirc`。
-- `server.ssh_alias` 能通过普通终端直接连接远程服务器。
+- `server` 已填写远程地址、用户名和密码或私钥。
 - `wrf`、`palm`、`data` 路径根据实际环境设置。
 - 本地输入数据放在 `data/sources/` 下，例如雷达数据放在 `data/sources/radar/`，GIS 数据放在 `data/gis/`。
 
@@ -53,7 +53,12 @@ web:
   search_api_key: "你的 Tavily API Key"
 
 server:
-  ssh_alias: wrf-server
+  host: 10.0.0.1
+  port: 22
+  username: your_user
+  auth_type: password
+  password: "你的 SSH 密码"
+  identity_file: ""
   project_root: /home/user/wpagent-project
   allowed_paths:
     - /home/user/wpagent-project
@@ -102,33 +107,9 @@ key: <你的 CDS API Key>
 
 ## SSH 配置
 
-WPAgent 优先使用 `server.ssh_alias` 建立 SSH 长连接。请先确认普通终端里能连接：
-
-```powershell
-ssh wrf-server
-```
-
-`wrf-server` 对应本机 SSH 配置文件中的 `Host`。Windows 通常是：
-
-```text
-C:\Users\<用户名>\.ssh\config
-```
-
-Linux/macOS 通常是：
-
-```text
-~/.ssh/config
-```
-
-示例：
-
-```sshconfig
-Host wrf-server
-  HostName 10.0.0.1
-  User your_user
-  Port 22
-  IdentityFile ~/.ssh/id_ed25519
-```
+WPAgent 只读取 `config/user_config.yaml` 中的 `server` 配置。密码认证填写
+`auth_type: password` 和 `password`；私钥认证填写 `auth_type: key` 和
+`identity_file`。不需要配置 SSH 别名。
 
 ## 第一次启动
 
@@ -141,7 +122,7 @@ python main.py
 如果启动成功，终端会显示 WPAgent 标题、远程连接状态和新建的 `project_id`、`conversation_id`。例如你会看到类似：
 
 ```text
-[REMOTE] action=connect target=user@host alias=wrf-server status=success
+[REMOTE] action=connect target=user@host status=success
 [RUN_CONTEXT] action=created entry=cli project_id=proj_... conversation_id=conv_...
 ```
 

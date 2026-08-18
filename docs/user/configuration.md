@@ -54,42 +54,40 @@ config/user_config.yaml
 
 | 字段 | 含义 |
 |---|---|
-| `ssh_alias` | WPAgent 内部使用的连接别名。 |
 | `username` | 远程用户名。 |
 | `host` | 远程服务器地址。 |
 | `port` | SSH 端口。 |
+| `auth_type` | 认证方式，只能是 `password` 或 `key`。 |
+| `password` | 密码认证使用的 SSH 密码。 |
+| `identity_file` | 私钥认证使用的本地私钥路径。 |
 
 所有远程操作应优先使用这里的配置。用户不需要在提示词里额外写 SSH 用户名和地址，除非临时切换环境。
 
-当前主链路优先使用 `server.ssh_alias` 建立 SSH 长连接。因此，`ssh_alias` 必须对应本机 SSH 配置文件中的 `Host`。请先在普通终端确认：
+密码认证示例：
 
-```bash
-ssh wrf-server
+```yaml
+server:
+  host: 10.0.0.1
+  port: 22
+  username: your_user
+  auth_type: password
+  password: "你的 SSH 密码"
+  identity_file: ""
 ```
 
-Windows 常见 SSH 配置文件：
+私钥认证示例：
 
-```text
-C:\Users\<用户名>\.ssh\config
+```yaml
+server:
+  host: 10.0.0.1
+  port: 22
+  username: your_user
+  auth_type: key
+  password: ""
+  identity_file: C:/Users/your_name/.ssh/id_ed25519
 ```
 
-Linux/macOS 常见 SSH 配置文件：
-
-```text
-~/.ssh/config
-```
-
-示例：
-
-```sshconfig
-Host wrf-server
-  HostName 10.0.0.1
-  User your_user
-  Port 22
-  IdentityFile ~/.ssh/id_ed25519
-```
-
-其中 `wrf-server` 要与 `server.ssh_alias` 完全一致。SSH 私钥、密码和真实服务器地址不要提交到公开仓库。
+WPAgent 只读取这一处服务器配置，不再读取 `~/.ssh/config`。`user_config.yaml` 已被 Git 忽略，但仍应避免公开发送或截图展示其中的密码。
 
 ## `wrf`
 
