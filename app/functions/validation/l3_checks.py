@@ -198,7 +198,7 @@ def _apply_scale_context(
 
 
 def run_l3_checks(
-    sim_path: str,
+    sim_path: str | list[str],
     obs_path: str,
     stage: str,
     stage_config: dict,
@@ -223,6 +223,14 @@ def run_l3_checks(
     Returns:
         [{check_name, passed, plausibility, message, details}, ...]
     """
+    from app.common.artifact import _filesystem_path
+
+    if isinstance(sim_path, list):
+        sim_path = [str(_filesystem_path(item)) for item in sim_path]
+    else:
+        sim_path = str(_filesystem_path(sim_path))
+    obs_path = str(_filesystem_path(obs_path))
+
     merged_thresholds = dict(L3_DEFAULT_THRESHOLDS)
     if thresholds:
         merged_thresholds.update(thresholds)
@@ -244,14 +252,14 @@ def run_l3_checks(
 
 
 def _run_era5_checks(
-    sim_path: str, obs_path: str,
+    sim_path: str | list[str], obs_path: str,
     checks: list[str] | None,
     domain: int,
     thresholds: dict,
 ) -> list[dict]:
     """WRF vs ERA5: surface_temperature, surface_wind, wind_profiles."""
     try:
-        ds_wrf = xr.open_dataset(sim_path)
+        ds_wrf = _open_wrf_outputs(sim_path, domain, checks)
     except Exception as e:
         return [_l3_result("era5", "implausible", f"无法打开 WRF 文件: {e}", metrics={})]
     try:
@@ -263,8 +271,8 @@ def _run_era5_checks(
     scale_context = _era5_scale_context(ds_wrf, ds_era5)
 
     # 时间对齐
-    time_idx_map = _align_times(ds_wrf, ds_era5)
-    if time_idx_map is None:
+    time_pairs = _align_times(ds_wrf, ds_era5)
+    if not time_pairs:
         ds_wrf.close()
         ds_era5.close()
         return [_l3_result("era5", "implausible", "无法对齐 WRF 与 ERA5 时间轴", metrics={})]
@@ -272,11 +280,11 @@ def _run_era5_checks(
     results: list[dict] = []
     try:
         if not checks or "surface_temperature" in checks:
-            results.append(_check_surface_temperature(ds_wrf, ds_era5, time_idx_map, thresholds, scale_context))
+            results.append(_check_surface_temperature(ds_wrf, ds_era5, time_pairs, thresholds, scale_context))
         if not checks or "surface_wind" in checks:
-            results.append(_check_surface_wind(ds_wrf, ds_era5, time_idx_map, thresholds, scale_context))
+            results.append(_check_surface_wind(ds_wrf, ds_era5, time_pairs, thresholds, scale_context))
         if checks and "wind_profiles" in checks:
-            results.append(_check_wind_profiles(ds_wrf, ds_era5, time_idx_map, domain, thresholds, scale_context))
+            results.append(_check_wind_profiles(ds_wrf, ds_era5, time_pairs, domain, thresholds, scale_context))
     finally:
         ds_wrf.close()
         ds_era5.close()
@@ -286,7 +294,7 @@ def _run_era5_checks(
 
 def _check_surface_temperature(
     ds_wrf: xr.Dataset, ds_era5: xr.Dataset,
-    time_idx_map: list[int], thresholds: dict,
+    time_pairs: list[tuple[int, int]], thresholds: dict,
     scale_context: dict | None = None,
 ) -> dict:
     """T2 vs t2m: MAE / RMSE / bias / Pearson r."""
@@ -304,12 +312,17 @@ def _check_surface_temperature(
                           f"缺少温度变量: {missing}", metrics={})
 
     try:
-        t2_vals = _extract_timeseries(ds_wrf[t2_var], time_idx_map)
-        t2m_vals = _extract_timeseries(ds_era5[t2m_var].squeeze(), time_idx_map)
+        t2_vals, t2m_vals, alignment = _aligned_surface_series(
+            ds_wrf[t2_var],
+            ds_era5[t2m_var],
+            ds_wrf,
+            time_pairs,
+        )
 
         metrics["mae_K"] = round(_mae(t2_vals, t2m_vals), 3)
         metrics["rmse_K"] = round(_rmse(t2_vals, t2m_vals), 3)
         metrics["bias_K"] = round(_bias(t2_vals, t2m_vals), 3)
+        metrics.update(alignment)
         if len(t2_vals) >= 3:
             metrics["correlation"] = round(_correlation(t2_vals, t2m_vals), 3)
     except Exception as e:
@@ -335,7 +348,7 @@ def _check_surface_temperature(
 
 def _check_surface_wind(
     ds_wrf: xr.Dataset, ds_era5: xr.Dataset,
-    time_idx_map: list[int], thresholds: dict,
+    time_pairs: list[tuple[int, int]], thresholds: dict,
     scale_context: dict | None = None,
 ) -> dict:
     """风速 + 风向对比: WSPD10 vs wspd, WD10 vs wdir."""
@@ -349,20 +362,42 @@ def _check_surface_wind(
                           "WRF 缺少 U10/V10", metrics={})
 
     try:
-        u10 = _extract_timeseries(ds_wrf[u10_var], time_idx_map)
-        v10 = _extract_timeseries(ds_wrf[v10_var], time_idx_map)
-        wspd_sim = np.sqrt(u10**2 + v10**2)
+        wrf_indices = [pair[0] for pair in time_pairs]
+        era5_indices = [pair[1] for pair in time_pairs]
+        u10_grid = _select_time_indices(ds_wrf[u10_var], wrf_indices)
+        v10_grid = _select_time_indices(ds_wrf[v10_var], wrf_indices)
+        u10_field, v10_field, rotation_applied = _rotate_wrf_wind_to_earth(
+            ds_wrf,
+            u10_grid,
+            v10_grid,
+            wrf_indices,
+        )
 
         if u10_era5 := _find_var(ds_era5, ["u10", "U10", "10u"]):
-            u10_e = _extract_timeseries(ds_era5[u10_era5].squeeze(), time_idx_map)
             v10_e_var = _find_var(ds_era5, ["v10", "V10", "10v"])
             if v10_e_var:
-                v10_e = _extract_timeseries(ds_era5[v10_e_var].squeeze(), time_idx_map)
+                u10_e_field = _interpolate_reference_to_wrf_grid(
+                    _select_time_indices(ds_era5[u10_era5], era5_indices),
+                    ds_wrf,
+                )
+                v10_e_field = _interpolate_reference_to_wrf_grid(
+                    _select_time_indices(ds_era5[v10_e_var], era5_indices),
+                    ds_wrf,
+                )
+                u10 = _spatial_mean_timeseries(u10_field)
+                v10 = _spatial_mean_timeseries(v10_field)
+                u10_e = _spatial_mean_timeseries(u10_e_field)
+                v10_e = _spatial_mean_timeseries(v10_e_field)
+                wspd_sim = np.sqrt(u10**2 + v10**2)
                 wspd_obs = np.sqrt(u10_e**2 + v10_e**2)
 
                 metrics["wspd_mae_ms"] = round(_mae(wspd_sim, wspd_obs), 3)
                 metrics["wspd_rmse_ms"] = round(_rmse(wspd_sim, wspd_obs), 3)
                 metrics["wspd_bias_ms"] = round(_bias(wspd_sim, wspd_obs), 3)
+                metrics["matched_time_steps"] = len(time_pairs)
+                metrics["spatial_alignment"] = "era5_interpolated_to_wrf_grid"
+                metrics["wrf_wind_rotation_applied"] = rotation_applied
+                metrics["wind_direction_method"] = "domain_mean_earth_relative_vector"
 
                 # 风向对比 (圆形差)
                 try:
@@ -404,7 +439,7 @@ def _check_surface_wind(
 
 def _check_wind_profiles(
     ds_wrf: xr.Dataset, ds_era5: xr.Dataset,
-    time_idx_map: list[int], domain: int, thresholds: dict,
+    time_pairs: list[tuple[int, int]], domain: int, thresholds: dict,
     scale_context: dict | None = None,
 ) -> dict:
     """垂直风廓线对比 (domain center)."""
@@ -423,7 +458,7 @@ def _check_wind_profiles(
                           f"缺少变量, 跳过廓线对比: {missing}", metrics={})
 
     try:
-        time_idx = time_idx_map[len(time_idx_map) // 2]  # 中间时间步
+        wrf_time_idx, era5_time_idx = time_pairs[len(time_pairs) // 2]
 
         # WRF 中心点剖面
         sn, we = ds_wrf.dims.get("south_north", 0), ds_wrf.dims.get("west_east", 0)
@@ -432,12 +467,12 @@ def _check_wind_profiles(
         else:
             cx, cy = 0, 0
 
-        u_wrf = ds_wrf[u_var].isel(Time=time_idx, south_north=cy, west_east=cx).values
-        v_wrf = ds_wrf[v_var].isel(Time=time_idx, south_north=cy, west_east=cx).values
+        u_wrf = ds_wrf[u_var].isel(Time=wrf_time_idx, south_north=cy, west_east=cx).values
+        v_wrf = ds_wrf[v_var].isel(Time=wrf_time_idx, south_north=cy, west_east=cx).values
 
         # WRF 高度: (PH+PHB)/g (destagger)
-        ph = ds_wrf[ph_var].isel(Time=time_idx, south_north=cy, west_east=cx).values
-        phb = ds_wrf[phb_var].isel(Time=time_idx, south_north=cy, west_east=cx).values
+        ph = ds_wrf[ph_var].isel(Time=wrf_time_idx, south_north=cy, west_east=cx).values
+        phb = ds_wrf[phb_var].isel(Time=wrf_time_idx, south_north=cy, west_east=cx).values
         z_stag = (ph + phb) / 9.81
         z_wrf = 0.5 * (z_stag[:-1] + z_stag[1:])  # destagger
 
@@ -447,8 +482,8 @@ def _check_wind_profiles(
         era5_lat = float(ds_era5.lat.sel(lat=lat_center, method="nearest"))
         era5_lon = float(ds_era5.lon.sel(lon=lon_center, method="nearest"))
 
-        u_e = ds_era5[u_e_var].isel(time=time_idx).sel(lat=era5_lat, lon=era5_lon).values
-        v_e = ds_era5[v_e_var].isel(time=time_idx).sel(lat=era5_lat, lon=era5_lon).values
+        u_e = ds_era5[u_e_var].isel(time=era5_time_idx).sel(lat=era5_lat, lon=era5_lon).values
+        v_e = ds_era5[v_e_var].isel(time=era5_time_idx).sel(lat=era5_lat, lon=era5_lon).values
         # ERA5 近似高度 (从气压层估算)
         levels = ds_era5.level.values if "level" in ds_era5.dims else []
         z_era5 = _pressure_to_height(levels) if len(levels) > 0 else np.array([])
@@ -1043,13 +1078,68 @@ def _load_custom_results(results_file: str) -> list[dict]:
 # ── 时间/空间对齐辅助 ─────────────────────────────────────────────────────
 
 
-def _align_times(ds_wrf: xr.Dataset, ds_era5: xr.Dataset) -> list[int] | None:
-    """将 WRF 时间步映射到 ERA5 时间索引。
+def _open_wrf_outputs(
+    sim_path: str | list[str],
+    domain: int,
+    checks: list[str] | None,
+) -> xr.Dataset:
+    """打开一个 WRF 文件，或按 domain 合并目录/文件列表中的多个输出。"""
+    raw_paths = [sim_path] if isinstance(sim_path, str) else sim_path
+    paths: list[Path] = []
+    for raw_path in raw_paths:
+        path = Path(raw_path)
+        if path.is_dir():
+            paths.extend(sorted(path.glob(f"wrfout_d{domain:02d}_*")))
+        elif path.is_file():
+            paths.append(path)
 
-    Returns:
-        list[int]: WRF 每步对应的 ERA5 索引; None 表示无法对齐
-    """
+    paths = list(dict.fromkeys(paths))
+    if not paths:
+        raise FileNotFoundError(f"未找到 d{domain:02d} 的 WRF 输出: {sim_path}")
+    if len(paths) == 1:
+        return xr.open_dataset(paths[0])
+
+    surface_vars = {
+        "T2", "U10", "V10", "COSALPHA", "SINALPHA",
+        "XLAT", "XLONG", "XTIME", "Times",
+    }
+    if checks and "wind_profiles" in checks:
+        surface_vars.update({"U", "V", "PH", "PHB"})
+
+    datasets: list[xr.Dataset] = []
+    first_attrs: dict = {}
+    for index, path in enumerate(paths):
+        with xr.open_dataset(path) as source:
+            if index == 0:
+                first_attrs = dict(source.attrs)
+            keep = [name for name in surface_vars if name in source.variables]
+            datasets.append(source[keep].load())
+
+    combined = xr.concat(
+        datasets,
+        dim="Time",
+        data_vars="all",
+        coords="minimal",
+        compat="override",
+        combine_attrs="override",
+    )
+    combined.attrs.update(first_attrs)
+    combined.attrs["L3_SOURCE_FILE_COUNT"] = len(paths)
+    return combined
+
+
+def _align_times(
+    ds_wrf: xr.Dataset,
+    ds_era5: xr.Dataset,
+) -> list[tuple[int, int]]:
+    """返回相互独立的 ``(WRF 索引, ERA5 索引)`` 时间配对。"""
     import pandas as pd
+
+    era5_time_name = _find_coord(ds_era5, ["time", "valid_time", "Time"])
+    n_wrf = ds_wrf.sizes.get("Time", 0)
+    n_era5 = ds_era5.sizes.get(era5_time_name, 0) if era5_time_name else 0
+    if not n_wrf or not n_era5:
+        return []
 
     # 从 WRF 全局属性读取起始时间
     start_str = ds_wrf.attrs.get("START_DATE", "") or ds_wrf.attrs.get("SIMULATION_START_DATE", "")
@@ -1058,68 +1148,148 @@ def _align_times(ds_wrf: xr.Dataset, ds_era5: xr.Dataset) -> list[int] | None:
             start = pd.Timestamp(start_str.replace('_', ' '))
             # XTIME: minutes from simulation start
             if "XTIME" in ds_wrf.variables:
-                wrf_times = [start + pd.Timedelta(minutes=float(m))
-                             for m in ds_wrf.XTIME.values]
+                xtime_values = np.asarray(ds_wrf.XTIME.values).ravel()
+                if np.issubdtype(xtime_values.dtype, np.datetime64):
+                    wrf_times = list(pd.DatetimeIndex(xtime_values))
+                else:
+                    wrf_times = [
+                        start + pd.Timedelta(minutes=float(value))
+                        for value in xtime_values
+                    ]
             elif "Time" in ds_wrf.dims:
                 # 假设每步等间隔, 从 seconds since start 推断
                 wrf_times = [start + pd.Timedelta(seconds=float(i * 3600))
-                             for i in range(ds_wrf.sizes.get("Time", 0))]
+                             for i in range(n_wrf)]
             else:
-                n_wrf = ds_wrf.sizes.get("Time", 0)
-                n_era5 = ds_era5.sizes.get("time", 0)
-                if n_wrf and n_era5:
-                    return list(range(min(n_wrf, n_era5)))
-                return [0]
+                return [(i, i) for i in range(min(n_wrf, n_era5))]
         except Exception:
-            n_wrf = ds_wrf.sizes.get("Time", 0)
-            n_era5 = ds_era5.sizes.get("time", 0)
-            if n_wrf and n_era5:
-                return list(range(min(n_wrf, n_era5)))
-            return [0]
+            return [(i, i) for i in range(min(n_wrf, n_era5))]
     else:
         # 无起始时间, 按步数对齐
-        n_wrf = ds_wrf.sizes.get("Time", 0)
-        n_era5 = ds_era5.sizes.get("time", 0)
-        if n_wrf and n_era5:
-            return list(range(min(n_wrf, n_era5)))
-        return [0]
+        return [(i, i) for i in range(min(n_wrf, n_era5))]
 
     # 匹配 ERA5 最近时间
-    era5_times = pd.DatetimeIndex(ds_era5.time.values)
-    indices = []
-    for wt in wrf_times:
-        diffs = np.abs(era5_times - wt)
-        idx = int(np.argmin(diffs))
-        indices.append(idx)
-    return indices
+    era5_times = pd.DatetimeIndex(ds_era5[era5_time_name].values)
+    pairs: list[tuple[int, int]] = []
+    for wrf_index, wrf_time in enumerate(wrf_times):
+        diffs = np.abs(era5_times - wrf_time)
+        era5_index = int(np.argmin(diffs))
+        pairs.append((wrf_index, era5_index))
+    return pairs
 
 
-def _extract_timeseries(da: xr.DataArray, time_idx_map: list[int],
-                        spatial_avg: bool = True) -> np.ndarray:
-    """从 DataArray 提取时间序列, 可选水平平均。"""
-    # 找时间维
+def _select_time_indices(da: xr.DataArray, indices: list[int]) -> xr.DataArray:
+    """使用属于当前数据集的索引选择时间，避免混用 WRF/ERA5 索引。"""
     time_dim = _find_dim_name(da, ["Time", "time", "t"])
     if time_dim is None:
-        # 无时间维, 返回均值
-        vals = da.values
-        return np.array([float(np.nanmean(vals))] * len(time_idx_map))
+        return da
+    return da.isel({time_dim: indices})
 
-    # 取末尾 time_idx_map 长度的时间步
-    n = da.sizes[time_dim]
-    idx = [i for i in time_idx_map if i < n]
-    if not idx:
-        idx = [0]
 
-    slices = da.isel({time_dim: idx})
+def _wrf_target_grid(ds_wrf: xr.Dataset) -> tuple[xr.DataArray, xr.DataArray]:
+    """提取 WRF 经纬度网格，供参考数据插值到相同空间范围。"""
+    lat_name = _find_var(ds_wrf, ["XLAT", "XLAT_M", "lat", "latitude"])
+    lon_name = _find_var(ds_wrf, ["XLONG", "XLONG_M", "lon", "longitude"])
+    if not lat_name or not lon_name:
+        raise ValueError("WRF 输出缺少 XLAT/XLONG，无法执行空间对齐")
 
-    # 水平平均 (去掉时间/垂直维后取平均)
-    if spatial_avg and slices.ndim > 1:
-        skip = {time_dim}
-        avg_over = [d for d in slices.dims if d not in skip]
-        if avg_over:
-            slices = slices.mean(dim=avg_over)
+    lat = ds_wrf[lat_name]
+    lon = ds_wrf[lon_name]
+    if "Time" in lat.dims:
+        lat = lat.isel(Time=0)
+    if "Time" in lon.dims:
+        lon = lon.isel(Time=0)
+    return lat, lon
 
-    return slices.values.ravel()
+
+def _interpolate_reference_to_wrf_grid(
+    da: xr.DataArray,
+    ds_wrf: xr.Dataset,
+) -> xr.DataArray:
+    """把规则经纬度参考场插值到 WRF 网格，禁止对整个参考区域直接求平均。"""
+    lat_name = _find_coord(da.to_dataset(name="_value"), ["latitude", "lat", "XLAT"])
+    lon_name = _find_coord(da.to_dataset(name="_value"), ["longitude", "lon", "XLONG"])
+    if not lat_name or not lon_name:
+        raise ValueError("参考数据缺少 latitude/longitude 坐标，无法与 WRF 空间对齐")
+    if da[lat_name].ndim != 1 or da[lon_name].ndim != 1:
+        raise ValueError("参考数据不是规则经纬度网格，当前 ERA5 对齐方法不适用")
+
+    target_lat, target_lon = _wrf_target_grid(ds_wrf)
+    ref_lon = np.asarray(da[lon_name].values, dtype=float)
+    target_lon_values = np.asarray(target_lon.values, dtype=float)
+    if np.nanmin(ref_lon) >= 0 and np.nanmin(target_lon_values) < 0:
+        target_lon = xr.DataArray(
+            target_lon_values % 360,
+            dims=target_lon.dims,
+            coords=target_lon.coords,
+        )
+    elif np.nanmax(ref_lon) <= 180 and np.nanmax(target_lon_values) > 180:
+        target_lon = xr.DataArray(
+            (target_lon_values + 180) % 360 - 180,
+            dims=target_lon.dims,
+            coords=target_lon.coords,
+        )
+
+    aligned = da.interp({lat_name: target_lat, lon_name: target_lon})
+    finite_fraction = float(np.isfinite(aligned.values).mean())
+    if finite_fraction < 0.9:
+        raise ValueError(
+            f"ERA5 对 WRF 网格的有效覆盖率仅为 {finite_fraction:.1%}，"
+            "参考数据未完整覆盖模拟区域"
+        )
+    return aligned
+
+
+def _spatial_mean_timeseries(da: xr.DataArray) -> np.ndarray:
+    """保留时间维，对其余空间或单层维度求平均。"""
+    time_dim = _find_dim_name(da, ["Time", "time", "t"])
+    if time_dim is None:
+        return np.array([float(np.nanmean(da.values))])
+    avg_dims = [dim for dim in da.dims if dim != time_dim]
+    if avg_dims:
+        da = da.mean(dim=avg_dims)
+    return np.asarray(da.values, dtype=float).ravel()
+
+
+def _aligned_surface_series(
+    wrf_da: xr.DataArray,
+    era5_da: xr.DataArray,
+    ds_wrf: xr.Dataset,
+    time_pairs: list[tuple[int, int]],
+) -> tuple[np.ndarray, np.ndarray, dict]:
+    """提取已完成时间配对和空间对齐的 WRF/ERA5 区域平均序列。"""
+    wrf_indices = [pair[0] for pair in time_pairs]
+    era5_indices = [pair[1] for pair in time_pairs]
+    wrf_selected = _select_time_indices(wrf_da, wrf_indices)
+    era5_selected = _select_time_indices(era5_da, era5_indices)
+    era5_aligned = _interpolate_reference_to_wrf_grid(era5_selected, ds_wrf)
+    return (
+        _spatial_mean_timeseries(wrf_selected),
+        _spatial_mean_timeseries(era5_aligned),
+        {
+            "matched_time_steps": len(time_pairs),
+            "spatial_alignment": "era5_interpolated_to_wrf_grid",
+        },
+    )
+
+
+def _rotate_wrf_wind_to_earth(
+    ds_wrf: xr.Dataset,
+    u_grid: xr.DataArray,
+    v_grid: xr.DataArray,
+    wrf_indices: list[int],
+) -> tuple[xr.DataArray, xr.DataArray, bool]:
+    """使用 WRF 的地图旋转角把网格相对风转换为地理东/北向风。"""
+    cos_name = _find_var(ds_wrf, ["COSALPHA"])
+    sin_name = _find_var(ds_wrf, ["SINALPHA"])
+    if not cos_name or not sin_name:
+        return u_grid, v_grid, False
+
+    cosalpha = _select_time_indices(ds_wrf[cos_name], wrf_indices)
+    sinalpha = _select_time_indices(ds_wrf[sin_name], wrf_indices)
+    u_earth = u_grid * cosalpha - v_grid * sinalpha
+    v_earth = v_grid * cosalpha + u_grid * sinalpha
+    return u_earth, v_earth, True
 
 
 def _find_dim_name(da: xr.DataArray | xr.Dataset,
@@ -1166,11 +1336,10 @@ def _correlation(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def _wd_mae(u_sim, v_sim, u_obs, v_obs) -> float:
-    """风向圆形平均绝对误差 (°)."""
-    wd_sim = np.degrees(np.arctan2(u_sim, v_sim)) % 360
-    wd_obs = np.degrees(np.arctan2(u_obs, v_obs)) % 360
-    diff = np.abs(wd_sim - wd_obs)
-    diff = np.minimum(diff, 360 - diff)
+    """按气象学“风来自方向”计算圆形平均绝对误差 (°)。"""
+    wd_sim = (np.degrees(np.arctan2(-u_sim, -v_sim)) + 360) % 360
+    wd_obs = (np.degrees(np.arctan2(-u_obs, -v_obs)) + 360) % 360
+    diff = np.abs((wd_sim - wd_obs + 180) % 360 - 180)
     return float(np.nanmean(diff))
 
 

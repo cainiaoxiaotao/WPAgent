@@ -12,7 +12,7 @@ from agent.tools.group_registry import collect_tools_for_groups
 from app.skills import SkillLoader
 
 
-_MAX_CLASSIFICATION_ATTEMPTS = 3
+_MAX_CLASSIFICATION_ATTEMPTS = 6
 _ALLOWED_INTENTS = {
     "wrf_simulation",
     "palm_simulation",

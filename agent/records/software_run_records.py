@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import hashlib
 from pathlib import Path
 from secrets import token_hex
 import shutil
@@ -17,6 +18,9 @@ from app.common.state import StateManager
 from app.common.workflow_step import WorkflowStepManager
 
 from agent.records.simulation_records import list_artifacts, register_artifact
+
+
+_SAFE_STAGED_PATH_LENGTH = 240
 
 
 # 生成当前时间字符串，写入 started_at 或 completed_at。
@@ -345,6 +349,23 @@ def _stage_config_artifacts(
     return config_dir, list(dict.fromkeys(artifact_ids))
 
 
+# 为运行快照中的辅助输入选择安全且稳定的目标文件名。
+def _staged_auxiliary_destination(
+    config_dir: Path,
+    artifact_id: str,
+    source_path: Path,
+) -> Path:
+    """路径过长时缩短暂存文件名，Artifact 中的原始路径保持不变。"""
+    destination = config_dir / source_path.name
+    if len(str(destination.absolute())) <= _SAFE_STAGED_PATH_LENGTH:
+        return destination
+
+    digest_source = f"{artifact_id}:{source_path.absolute()}"
+    digest = hashlib.sha1(digest_source.encode("utf-8")).hexdigest()[:12]
+    prefix = "obs" if source_path.suffix.lower() == ".obs" else "input"
+    return config_dir / f"{prefix}_{digest}{source_path.suffix.lower()}"
+
+
 # 将运行前必须与配置同目录出现的观测文件复制到配置快照目录。
 def _stage_auxiliary_config_inputs(
     project_id: str,
@@ -352,8 +373,9 @@ def _stage_auxiliary_config_inputs(
     simulation_case_id: str,
     config_dir: Path,
     input_artifact_ids: list[str],
-) -> None:
-    """只复制小型观测配置输入，避免把 ERA5 等大数据重复复制。"""
+) -> list[dict[str, str]]:
+    """只复制小型观测配置输入，并返回原始文件到暂存文件的映射。"""
+    staged_inputs: list[dict[str, str]] = []
     for artifact_id in input_artifact_ids:
         artifact = ArtifactManager.get_artifact(
             project_id,
@@ -373,7 +395,18 @@ def _stage_auxiliary_config_inputs(
                 or source_path.name.startswith("OBS_DOMAIN")
             )
             if is_observation_input and source_path.is_file():
-                shutil.copy2(source_path, config_dir / source_path.name)
+                destination = _staged_auxiliary_destination(
+                    config_dir,
+                    artifact_id,
+                    source_path,
+                )
+                shutil.copy2(source_path, destination)
+                staged_inputs.append({
+                    "artifact_id": artifact_id,
+                    "source_path": str(source_path),
+                    "staged_path": str(destination),
+                })
+    return staged_inputs
 
 
 # 找出当前案例可用于 WRF FDDA 的已登记雷达观测产物。
@@ -443,7 +476,7 @@ def bind_software_run_inputs(
         software_run_id,
         config_versions,
     )
-    _stage_auxiliary_config_inputs(
+    staged_auxiliary_inputs = _stage_auxiliary_config_inputs(
         project_id,
         conversation_id,
         simulation_case_id,
@@ -464,6 +497,7 @@ def bind_software_run_inputs(
         metadata={
             "staged_config_dir": str(config_dir),
             "auto_bound_radar_artifact_ids": auto_radar_artifact_ids,
+            "staged_auxiliary_inputs": staged_auxiliary_inputs,
         },
     )
     if updated is None:

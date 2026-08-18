@@ -59,7 +59,6 @@ def _software_progress_log(
     eta: int = 0,
     status: str = "",
     outputs: int | None = None,
-    progress_line: str = "",
     error: str = "",
 ) -> None:
     parts = [
@@ -75,8 +74,6 @@ def _software_progress_log(
         parts.append(f"eta={_format_duration(eta)}")
     if outputs is not None:
         parts.append(f"outputs={outputs}")
-    if progress_line:
-        parts.append(f"line={json.dumps(progress_line, ensure_ascii=False)}")
     if error:
         parts.append(f"error={json.dumps(error, ensure_ascii=False)}")
     info(" ".join(parts))
@@ -93,7 +90,11 @@ def _build_palm_launch_command(
     mpi_ranks: int,
     log_path: str,
 ) -> str:
-    """生成 PALM 启动命令，并显式指定 PALM 配置所在的 HOME。"""
+    """生成 PALM 启动命令，并显式指定 PALM 配置所在的 HOME。
+
+    PALM 25.x 的 palmrun 用 -X 指定总核心数、-T 指定每节点 MPI 任务数；
+    它不识别 -Y（处理器网格由 namelist &parallel_parameters 或 PALM 自动分解）。
+    """
     run_env = (
         f"HOME={_q(palm_home.rstrip('/'))} "
         f"PALM_HOME={_q(palm_home.rstrip('/'))}"
@@ -112,6 +113,50 @@ def _build_palm_launch_command(
             "pid=$!; disown $pid 2>/dev/null || true; echo $pid; exit 0"
         )
     )
+
+
+def _detect_remote_core_count(exe) -> int | None:
+    """探测远程 CPU 核心数（nproc），失败或不可用时返回 None。"""
+    try:
+        ec, out, _ = exe.execute("nproc", timeout=10)
+        if ec == 0 and (out or "").strip().isdigit():
+            return int(out.strip())
+    except Exception:
+        pass
+    return None
+
+
+def _select_palm_mpi_layout(
+    nx: int,
+    ny: int,
+    psolver: str,
+    max_ranks: int,
+) -> dict[str, Any]:
+    """按"尽可能多用"原则选择最优 PALM 处理器布局。
+
+    枚举 npex×npey ≤ max_ranks 且满足求解器分解约束的组合，
+    优先选 mpi_ranks=npex×npey 最大者；找不到 >1 的布局时回退 (1,1)。
+    """
+    nx_points = nx + 1
+    ny_points = ny + 1
+    psolver = (psolver or "").strip().lower()
+    best: tuple[int, int, int] | None = None
+    for npex in range(1, max_ranks + 1):
+        for npey in range(1, max_ranks + 1):
+            ranks = npex * npey
+            if ranks > max_ranks:
+                continue
+            if nx_points % npex != 0 or ny_points % npey != 0:
+                continue
+            if psolver == "poisfft" and nx_points % 2 != 0:
+                continue
+            if best is None or ranks > best[0] or (
+                ranks == best[0] and abs(npex - npey) < abs(best[1] - best[2])
+            ):
+                best = (ranks, npex, npey)
+    if best is None:
+        return {"npex": 1, "npey": 1, "mpi_ranks": 1, "found": False}
+    return {"npex": best[1], "npey": best[2], "mpi_ranks": best[0], "found": True}
 
 
 # ── 阶段 1：PALMPY ────────────────────────────────────────────────────────
@@ -192,7 +237,7 @@ def execute_palmpy(
     command = (
         f"cd {_q(remote_run_dir)} && mkdir -p tmp && "
         f"PYTHONPATH={_q(palmpy_dir)}:$PYTHONPATH "
-        f"python3 {_q(f'{palmpy_dir}/static generator/make_static.py')} palmpy.ini "
+        f"{_q(env['palmpy_python'])} {_q(f'{palmpy_dir}/static generator/make_static.py')} palmpy.ini "
         f"> {_q(log_path)} 2>&1; rc=$?; tail -200 {_q(log_path)}; exit $rc"
     )
     ec, out, err = exe.execute(
@@ -460,6 +505,7 @@ def execute_palm(
     config_dir: str = "",
     software_run_id: str = "",
     input_remote_paths_by_type: dict[str, list[str]] | None = None,
+    mpi_ranks_override: int | None = None,
 ) -> ServiceResult:
     """在远程服务器上单独执行 PALM 主模拟。
 
@@ -493,7 +539,9 @@ def execute_palm(
     palm_config_path = env["palm_config_path"]
     palm_home = env["palm_home"].rstrip("/")
     palm_activation = env["palm_activation"]
-    mpi_ranks = env["mpi_ranks"]
+    configured_ranks = int(env["mpi_ranks"])
+    remote_cores = _detect_remote_core_count(exe)
+    mpi_ranks = int(mpi_ranks_override) if mpi_ranks_override else 0
     prepare_ec, prepare_out, prepare_err = exe.execute(
         f"rm -rf {_q(palm_run_dir)} && "
         f"mkdir -p {_q(input_dir)} {_q(monitoring_dir)} {_q(output_dir)}"
@@ -507,6 +555,28 @@ def execute_palm(
     local_file = Path(config_dir) / "palm_p3d"
     if not local_file.is_file():
         return _failed(f"PALM namelist 不存在: {local_file}")
+
+    # 按"尽可能多用"原则测算最优处理器布局：
+    # 上限 = 远程核心数（或 override / 配置值），网格分解约束内取最大并行度。
+    npex = npey = 1
+    try:
+        palm_contract = _read_palm_namelist_contract(local_file)
+    except ValueError:
+        palm_contract = None
+    if palm_contract is not None:
+        max_ranks = mpi_ranks or remote_cores or configured_ranks
+        layout = _select_palm_mpi_layout(
+            palm_contract["nx"],
+            palm_contract["ny"],
+            palm_contract["psolver"],
+            max_ranks,
+        )
+        npex, npey = layout["npex"], layout["npey"]
+        mpi_ranks = npex * npey
+    else:
+        mpi_ranks = mpi_ranks or configured_ranks
+        npex = mpi_ranks
+        npey = 1
     remote_namelist = f"{input_dir}/{run_id}_p3d"
     if not exe.upload_file(str(local_file), remote_namelist):
         return _failed("PALM namelist 上传失败", recoverable=True)
@@ -557,7 +627,9 @@ def execute_palm(
                 }
             },
         )
-    parallel_contract = _verify_palm_parallel_contract(local_file, int(mpi_ranks))
+    parallel_contract = _verify_palm_parallel_contract(
+        local_file, int(mpi_ranks), npex=npex, npey=npey
+    )
     staged_inputs["parallel_contract"] = parallel_contract
     if not parallel_contract["passed"]:
         return _failed(
@@ -739,16 +811,14 @@ def _connect() -> tuple[Any, dict[str, Any]]:
         import json
         raw = json.loads(cfg_path.read_text(encoding="utf-8"))
 
-    server_cfg = raw.get("server", {})
     palm_cfg = raw.get("palm", {})
     wrf_cfg = raw.get("wrf", {})
 
     wrf_home = wrf_cfg.get("home", "/home/user/Build_WRF")
     palm_home = palm_cfg.get("home", f"{wrf_home}/PALM")
 
-    ssh_alias = server_cfg.get("ssh_alias", "wrf-server")
     from app.services.ssh_skill_client import get_shared_client
-    exe = get_shared_client(ssh_alias)
+    exe = get_shared_client()
     # PALM was built against the server system OpenMPI. Do not inherit WRF's
     # MPICH PATH/LD_LIBRARY_PATH on this shared SSH client.
     exe._env = ""
@@ -780,6 +850,7 @@ def _connect() -> tuple[Any, dict[str, Any]]:
         f"{palm_cfg.get('palm_config_identifier', 'default')}",
         "palm_jobs_dir": palm_jobs_dir,
         "palm_activation": str(palm_cfg.get("palm_activation", "d3#")),
+        "palmpy_python": str(palm_cfg.get("palmpy_python", "python3")),
         "rrtmg_lw_path": _resolve_rel_path(
             palm_home,
             palm_cfg.get("rrtmg_lw_path", "SHARED_INPUTS/RRTMG_LW"),
@@ -1485,6 +1556,8 @@ def _read_palm_namelist_contract(namelist_path: Path) -> dict[str, Any]:
 def _verify_palm_parallel_contract(
     namelist_path: Path,
     mpi_ranks: int,
+    npex: int = 0,
+    npey: int = 0,
 ) -> dict[str, Any]:
     """Check PALM solver/grid constraints that are known before submission."""
     try:
@@ -1501,11 +1574,13 @@ def _verify_palm_parallel_contract(
             f"psolver=poisfft requires nx+1 to be even, got nx+1={nx_points}"
         )
     if psolver == "multigrid" and mpi_ranks > 1:
-        if nx_points % mpi_ranks != 0 or ny_points % mpi_ranks != 0:
+        eff_npex = npex if npex > 0 else mpi_ranks
+        eff_npey = npey if npey > 0 else 1
+        if nx_points % eff_npex != 0 or ny_points % eff_npey != 0:
             errors.append(
-                "psolver=multigrid with current palm.mpi_ranks="
-                f"{mpi_ranks} may create non-uniform subdomains: "
-                f"nx+1={nx_points}, ny+1={ny_points}"
+                "psolver=multigrid 处理器分解不整除: "
+                f"nx+1={nx_points} npex={eff_npex}, "
+                f"ny+1={ny_points} npey={eff_npey}"
             )
     if not psolver:
         warnings.append("psolver is not set explicitly in PALM namelist")
@@ -1513,6 +1588,8 @@ def _verify_palm_parallel_contract(
         "passed": not errors,
         "expected": expected,
         "mpi_ranks": mpi_ranks,
+        "npex": npex,
+        "npey": npey,
         "errors": errors,
         "warnings": warnings,
     }
@@ -1663,6 +1740,19 @@ def _parse_palm_model_seconds(progress_line: str) -> float | None:
     )
 
 
+def _parse_palm_left_percent(progress_line: str) -> float | None:
+    """Parse PALM text progress like '[XXXX____]  84.0 left'."""
+    import re
+
+    match = re.search(r"\b([0-9]+(?:\.[0-9]+)?)\s+left\b", progress_line)
+    if not match:
+        return None
+    left = float(match.group(1))
+    if 0.0 <= left <= 100.0:
+        return round(100.0 - left, 1)
+    return None
+
+
 def _poll_palm(
     exe,
     palm_run_dir: str,
@@ -1745,12 +1835,20 @@ def _poll_palm(
                 f"-type f -name {_q(f'{run_id}_rc*')} -exec tail -1 {{}} \\; "
                 "2>/dev/null | tail -1"
             )
+            if not runctl.strip():
+                _, runctl, _ = exe.execute(
+                    f"tail -c 20000 {_q(f'{palm_run_dir}/MONITORING/wpagent_palmrun.log')} "
+                    "2>/dev/null | tr '\\r' '\\n' | "
+                    "grep -E 'left|[Tt]ime:|[Pp]rogress:' | tail -1"
+                )
             if runctl.strip():
                 percent = 0.0
                 import re as _re
                 current_sec = _parse_palm_model_seconds(runctl)
                 if current_sec is not None and total_seconds > 0:
                     percent = round(current_sec / total_seconds * 100, 1)
+                elif _parse_palm_left_percent(runctl) is not None:
+                    percent = _parse_palm_left_percent(runctl) or 0.0
                 elif _re.search(r"[Pp]rogress:\s*(\d+)/(\d+)", runctl):
                     pm = _re.search(r"[Pp]rogress:\s*(\d+)/(\d+)", runctl)
                     percent = round(int(pm.group(1)) / int(pm.group(2)) * 100, 1)
@@ -1774,7 +1872,6 @@ def _poll_palm(
                         elapsed=elapsed,
                         eta=int(evt.get("eta", 0) or 0),
                         status="running",
-                        progress_line=runctl.strip(),
                     )
                     last_log_percent = percent
                     last_log_at = now

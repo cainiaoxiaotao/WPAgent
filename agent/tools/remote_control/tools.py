@@ -106,7 +106,6 @@ def _load_remote_config() -> dict[str, Any]:
     if not cfg_path.exists():
         raise FileNotFoundError(f"配置文件不存在: {cfg_path}")
     raw = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
-    server_cfg = raw.get("server", {})
     wrf_cfg = raw.get("wrf", {})
     remote_cfg = raw.get("remote", {})
     workspace_root = (
@@ -119,25 +118,16 @@ def _load_remote_config() -> dict[str, Any]:
     if normalized_workspace_root not in allowed_roots:
         allowed_roots.append(normalized_workspace_root)
     return {
-        "ssh_alias": server_cfg.get("ssh_alias", "wrf-server"),
         "workspace_root": normalized_workspace_root.rstrip("/"),
         "wrf_home": wrf_cfg.get("home", ""),
         "allowed_roots": allowed_roots,
     }
 
 
-def _get_client(ssh_alias: str = ""):
+def _get_client():
     from app.services.ssh_skill_client import get_shared_client
 
-    cfg = _load_remote_config()
-    configured_alias = cfg["ssh_alias"]
-    if ssh_alias and ssh_alias != configured_alias:
-        info(
-            "[REMOTE] action=alias_override_ignored "
-            f"requested={json.dumps(ssh_alias, ensure_ascii=False)} "
-            f"using={json.dumps(configured_alias, ensure_ascii=False)}"
-        )
-    return get_shared_client(configured_alias)
+    return get_shared_client()
 
 
 def _policy(project_id: str, simulation_case_id: str) -> RemoteCommandPolicy:
@@ -230,11 +220,11 @@ def _make_transfer_logger(action: str, file_name: str) -> Callable[[int, int], N
 
 
 @tool(name="remote_connection_status", show_result=True)
-def _handle_remote_connection_status(ssh_alias: str = "") -> str:
+def _handle_remote_connection_status() -> str:
     """查看 SSH 长连接状态。不会创建新命令执行任务。"""
     # info("[tool calling]: remote_connection_status")
     try:
-        client = _get_client(ssh_alias)
+        client = _get_client()
         return _json_response({"status": "ok", "connection": client.status()})
     except Exception as exc:
         return _error(exc)
@@ -261,7 +251,6 @@ def _handle_limited_ssh_execute(
     cwd: str = ".",
     timeout: int = 300,
     purpose: str = "",
-    ssh_alias: str = "",
 ) -> str:
     """在配置允许的远程目录内执行经过策略检查的 SSH 命令。
 
@@ -294,7 +283,7 @@ def _handle_limited_ssh_execute(
                 "remote_case_root": policy.default_cwd,
             })
 
-        client = _get_client(ssh_alias)
+        client = _get_client()
         client.ensure_directory(policy.default_cwd)
         ec, stdout, stderr = client.execute(
             command,
@@ -325,7 +314,6 @@ def _handle_list_remote_files(
     pattern: str = "*",
     cwd: str = ".",
     max_results: int = 200,
-    ssh_alias: str = "",
 ) -> str:
     """列出配置允许的远程目录内文件。"""
     # info("[tool calling]: list_remote_files")
@@ -342,7 +330,6 @@ def _handle_list_remote_files(
         cwd=cwd,
         timeout=120,
         purpose="list_remote_files",
-        ssh_alias=ssh_alias,
     )
 
 
@@ -353,7 +340,6 @@ def _handle_upload_file(
     simulation_case_id: str,
     local_relative_path: str,
     remote_relative_path: str,
-    ssh_alias: str = "",
 ) -> str:
     """上传本地 SimulationCase 目录内文件到远程 SimulationCase 目录内。"""
     # info("[tool calling]: upload_file")
@@ -373,7 +359,7 @@ def _handle_upload_file(
         remote_path = policy.resolve_allowed_path(remote_relative_path)
         if remote_path is None:
             return _json_response({"status": "rejected", "reason": "remote path outside case root"})
-        client = _get_client(ssh_alias)
+        client = _get_client()
         parent = str(PurePosixPath(remote_path).parent)
         client.ensure_directory(policy.default_cwd)
         client.ensure_directory(parent)
@@ -409,7 +395,6 @@ def _handle_download_file(
     local_relative_path: str,
     artifact_id: str = "",
     artifact_type: str = "remote_file",
-    ssh_alias: str = "",
 ) -> str:
     """从远程 SimulationCase 目录下载文件到本地 SimulationCase 目录，可选登记 Artifact。
 
@@ -433,7 +418,7 @@ def _handle_download_file(
             simulation_case_id,
             local_relative_path,
         )
-        client = _get_client(ssh_alias)
+        client = _get_client()
         remote_name = PurePosixPath(remote_path).name or local_path.name
         info(
             f"[REMOTE] action=download status=start "
@@ -486,7 +471,6 @@ def _handle_delete_remote_files(
     pattern: str,
     cwd: str = ".",
     dry_run: bool = True,
-    ssh_alias: str = "",
 ) -> str:
     """删除远程 SimulationCase 目录内匹配文件。
 
@@ -503,7 +487,7 @@ def _handle_delete_remote_files(
         remote_cwd = policy.resolve_allowed_path(cwd)
         if remote_cwd is None:
             return _json_response({"status": "rejected", "reason": "cwd is outside case root"})
-        client = _get_client(ssh_alias)
+        client = _get_client()
         list_cmd = "find . -type f -name " + shlex.quote(pattern) + " | sort"
         ec, stdout, stderr = client.execute(list_cmd, cwd=remote_cwd, timeout=120)
         files = [line.strip() for line in stdout.splitlines() if line.strip()]

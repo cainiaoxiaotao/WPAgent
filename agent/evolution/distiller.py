@@ -63,8 +63,14 @@ class ExperienceDistiller:
         )
         changes = [
             call for call in tool_calls
-            if call.get("name") in {"apply_changes", "generate_palm_namelist"}
-            and isinstance(call.get("output"), dict)
+            if (
+                call.get("name") == "generate_palm_namelist"
+                and isinstance(call.get("output"), dict)
+            ) or (
+                call.get("name") == "apply_changes"
+                and isinstance(call.get("output"), dict)
+                and call["output"].get("status") == "applied"
+            )
         ]
 
         recommended_params = {}

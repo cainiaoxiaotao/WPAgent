@@ -147,15 +147,18 @@ def check_guard_palm(trial_dir: str) -> dict:
     - 关键变量物理范围（theta, u, v, w 等）
     """
     from pathlib import Path
+    from app.common.artifact import _filesystem_path
     td = Path(trial_dir)
     palm_out = td / "palm_output"
+    fs_td = _filesystem_path(td)
+    fs_palm_out = _filesystem_path(palm_out)
     failures: list[dict] = []
     warnings: list[dict] = []
     fixes: list[dict] = []
     questions: list[dict] = []
 
     # ── 检查输出目录 ─────────────────────────────────────────────
-    if not palm_out.exists():
+    if not fs_palm_out.exists():
         failures.append({
             "type": "palm_output_missing",
             "severity": "critical",
@@ -167,7 +170,7 @@ def check_guard_palm(trial_dir: str) -> dict:
             "claude_questions": questions,
         }
 
-    nc_files = sorted(palm_out.glob("*.nc"))
+    nc_files = sorted(fs_palm_out.glob("*.nc"))
     if not nc_files:
         failures.append({
             "type": "palm_output_empty",
@@ -181,7 +184,7 @@ def check_guard_palm(trial_dir: str) -> dict:
         }
 
     # ── 日志检查 ────────────────────────────────────────────────
-    log_files = sorted(td.glob("*.log")) + sorted(td.glob("PALM*"))
+    log_files = sorted(fs_td.glob("*.log")) + sorted(fs_td.glob("PALM*"))
     palm_log = None
     for lf in log_files:
         try:

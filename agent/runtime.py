@@ -1131,22 +1131,43 @@ class WPAgent:
 
     def _build_managed_runtime_context(self) -> str:
         """Expose immutable Runtime paths required by specialized Skills."""
+        parts: list[str] = []
+        try:
+            snapshot = build_runtime_context_snapshot(
+                self._lifecycle_state,
+                active_skill_names=self._active_skill_names(),
+                active_tool_groups=self._active_tool_group_names,
+            )
+            config_guard = snapshot.get("config_generation_guard")
+            if config_guard:
+                info(
+                    "[RUN_CONTEXT] action=config_generation_guard "
+                    f"kind={config_guard.get('kind')} "
+                    f"next={json.dumps(config_guard.get('required_next_action'), ensure_ascii=False)}"
+                )
+                parts.append(
+                    "[ConfigGenerationGuard]\n"
+                    + json.dumps(config_guard, ensure_ascii=False, default=str)
+                )
+        except Exception as exc:
+            debug(f"ConfigGenerationGuard 构建跳过: {exc}")
+
         workdir = self._optimization_workdir()
-        if not workdir:
-            return ""
-        info(
-            "[RUN_CONTEXT] action=managed_path "
-            f"optimization_workdir={json.dumps(workdir, ensure_ascii=False)}"
-        )
-        return (
-            "[ManagedRuntimePaths]\n"
-            f"agent_run_id={self._active_agent_run_id}\n"
-            f"optimization_workdir={workdir}\n"
-            "The optimization_workdir above is created and owned by Runtime. "
-            "Use it exactly; do not derive, rename, or replace its agent_run_id. "
-            "The execute_python tool receives it as a Path variable named "
-            "optimization_workdir."
-        )
+        if workdir:
+            info(
+                "[RUN_CONTEXT] action=managed_path "
+                f"optimization_workdir={json.dumps(workdir, ensure_ascii=False)}"
+            )
+            parts.append(
+                "[ManagedRuntimePaths]\n"
+                f"agent_run_id={self._active_agent_run_id}\n"
+                f"optimization_workdir={workdir}\n"
+                "The optimization_workdir above is created and owned by Runtime. "
+                "Use it exactly; do not derive, rename, or replace its agent_run_id. "
+                "The execute_python tool receives it as a Path variable named "
+                "optimization_workdir."
+            )
+        return "\n\n".join(parts)
 
     def _validate_managed_tool_call(self, tc: ToolCall) -> str | None:
         """Reject optimization Python code that targets another work directory."""

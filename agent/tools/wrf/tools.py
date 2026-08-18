@@ -486,7 +486,14 @@ def _handle_run_wrf(
             mode=mode,
         )
     except Exception as exc:
-        return json.dumps({"status": "failed", "error": str(exc)}, ensure_ascii=False)
+        return json.dumps(
+            {
+                "status": "failed",
+                "affects_workflow": True,
+                "error": str(exc),
+            },
+            ensure_ascii=False,
+        )
     if guard_payload is not None:
         return json.dumps(guard_payload, ensure_ascii=False)
 
@@ -543,7 +550,14 @@ def _handle_run_wrf(
             stage="input_binding",
             error=str(exc),
         )
-        return json.dumps({"status": "failed", "error": str(exc)}, ensure_ascii=False)
+        return json.dumps(
+            {
+                "status": "failed",
+                "affects_workflow": True,
+                "error": str(exc),
+            },
+            ensure_ascii=False,
+        )
 
     def _return_failed_before_provider(stage: str, error: str, details: object | None = None) -> str:
         """在进入 provider 之前失败时，同步把 SoftwareRun 标记为 failed。"""
@@ -742,6 +756,7 @@ def _handle_run_wrf(
             )
             failed_payload = {
                 "status": "failed",
+                "affects_workflow": True,
                 "stage": failed_phases[0],
                 "mode": mode,
                 "software_run_id": software_run.software_run_id,
@@ -778,6 +793,7 @@ def _handle_run_wrf(
                 "config_dir": resolved_config_dir,
                 "wrfout_count": len(wrfout_files),
                 "met_em_count": data.get("wps", {}).get("met_em_count", 0),
+                "met_em_metadata": data.get("wps", {}).get("met_em_metadata", {}),
                 "remote_run_dir": data.get("wrf", {}).get("remote_run_dir", ""),
                 "remote_dirs": diagnostics.get("remote_dirs", {}),
                 "log_paths": diagnostics.get("log_paths", {}),
@@ -929,6 +945,7 @@ def _handle_run_wrf(
         ) or updated_run
         failed_payload = {
             "status": "failed",
+            "affects_workflow": True,
             "stage": stage,
             "mode": mode,
             "software_run_id": software_run.software_run_id,
@@ -1190,8 +1207,10 @@ def _handle_generate_plots(
     # info("[tool calling]: generate_plots")
     from pathlib import Path
     import re
+    from app.common.artifact import _filesystem_path
     td = Path(trial_dir)
-    wrfout_files = sorted(td.glob("wrfout_d0*"))
+    fs_td = _filesystem_path(td)
+    wrfout_files = sorted(fs_td.glob("wrfout_d0*"))
 
     # ── 扫描 wrfout 文件 ───────────────────────────────────────────
     domains_map: dict[int, list[Path]] = {}
@@ -1224,17 +1243,17 @@ def _handle_generate_plots(
     multi_time = any(v > 1 for v in n_times_per_domain.values())
 
     # ── ERA5 / PALM / sibling trial 检测 ──────────────────────────
-    era5_dir = td.parent / "era5"
+    era5_dir = fs_td.parent / "era5"
     era5_available = era5_dir.exists() and any(era5_dir.glob("*.nc"))
 
-    sibling_trials = sorted(td.parent.glob("trial_*"))
-    other_trials = [s.name for s in sibling_trials if s.resolve() != td.resolve()]
+    sibling_trials = sorted(fs_td.parent.glob("trial_*"))
+    other_trials = [s.name for s in sibling_trials if s.resolve() != fs_td.resolve()]
     has_sibling_trials = bool(other_trials)
 
-    palm_out = td / "palm_output"
+    palm_out = fs_td / "palm_output"
     palm_available = palm_out.exists() and any(palm_out.glob("*.nc"))
 
-    palm_input = td / "palm_input"
+    palm_input = fs_td / "palm_input"
     palm_input_available = palm_input.exists() and any(palm_input.glob("*.nc"))
 
     # ── 导入提示词库 ────────────────────────────────────────────────
@@ -1344,7 +1363,7 @@ APPLY_CHANGES_SCHEMA = {
         },
         "changes_json": {
             "type": "string",
-            "description": "要应用的修改列表 JSON。格式: [{\"parameter\": \"mp_physics\", \"new_value\": 8, \"confidence\": \"high\", \"rationale\": \"为什么改这个参数\"}]。rationale 为可选字段，记录调参理由。",
+            "description": "要应用的修改列表 JSON。格式: [{\"parameter\": \"mp_physics\", \"new_value\": 8, \"confidence\": \"high\", \"rationale\": \"为什么改这个参数\"}]。普通参数可直接应用；domain 结构参数会返回 requires_regeneration；用户约束和环境绑定参数会被拒绝直接修改。rationale 为可选字段。",
         },
     },
     "required": ["current_params_json", "changes_json"],
@@ -1354,7 +1373,7 @@ APPLY_CHANGES_SCHEMA = {
 @tool(name="apply_changes", show_result=True)
 @log_tool("应用参数修改")
 def _handle_apply_changes(current_params_json: str, changes_json: str) -> str:
-    """验证并应用 namelist 参数修改。检查不可变参数和 PBL-SFCLAY 配对约束。"""
+    """验证参数修改，并区分直接应用、拒绝和完整配置重生成。"""
     # info("[tool calling]: apply_changes")
 
     from app.functions.apply_decision import (
@@ -1375,12 +1394,31 @@ def _handle_apply_changes(current_params_json: str, changes_json: str) -> str:
         "changes": changes,
     }
 
-    # 验证
+    # 先分类，避免结构参数被零散覆盖或混合修改被部分应用。
     validation = validate_decision(decision, current_params)
-    if not validation["valid"]:
+    if validation["status"] == "rejected":
         return json.dumps({
             "status": "rejected",
+            "changes": changes,
+            "affected_parameters": validation["protected_parameters"],
             "errors": validation["errors"],
+            "warnings": validation["warnings"],
+        }, ensure_ascii=False)
+
+    if validation["status"] == "requires_regeneration":
+        return json.dumps({
+            "status": "requires_regeneration",
+            "changes": changes,
+            "affected_parameters": validation["regeneration_parameters"],
+            "reason": (
+                "Domain structure parameters must be regenerated as a coherent "
+                "WPS/WRF configuration; no parameter was applied in place."
+            ),
+            "next_action": {
+                "skill": "wrf-namelist-generation",
+                "create_new_config_version": True,
+                "validate_before_execution": True,
+            },
             "warnings": validation["warnings"],
         }, ensure_ascii=False)
 
@@ -1389,6 +1427,9 @@ def _handle_apply_changes(current_params_json: str, changes_json: str) -> str:
     return json.dumps({
         "status": "applied",
         "changes": changes,
+        "affected_parameters": [
+            change.get("parameter", "") for change in changes
+        ],
         "new_params": new_params,
         "warnings": validation["warnings"],
     }, ensure_ascii=False, default=str, indent=2)
@@ -2592,17 +2633,14 @@ def _handle_check_remote_env(
 # ── SSH 连接辅助（供工作流管理工具复用） ─────────────────────────────
 def _ssh_connect():
     """建立 SSH 连接，返回 (exe, wrf_run_dir)。"""
-    from pathlib import Path as _P
     from app.services.ssh_skill_client import get_shared_client
     import yaml
-    cfg_path = _P(__file__).resolve().parent.parent.parent / "config" / "user_config.yaml"
+    cfg_path = _V4_ROOT / "config" / "user_config.yaml"
     raw = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
-    server_cfg = raw.get("server", {})
     wrf_cfg = raw.get("wrf", {})
     wrf_home = wrf_cfg.get("home", "/home/user/Build_WRF")
     wrf_run_sub = wrf_cfg.get("wrf_run_dir", "WRF/test/em_real")
-    ssh_alias = server_cfg.get("ssh_alias", "wrf-server")
-    exe = get_shared_client(ssh_alias)
+    exe = get_shared_client()
     nc_lib = f"{wrf_home}/LIBRARIES/netcdf/lib"
     mp_bin = f"{wrf_home}/LIBRARIES/mpich/bin"
     exe._env = f"export LD_LIBRARY_PATH={nc_lib}:$LD_LIBRARY_PATH && export PATH={mp_bin}:$PATH && "
@@ -2628,8 +2666,20 @@ COLLECT_WRF_OUTPUTS_SCHEMA = {
 }
 
 
-# 返回 Artifact 中真实存在的本地位置。
+# 去掉 \\?\ 长路径前缀，还原普通路径（仅用于展示/返回）。
+def _plain_wrf_path(path: Path) -> Path:
+    text = str(path)
+    if text.startswith("\\\\?\\UNC\\"):
+        return Path("\\\\" + text[len("\\\\?\\UNC\\"):])
+    if text.startswith("\\\\?\\"):
+        return Path(text[4:])
+    return path
+
+
+# 返回 Artifact 中真实存在的本地位置（带 \\?\ 前缀，供本地文件系统操作使用）。
 def _artifact_local_paths(artifact) -> list[Path]:
+    from app.common.artifact import _filesystem_path
+
     paths: list[Path] = []
     for location in artifact.locations:
         if location.get("kind") not in {"local_file", "local_directory"}:
@@ -2637,9 +2687,9 @@ def _artifact_local_paths(artifact) -> list[Path]:
         value = location.get("path")
         if not isinstance(value, str) or not value:
             continue
-        path = Path(value)
-        if path.exists():
-            paths.append(path)
+        fs_path = _filesystem_path(Path(value))
+        if fs_path.exists():
+            paths.append(fs_path)
     return paths
 
 
@@ -2687,11 +2737,18 @@ def _already_collected_wrf_payload(software_run_id: str, artifact) -> str:
             "collect_status": "already_collected",
             "software_run_id": software_run_id,
             "artifact_id": artifact.artifact_id,
-            "local_paths": [str(path) for path in _artifact_local_paths(artifact)],
+            "local_paths": [str(_plain_wrf_path(path)) for path in _artifact_local_paths(artifact)],
             "message": "本地 WRF 输出 Artifact 已存在；远程目录无需再次收集。",
         },
         ensure_ascii=False,
     )
+
+
+# 根据产物体积计算远程 TAR 归档允许的最长时间。
+def _wrf_archive_timeout(bundle_bytes: int) -> int:
+    """按最低 10 MiB/s 的归档速度预估，并留出两倍时间与 5 分钟余量。"""
+    estimated = int(max(bundle_bytes, 0) / (10 * 1024 * 1024) * 2 + 300)
+    return min(7200, max(900, estimated))
 
 
 @tool(name="collect_wrf_outputs", show_result=True)
@@ -2754,16 +2811,21 @@ def _handle_collect_wrf_outputs(
             software_run_id,
         )
     local_output = local_base / "wrf_output"
-    local_output.mkdir(parents=True, exist_ok=True)
+    from app.common.artifact import _filesystem_path
+
+    _fs_output = _filesystem_path(local_output)
+    _fs_output.mkdir(parents=True, exist_ok=True)
 
     remote_stage = f"/tmp/wpagent_wrf/{software_run_id}_{int(time.time())}"
     remote_bundle = f"{remote_stage}/bundle"
     remote_manifest = f"{remote_stage}/manifest.txt"
-    remote_archive = f"{remote_stage}/{software_run_id}.tar.gz"
-    local_archive = local_output.parent / f"{software_run_id}.tar.gz"
+    remote_archive = f"{remote_stage}/{software_run_id}.tar"
+    local_archive = local_output.parent / f"{software_run_id}.tar"
+    _fs_archive = _filesystem_path(local_archive)
 
     try:
-        # 1. 远程生成干净 bundle：只复制明确产物的普通文件，不跟随符号链接。
+        # 1. 远程生成干净 bundle：只收集明确产物的普通文件，不跟随符号链接。
+        # 优先使用硬链接，跨文件系统时才复制，避免为大体积 wrfout 重复写盘。
         wrf_patterns = (
             "wrfout_d0*",
             "wrfrst_d0*",
@@ -2796,7 +2858,7 @@ collect_dir() {{
     find "$dir" -maxdepth 1 -type f -name "$pattern" -print0
   done | sort -zu | while IFS= read -r -d '' file; do
     name="$(basename "$file")"
-    cp -p "$file" "$bundle/$label/$name"
+    ln "$file" "$bundle/$label/$name" 2>/dev/null || cp -p "$file" "$bundle/$label/$name"
     printf '%s/%s\\n' "$label" "$name" >> "$manifest"
   done
 }}
@@ -2805,13 +2867,14 @@ collect_dir wps {shlex.quote(remote_wps_dir)} {' '.join(shlex.quote(p) for p in 
 sort -u "$manifest" -o "$manifest"
 count="$(wc -l < "$manifest" | tr -d ' ')"
 [ "$count" -gt 0 ] || {{ echo "NO_OUTPUT_FILES"; exit 20; }}
-tar -C "$bundle" -czf {shlex.quote(remote_archive)} -T "$manifest"
-archive_size="$(stat -c%s {shlex.quote(remote_archive)})"
 bundle_bytes="$(du -sb "$bundle" | cut -f1)"
-printf 'COUNT=%s\\nARCHIVE_BYTES=%s\\nBUNDLE_BYTES=%s\\n' "$count" "$archive_size" "$bundle_bytes"
+printf 'COUNT=%s\\nBUNDLE_BYTES=%s\\n' "$count" "$bundle_bytes"
 """
-        info("下载: 远程生成 WRF 输出清单并打包")
-        ec, tar_out, tar_err = exe.execute(f"bash -lc {shlex.quote(collect_script)}", timeout=300)
+        info("下载: 远程生成 WRF 输出清单")
+        ec, prepare_out, prepare_err = exe.execute(
+            f"bash -lc {shlex.quote(collect_script)}",
+            timeout=3600,
+        )
         if ec != 0:
             update_software_run(
                 project_id,
@@ -2820,25 +2883,24 @@ printf 'COUNT=%s\\nARCHIVE_BYTES=%s\\nBUNDLE_BYTES=%s\\n' "$count" "$archive_siz
                 software_run_id,
                 metadata={
                     "collect_status": "failed",
-                    "collect_error": f"remote bundle failed: {tar_err or tar_out}",
+                    "collect_error": f"remote bundle failed: {prepare_err or prepare_out}",
                     "remote_run_dir": remote_run_dir,
                     "remote_wrf_dir": remote_wrf_dir,
                     "remote_wps_dir": remote_wps_dir,
                 },
             )
-            return json.dumps({"status": "failed", "error": f"远程打包失败: {tar_err or tar_out}"}, ensure_ascii=False)
+            return json.dumps({"status": "failed", "error": f"远程输出清单生成失败: {prepare_err or prepare_out}"}, ensure_ascii=False)
 
         bundle_stats: dict[str, int] = {}
-        for line in tar_out.splitlines():
+        for line in prepare_out.splitlines():
             if "=" not in line:
                 continue
             key, value = line.split("=", 1)
             if value.strip().isdigit():
                 bundle_stats[key.strip()] = int(value.strip())
         total_remote = bundle_stats.get("COUNT", 0)
-        archive_bytes = bundle_stats.get("ARCHIVE_BYTES", 0)
         bundle_bytes = bundle_stats.get("BUNDLE_BYTES", 0)
-        if total_remote <= 0 or archive_bytes <= 0:
+        if total_remote <= 0 or bundle_bytes <= 0:
             update_software_run(
                 project_id,
                 conversation_id,
@@ -2846,18 +2908,63 @@ printf 'COUNT=%s\\nARCHIVE_BYTES=%s\\nBUNDLE_BYTES=%s\\n' "$count" "$archive_siz
                 software_run_id,
                 metadata={
                     "collect_status": "failed",
-                    "collect_error": "remote archive is empty",
+                    "collect_error": "remote output bundle is empty",
                     "remote_manifest_path": remote_manifest,
                     "remote_archive_path": remote_archive,
                 },
             )
-            return json.dumps({"status": "failed", "error": "远程输出清单或压缩包为空"}, ensure_ascii=False)
+            return json.dumps({"status": "failed", "error": "远程输出清单为空"}, ensure_ascii=False)
+
+        # NetCDF 通常难以再次压缩。使用无压缩 TAR 可显著缩短准备时间，
+        # 并按实际产物体积动态放宽远程命令超时。
+        archive_timeout = _wrf_archive_timeout(bundle_bytes)
+        archive_script = f"""
+set -eu
+tar -C {shlex.quote(remote_bundle)} -cf {shlex.quote(remote_archive)} -T {shlex.quote(remote_manifest)}
+archive_size="$(stat -c%s {shlex.quote(remote_archive)})"
+printf 'ARCHIVE_BYTES=%s\\n' "$archive_size"
+"""
+        info(
+            f"下载: 远程打包 WRF 输出（无压缩 TAR，timeout={archive_timeout}s）"
+        )
+        ec, archive_out, archive_err = exe.execute(
+            f"bash -lc {shlex.quote(archive_script)}",
+            timeout=archive_timeout,
+        )
+        if ec != 0:
+            update_software_run(
+                project_id,
+                conversation_id,
+                simulation_case_id,
+                software_run_id,
+                metadata={
+                    "collect_status": "failed",
+                    "collect_error": f"remote archive failed: {archive_err or archive_out}",
+                    "remote_manifest_path": remote_manifest,
+                    "bundle_bytes": bundle_bytes,
+                    "archive_timeout_seconds": archive_timeout,
+                },
+            )
+            return json.dumps(
+                {"status": "failed", "error": f"远程 TAR 打包失败: {archive_err or archive_out}"},
+                ensure_ascii=False,
+            )
+        archive_bytes = 0
+        for line in archive_out.splitlines():
+            if line.startswith("ARCHIVE_BYTES="):
+                value = line.split("=", 1)[1].strip()
+                archive_bytes = int(value) if value.isdigit() else 0
+        if archive_bytes <= 0:
+            return json.dumps(
+                {"status": "failed", "error": "远程 TAR 归档为空"},
+                ensure_ascii=False,
+            )
 
         _, manifest_preview, _ = exe.execute(f"head -200 {shlex.quote(remote_manifest)} 2>/dev/null")
         manifest_files = [line.strip() for line in manifest_preview.splitlines() if line.strip()]
 
-        # 2. 下载单个压缩包（一次 SSH 连接），带进度回调。
-        info(f"下载: 传输压缩包 ({archive_bytes / 1024 / 1024:.1f}MB)")
+        # 2. 下载单个 TAR 归档（一次 SSH 连接），带进度回调。
+        info(f"下载: 传输 TAR 归档 ({archive_bytes / 1024 / 1024:.1f}MB)")
         emit("download_start", {"software_run_id": software_run_id, "total_bytes": archive_bytes})
 
         def _format_bytes(size: int | float) -> str:
@@ -2905,7 +3012,7 @@ printf 'COUNT=%s\\nARCHIVE_BYTES=%s\\nBUNDLE_BYTES=%s\\n' "$count" "$archive_siz
         _dl_progress._last_logged_percent = -100.0
         _dl_progress._started_at = time.time()
 
-        ok = exe.download_file(remote_archive, local_archive, progress_callback=_dl_progress)
+        ok = exe.download_file(remote_archive, _fs_archive, progress_callback=_dl_progress)
         if not ok:
             emit("download_progress", {"transferred": 0, "total": 0, "percent": -1})
             error = getattr(exe, "last_transfer_error", "") or "下载压缩包失败"
@@ -2931,7 +3038,7 @@ printf 'COUNT=%s\\nARCHIVE_BYTES=%s\\nBUNDLE_BYTES=%s\\n' "$count" "$archive_siz
             f"[{_progress_bar(100)}] 100.0% "
             f"{_format_bytes(archive_bytes)} / {_format_bytes(archive_bytes)} done"
         )
-        local_archive_bytes = local_archive.stat().st_size if local_archive.exists() else 0
+        local_archive_bytes = _fs_archive.stat().st_size if _fs_archive.exists() else 0
         if local_archive_bytes != archive_bytes:
             update_software_run(
                 project_id,
@@ -2949,7 +3056,7 @@ printf 'COUNT=%s\\nARCHIVE_BYTES=%s\\nBUNDLE_BYTES=%s\\n' "$count" "$archive_siz
             )
             return json.dumps({
                 "status": "failed",
-                "error": "压缩包大小校验失败",
+                "error": "TAR 归档大小校验失败",
                 "remote_archive_bytes": archive_bytes,
                 "local_archive_bytes": local_archive_bytes,
             }, ensure_ascii=False)
@@ -2958,20 +3065,20 @@ printf 'COUNT=%s\\nARCHIVE_BYTES=%s\\nBUNDLE_BYTES=%s\\n' "$count" "$archive_siz
         import shutil
         import tarfile
         info("下载: 本地解压")
-        if local_output.exists():
-            shutil.rmtree(local_output)
-        local_output.mkdir(parents=True, exist_ok=True)
-        with tarfile.open(local_archive, "r:*") as tar:
+        if _fs_output.exists():
+            shutil.rmtree(_fs_output)
+        _fs_output.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(_fs_archive, "r:*") as tar:
             for _m in tar.getmembers():
                 _m.name = _m.name.replace(":", "_").replace("?", "_").replace("*", "_")
-                tar.extract(_m, local_output, filter="data")
+                tar.extract(_m, _fs_output, filter="data")
 
         # 4. 清理远程临时 staging 文件。
         exe.execute(f"rm -rf {shlex.quote(remote_stage)} 2>/dev/null")
 
         # 5. 列出已下载文件，并做基本完整性校验。
         downloaded = sorted(
-            str(p.relative_to(local_output)) for p in local_output.rglob("*") if p.is_file()
+            str(p.relative_to(_fs_output)) for p in _fs_output.rglob("*") if p.is_file()
         )
         wrfout_files = [path for path in downloaded if path.replace("\\", "/").split("/")[-1].startswith("wrfout_d0")]
         if len(downloaded) != total_remote or not wrfout_files:
@@ -3009,6 +3116,7 @@ printf 'COUNT=%s\\nARCHIVE_BYTES=%s\\nBUNDLE_BYTES=%s\\n' "$count" "$archive_siz
             "wrfout_count": len(wrfout_files),
             "archive_bytes": archive_bytes,
             "bundle_bytes": bundle_bytes,
+            "archive_timeout_seconds": archive_timeout,
             "files": downloaded[:50],
             "remote_manifest_preview": manifest_files[:50],
             "remote_cleanup_status": "not_requested",
@@ -3030,6 +3138,7 @@ printf 'COUNT=%s\\nARCHIVE_BYTES=%s\\nBUNDLE_BYTES=%s\\n' "$count" "$archive_siz
                 "wrfout_count": len(wrfout_files),
                 "archive_bytes": archive_bytes,
                 "bundle_bytes": bundle_bytes,
+                "archive_timeout_seconds": archive_timeout,
                 "remote_wrf_dir": remote_wrf_dir,
                 "remote_wps_dir": remote_wps_dir,
                 "remote_output_manifest_preview": manifest_files[:50],
@@ -3068,7 +3177,8 @@ printf 'COUNT=%s\\nARCHIVE_BYTES=%s\\nBUNDLE_BYTES=%s\\n' "$count" "$archive_siz
                         step.workflow_step_id,
                         "completed",
                         status_reason=(
-                            f"WRF 输出已收集到本地 Artifact: {artifact.artifact_id}。"
+                            f"WRF 输出收集完成：{len(wrfout_files)} 个 wrfout，"
+                            f"本地 Artifact 为 {artifact.artifact_id}。"
                         ),
                     )
                 refreshed_step = WorkflowStepManager.get_workflow_step(
@@ -3130,6 +3240,7 @@ printf 'COUNT=%s\\nARCHIVE_BYTES=%s\\nBUNDLE_BYTES=%s\\n' "$count" "$archive_siz
                 "wrfout_count": len(wrfout_files),
                 "remote_archive_bytes": archive_bytes,
                 "bundle_bytes": bundle_bytes,
+                "archive_timeout_seconds": archive_timeout,
                 "remote_output_manifest_preview": manifest_files[:50],
             },
         )
@@ -3164,7 +3275,7 @@ printf 'COUNT=%s\\nARCHIVE_BYTES=%s\\nBUNDLE_BYTES=%s\\n' "$count" "$archive_siz
         return json.dumps({"status": "error", "error": f"下载过程异常: {e}"}, ensure_ascii=False)
     finally:
         exe.execute(f"rm -rf {shlex.quote(remote_stage)} 2>/dev/null")
-        # 清理本地临时压缩包。
+        # 清理本地临时 TAR 归档。
         if local_archive.exists():
             local_archive.unlink()
 
@@ -3518,13 +3629,15 @@ def _resolve_local_wrfout(
             return resolved, f"artifact:{artifact.artifact_id}"
 
     if file_path:
+        from app.common.artifact import _filesystem_path
+
         explicit = Path(file_path)
         explicit_paths = [explicit]
         normalized = explicit.with_name(explicit.name.replace(":", "_"))
         if normalized != explicit:
             explicit_paths.append(normalized)
         resolved = _select_wrfout_from_paths(
-            [path for path in explicit_paths if path.exists()],
+            [_filesystem_path(path) for path in explicit_paths if _filesystem_path(path).exists()],
             domain=domain,
             time_value=time_value,
         )
@@ -3598,11 +3711,11 @@ def _handle_inspect_wrfout(
 
     try:
         import xarray as xr
-        ds = xr.open_dataset(p)
+        ds = xr.open_dataset(str(p))
         info = {
             "status": "ok",
             "file": p.name,
-            "resolved_path": str(p),
+            "resolved_path": str(_plain_wrf_path(p)),
             "path_resolution": resolution,
             "size_bytes": p.stat().st_size,
             "size_readable": _fmt_size(p.stat().st_size),
@@ -3645,7 +3758,12 @@ def _fmt_size(b: int) -> str:
 DIAGNOSE_RSL_SCHEMA = {
     "type": "object",
     "properties": {
-        "run_dir": {"type": "string", "description": "远程 WRF 运行目录路径，通常为 runs/{software_run_id}/wrf"},
+        "run_dir": {
+            "type": "string",
+            "description": (
+                "SoftwareRun ID、WRF 运行目录，或具体 rsl.error/rsl.out 文件路径"
+            ),
+        },
         "remote": {"type": "boolean", "description": "是否为远程路径，默认 True"},
     },
     "required": ["run_dir"],
@@ -3658,24 +3776,62 @@ def _handle_diagnose_rsl_log(run_dir: str, remote: bool = True) -> str:
     """解析 WRF 的 rsl.error.0000 日志，自动识别崩溃原因并给出修复建议。"""
     # info("[tool calling]: diagnose_rsl_log")
     rsl_content = ""
+    resolved_path = ""
 
     if remote:
         try:
-            exe, _ = _ssh_connect()
+            exe, wrf_run = _ssh_connect()
         except Exception as e:
             return json.dumps({"status": "failed", "error": f"SSH 连接失败: {e}"})
-        ec, out, _ = exe.execute(f"cat {run_dir}/rsl.error.0000 2>/dev/null || echo 'FILE_NOT_FOUND'")
-        rsl_content = out
+        candidates = _rsl_log_candidates(run_dir, wrf_run)
+        for candidate in candidates:
+            ec, out, _ = exe.execute(f"cat {shlex.quote(candidate)}")
+            if ec == 0:
+                resolved_path = candidate
+                rsl_content = out
+                break
+        if not resolved_path:
+            return json.dumps(
+                {
+                    "status": "failed",
+                    "error": "未找到可读取的远程 rsl.error.0000 或 rsl.out.0000",
+                    "requested_path": run_dir,
+                    "checked_paths": candidates,
+                    "affects_workflow": False,
+                },
+                ensure_ascii=False,
+            )
     else:
         from pathlib import Path as _P
-        p = _P(run_dir) / "rsl.error.0000"
-        if p.exists():
-            rsl_content = p.read_text(encoding="utf-8", errors="replace")
-        else:
-            return json.dumps({"status": "failed", "error": f"文件不存在: {p}"})
+        candidates = _rsl_log_candidates(run_dir)
+        for candidate in candidates:
+            p = _P(candidate)
+            if p.is_file():
+                resolved_path = str(p)
+                rsl_content = p.read_text(encoding="utf-8", errors="replace")
+                break
+        if not resolved_path:
+            return json.dumps(
+                {
+                    "status": "failed",
+                    "error": "未找到可读取的本地 rsl.error.0000 或 rsl.out.0000",
+                    "requested_path": run_dir,
+                    "checked_paths": candidates,
+                    "affects_workflow": False,
+                },
+                ensure_ascii=False,
+            )
 
     if not rsl_content.strip():
-        return json.dumps({"status": "ok", "findings": [], "summary": "rsl.log 为空，WRF 可能尚未启动"})
+        return json.dumps(
+            {
+                "status": "failed",
+                "error": "rsl 日志存在但内容为空",
+                "resolved_path": resolved_path,
+                "affects_workflow": False,
+            },
+            ensure_ascii=False,
+        )
 
     findings = []
     missing_files = _extract_missing_runtime_files(rsl_content)
@@ -3691,6 +3847,15 @@ def _handle_diagnose_rsl_log(run_dir: str, remote: bool = True) -> str:
             "failure_type": "missing_runtime_dependency",
         })
     signatures = [
+        (
+            "namelist 解析错误",
+            "ERROR while reading namelist",
+            "Maybe here?",
+            (
+                "先核对报错参数在目标 WRF Registry/README 中的类型和单位，"
+                "尤其检查整数是否误写为浮点数；不能仅凭 Maybe here? 推断参数不受支持。"
+            ),
+        ),
         ("CFL 不稳定", "cfl", "domain", "d", "增加 e_we/e_sn 或减小 time_step（建议 time_step <= 6*dx_km）"),
         ("NaN 或无穷值", "nan", "floating point", "overflow", "通常是 CFL 不稳定或物理方案不兼容，检查 time_step 和 mp_physics"),
         ("FATAL 错误", "FATAL", "fatal", "ERROR", "具体看 FATAL 后的描述行，常见原因：缺少输入文件、namelist 参数错误"),
@@ -3739,6 +3904,7 @@ def _handle_diagnose_rsl_log(run_dir: str, remote: bool = True) -> str:
 
     result = {
         "status": "ok",
+        "resolved_path": resolved_path,
         "total_lines": len(all_lines),
         "cfl_count": cfl_count,
         "cfl_domains": sorted(cfl_domains) if cfl_domains else None,
@@ -3756,6 +3922,30 @@ def _handle_diagnose_rsl_log(run_dir: str, remote: bool = True) -> str:
         pass
 
     return json.dumps(result, ensure_ascii=False)
+
+
+def _rsl_log_candidates(run_dir: str, wrf_run_dir: str = "") -> list[str]:
+    """把 SoftwareRun ID、目录或日志文件统一解析为候选日志路径。"""
+    value = str(run_dir or "").strip().rstrip("/")
+    if not value:
+        return []
+    if re.fullmatch(r"swrun_[A-Za-z0-9_-]+", value):
+        if not wrf_run_dir:
+            return []
+        value = f"{wrf_run_dir.rstrip('/')}/runs/{value}/wrf"
+    if re.search(r"[\\/]rsl\.(?:error|out)\.\d+$", value):
+        sibling = re.sub(
+            r"([\\/])rsl\.(?:error|out)\.\d+$",
+            r"\1rsl.out.0000",
+            value,
+        )
+        return list(dict.fromkeys([value, sibling]))
+    return [
+        f"{value}/rsl.error.0000",
+        f"{value}/rsl.out.0000",
+        f"{value}/wrf/rsl.error.0000",
+        f"{value}/wrf/rsl.out.0000",
+    ]
 
 
 def _extract_missing_runtime_files(rsl_content: str) -> list[str]:

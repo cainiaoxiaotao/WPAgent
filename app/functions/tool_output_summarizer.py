@@ -348,6 +348,9 @@ def _summarize_apply_changes(result: dict) -> str:
     """apply_changes 摘要"""
     if result.get("status") == "rejected":
         return f"REJECTED: {result.get('errors', ['unknown'])[0][:80]}"
+    if result.get("status") == "requires_regeneration":
+        parameters = result.get("affected_parameters", [])
+        return f"REQUIRES_REGENERATION: [{','.join(parameters)}]"
     changes = result.get("changes", [])
     params = result.get("new_params", {})
     changed = [c.get("parameter", "") for c in changes]

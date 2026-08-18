@@ -85,6 +85,7 @@ def _register_palm_data_artifact(
     artifact_type: str,
     locations: list[dict],
     source_tool: str,
+    source: dict | None = None,
     metadata: dict | None = None,
 ) -> str:
     artifact = register_artifact(
@@ -96,7 +97,7 @@ def _register_palm_data_artifact(
         workflow_step_id=workflow_step_id,
         locations=locations,
         lifecycle_status="available",
-        source={"tool": source_tool},
+        source={"tool": source_tool, **(source or {})},
         metadata=metadata or {},
     )
     return artifact.artifact_id
@@ -173,8 +174,32 @@ def _remote_artifact_inputs(
     )
 
 
+# 从输入 Artifact 中取出 WRF4PALM 准备阶段记录的元数据。
+def _wrf4palm_input_metadata(
+    project_id: str,
+    conversation_id: str,
+    simulation_case_id: str,
+    artifact_ids: list[str] | None,
+) -> dict:
+    """Return metadata from the first wrf4palm_input Artifact."""
+    for artifact_id in dict.fromkeys(artifact_ids or []):
+        artifact = get_artifact(
+            project_id,
+            conversation_id,
+            simulation_case_id,
+            artifact_id,
+        )
+        if artifact and artifact.artifact_type == "wrf4palm_input":
+            return dict(artifact.metadata or {})
+    return {}
+
+
 # Make the WRF4PALM runtime snapshot consume its SoftwareRun-local wrfout folder.
-def _bind_wrf4palm_runtime_input(config_dir: str) -> None:
+def _bind_wrf4palm_runtime_input(
+    config_dir: str,
+    *,
+    recommended_palm_z_origin: float | None = None,
+) -> dict:
     """Rewrite only the per-run config snapshot, never the ConfigVersion."""
     import re
 
@@ -188,7 +213,59 @@ def _bind_wrf4palm_runtime_input(config_dir: str) -> None:
     )
     if count != 1:
         raise ValueError("wrf4palm.ini 缺少唯一的 wrf_path 配置项")
+    applied_z_origin = None
+    if recommended_palm_z_origin is not None and recommended_palm_z_origin > 0:
+        z_match = re.search(
+            r'(?mi)^(\s*z_origin\s*=\s*)([-+]?\d+(?:\.\d+)?)(\s*,.*)$',
+            updated,
+        )
+        if z_match and abs(float(z_match.group(2))) < 1e-6:
+            applied_z_origin = float(recommended_palm_z_origin)
+            updated = re.sub(
+                r'(?mi)^(\s*z_origin\s*=\s*)[-+]?\d+(?:\.\d+)?(\s*,.*)$',
+                rf'\g<1>{applied_z_origin:.3f}\g<2>',
+                updated,
+                count=1,
+            )
     config_path.write_text(updated, encoding="utf-8")
+    return {"applied_palm_z_origin": applied_z_origin}
+
+
+# 估算 WRF4PALM 的高度基准，避免 dynamic driver 被全部插值到地形以下。
+def _estimate_remote_wrf4palm_z_origin(exe, wrf_output_dir: str) -> float | None:
+    """Estimate PALM z_origin from the mean HGT of the first prepared wrfout."""
+    ec, file_out, _ = exe.execute(
+        f"find {shlex.quote(wrf_output_dir)} -maxdepth 1 -type f "
+        "-name 'wrfout_d??_*' | sort | head -1"
+    )
+    first_file = (file_out or "").strip().splitlines()[0] if file_out.strip() else ""
+    if ec != 0 or not first_file:
+        return None
+    script = r"""
+import sys
+import xarray as xr
+import numpy as np
+
+path = sys.argv[1]
+ds = xr.open_dataset(path)
+hgt = ds["HGT"]
+if "Time" in hgt.dims:
+    hgt = hgt.isel(Time=0)
+value = float(np.nanmean(hgt.values))
+print(f"{value:.3f}")
+"""
+    cmd = (
+        f"python3 - {shlex.quote(first_file)} <<'PY'\n"
+        f"{script}\n"
+        "PY"
+    )
+    ec, out, _ = exe.execute(cmd)
+    if ec != 0:
+        return None
+    try:
+        return float((out or "").strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return None
 
 # PALM 已知参数集合（用于输入验证、经验文件补全）
 _KNOWN_PALM_KEYS = {
@@ -310,6 +387,28 @@ _REQUIRED_WRF4PALM_KEYS = {
     "dynamic_ts_seconds",
 }
 
+_WRF4PALM_CONFIG_KEYS = {
+    *_REQUIRED_WRF4PALM_KEYS,
+    "palm_dz_m",
+    "palm_zmax",
+    "dz_stretch_factor",
+    "dz_stretch_level",
+    "dz_max",
+    "dz_soil",
+    "soil_moisture_default",
+    "wrf_output_pattern",
+    "wrf4palm_geostrophic",
+    "palm_z_origin",
+    "palm_proj",
+    "wrf4palm_nx",
+    "wrf4palm_ny",
+}
+
+_WRF4PALM_PARAM_ALIASES = {
+    "geostrophic": "wrf4palm_geostrophic",
+    "msoil": "soil_moisture_default",
+}
+
 _REQUIRED_PALM_KEYS = {
     "palm_nx", "palm_ny", "palm_nz",
     "palm_dx_m", "palm_dy_m",
@@ -424,8 +523,8 @@ def _build_vars_dict(params: dict) -> dict:
         "palmpy_building_file": str(_get("palmpy_building_file", "")),
         "palm_width_m": _fi(_get("palm_width_m"), 500),
         "palm_height_m": _fi(_get("palm_height_m"), 500),
-        "palmpy_origin_x": _ff(_get("palmpy_origin_x"), 0.0),
-        "palmpy_origin_y": _ff(_get("palmpy_origin_y"), 0.0),
+        "palmpy_origin_x": _coord(_get("palmpy_origin_x"), 0.0),
+        "palmpy_origin_y": _coord(_get("palmpy_origin_y"), 0.0),
         "palm_zmax": _fi(_get("palm_zmax"), 400),
         "palm_dx_m": _fi(_get("palm_dx_m"), 10),
         "palm_dy_m": _fi(_get("palm_dy_m"), 10),
@@ -603,6 +702,68 @@ def _unknown_palmpy_params(params: dict) -> list[str]:
             and not _re.match(r"^domain_\d+_", key)
         )
     )
+
+
+def _normalize_wrf4palm_params(params: dict) -> tuple[dict, dict[str, str], list[str]]:
+    """规整 WRF4PALM 工具入参，避免把 ini 字段名当作工具字段导致崩溃。"""
+    normalized = dict(params)
+    applied_aliases: dict[str, str] = {}
+    for alias, canonical in _WRF4PALM_PARAM_ALIASES.items():
+        if alias not in normalized:
+            continue
+        if canonical not in normalized or normalized.get(canonical) in (None, ""):
+            normalized[canonical] = normalized[alias]
+        normalized.pop(alias, None)
+        applied_aliases[alias] = canonical
+
+    unknown = sorted(
+        key
+        for key in normalized
+        if not key.startswith("_") and key not in _WRF4PALM_CONFIG_KEYS
+    )
+    return normalized, applied_aliases, unknown
+
+
+def _derive_wrf4palm_vertical(params: dict, warnings: list[str]) -> dict:
+    """根据 palm_dz_m / palm_zmax / palm_nz 推导一致的垂直网格。
+
+    WRF4PALM 的 [domain] dz 由 palm_dz_m 决定；palm_zmax 给出目标域顶后，
+    工具自动推导 palm_nz（均匀网格，域顶 = nz × dz），保证与 PALMPY static
+    driver 的 zmax 和 PALM namelist 的 nz/dz 可对齐。不传时保持默认行为。
+    """
+    result = dict(params)
+    dz_raw = result.get("palm_dz_m")
+    zmax_raw = result.get("palm_zmax")
+    nz_raw = result.get("palm_nz")
+    try:
+        dz = float(dz_raw) if dz_raw not in (None, "") else None
+        zmax = float(zmax_raw) if zmax_raw not in (None, "") else None
+        nz = int(nz_raw) if nz_raw not in (None, "") else None
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"垂直网格参数无效: {exc}")
+    if dz is not None and dz <= 0:
+        raise ValueError("palm_dz_m 必须大于 0")
+    if zmax is not None and zmax <= 0:
+        raise ValueError("palm_zmax 必须大于 0")
+    if zmax is None:
+        return result
+    effective_dz = dz if dz is not None else 10.0
+    needed = max(1, int(round(zmax / effective_dz)))
+    if nz is None:
+        result["palm_nz"] = needed
+        warnings.append(
+            f"按 palm_zmax={zmax:g}、palm_dz_m={effective_dz:g} 自动推导 palm_nz={needed}"
+        )
+    else:
+        top = nz * effective_dz
+        if top < zmax:
+            new_nz = max(needed, nz)
+            warnings.append(
+                f"palm_nz={nz}×palm_dz_m={effective_dz:g}=域顶{top:g}m 低于 "
+                f"palm_zmax={zmax:g}，已将 palm_nz 调至 {new_nz}"
+            )
+            result["palm_nz"] = new_nz
+    return result
 
 
 def _validate_wrf4palm_config_file(path: Path) -> list[str]:
@@ -796,6 +957,9 @@ GENERATE_PALMPY_CONFIG_SCHEMA = {
                 "未知字段会使本次调用直接失败，不会被忽略。\n"
                 "必填：palm_nx、palm_ny、palm_dx_m、palm_dy_m、center_lat、"
                 "center_lon、end_time；end_time 是模拟时长秒数，不是日期字符串。\n"
+                "网格点数（nx+1、ny+1）应优先选择可分解的数（如 100、120、240），"
+                "避免质数点数（如 101、103）导致多核并行只能单核；"
+                "例如 100×100 点应写 palm_nx=99、palm_ny=99。\n"
                 "GIS 本地路径：palmpy_dhm_local_path、palmpy_landuse_local_path、"
                 "palmpy_building_local_path。启用对应 terrain、landcover 或 buildings "
                 "时必须提供；远程文件名默认使用 terrain.tif、landuse.tif、"
@@ -906,6 +1070,7 @@ def _handle_generate_palmpy_config(
         }, ensure_ascii=False)
 
     from app.functions.provider_palm_prep import (
+        clip_raster as _align_raster_to_grid,
         project_lonlat,
         utm_epsg_for_lonlat,
     )
@@ -968,6 +1133,101 @@ def _handle_generate_palmpy_config(
         "palmpy_config",
         resolved_config_version_id,
     )
+
+    aligned_inputs: dict[str, dict] = {}
+    target_bounds = ",".join(
+        str(value)
+        for value in (
+            expected_origin_x,
+            expected_origin_y,
+            expected_origin_x + expected_width,
+            expected_origin_y + expected_height,
+        )
+    )
+    expected_raster_width = int(params["palm_nx"]) + 1
+    expected_raster_height = int(params["palm_ny"]) + 1
+    try:
+        from pyproj import Transformer as _Transformer
+
+        _to_lonlat = _Transformer.from_crs(
+            f"EPSG:{target_epsg}",
+            "EPSG:4326",
+            always_xy=True,
+        )
+        lon_min, lat_min = _to_lonlat.transform(expected_origin_x, expected_origin_y)
+        lon_max, lat_max = _to_lonlat.transform(
+            expected_origin_x + expected_width,
+            expected_origin_y + expected_height,
+        )
+        clip_bbox_for_metadata = (
+            f"{min(lon_min, lon_max)},{min(lat_min, lat_max)},"
+            f"{max(lon_min, lon_max)},{max(lat_min, lat_max)}"
+        )
+    except Exception:
+        degree_pad = max(expected_width, expected_height) / 111_000.0
+        clip_bbox_for_metadata = (
+            f"{center_lon - degree_pad},{center_lat - degree_pad},"
+            f"{center_lon + degree_pad},{center_lat + degree_pad}"
+        )
+
+    for role, local_field, remote_field, resampling_method in (
+        ("terrain", "palmpy_dhm_local_path", "palmpy_dhm_file", "bilinear"),
+        ("landuse", "palmpy_landuse_local_path", "palmpy_landuse_file", "nearest"),
+    ):
+        flag_name = "enable_terrain" if role == "terrain" else "enable_landcover"
+        if not params.get(flag_name, False):
+            continue
+        source_path = str(params.get(local_field) or "").strip()
+        if not source_path:
+            continue
+        role_dir = "t" if role == "terrain" else "l"
+        align_dir = (
+            _default_case_artifact_dir(
+                project_id,
+                conversation_id,
+                simulation_case_id,
+                "pi",
+            )
+            / resolved_config_version_id
+            / role_dir
+        )
+        result = _align_raster_to_grid(
+            input_path=source_path,
+            output_dir=str(align_dir),
+            clip_bbox=clip_bbox_for_metadata,
+            target_crs=f"EPSG:{target_epsg}",
+            target_resolution_m=0.0,
+            resampling=resampling_method,
+            target_bounds=target_bounds,
+            target_width=expected_raster_width,
+            target_height=expected_raster_height,
+        )
+        if result.status != "succeeded":
+            return _json.dumps({
+                "status": "failed",
+                "error": f"{role} 无法对齐到 PALM 静态网格: {result.message}",
+                "hint": (
+                    "请检查源 GIS 栅格是否覆盖 PALM 域，或重新准备覆盖范围更大的 "
+                    "DEM/landuse。"
+                ),
+            }, ensure_ascii=False)
+        data = result.data or {}
+        params[local_field] = str(data.get("output") or source_path)
+        aligned_inputs[role] = {
+            "source": source_path,
+            "aligned": params[local_field],
+            "remote_file": str(params.get(remote_field) or ""),
+            "width": data.get("width"),
+            "height": data.get("height"),
+            "resolution": data.get("resolution"),
+            "target_crs": data.get("target_crs"),
+            "target_bounds": target_bounds,
+        }
+        info(
+            "[PALMPY] action=align_static_input "
+            f"role={role} size={data.get('width')}x{data.get('height')} "
+            f"target={expected_raster_width}x{expected_raster_height}"
+        )
 
     # 从 user_config.yaml 读取 palmpy_input_dir 默认值
     import yaml as _yaml
@@ -1063,6 +1323,7 @@ def _handle_generate_palmpy_config(
                     "buildings": str(params.get("palmpy_building_file") or ""),
                 },
                 "remote_input_dir": str(params.get("palmpy_input_dir") or ""),
+                "aligned_inputs": aligned_inputs,
             },
         },
     )
@@ -1093,6 +1354,7 @@ def _handle_generate_palmpy_config(
             "canopy": params.get("enable_canopy", True),
             "pavement": params.get("enable_pavement", True),
         },
+        "aligned_inputs": aligned_inputs,
         "unresolved_placeholders": unresolved if unresolved else None,
     }, ensure_ascii=False)
 
@@ -1317,7 +1579,9 @@ GENERATE_WRF4PALM_CONFIG_SCHEMA = {
                 "系统会由中心经纬度确定 UTM 投影，由 palm_nx/palm_ny 推导 "
                 "WRF4PALM 网格点数，并由 origin_date_time/end_time 推导起止时间。\n"
                 "palm_z_origin 必须来自 PALMPY static driver 日志中的 origin_z；"
-                "只有确认 static driver 未发生地形下移时才可为 0。\n"
+                "如果还没有 static driver，可使用 prepare_wrf4palm_data 返回的 "
+                "recommended_palm_z_origin；只有确认平坦地形且 static driver "
+                "未发生地形下移时才可为 0。\n"
             ),
         },
         "simulation_case_id": {
@@ -1355,6 +1619,21 @@ def _handle_generate_wrf4palm_config(
     if not isinstance(params, dict):
         return _json.dumps({"status": "failed", "error": "params_json 必须是一个 JSON 对象"}, ensure_ascii=False)
 
+    params, applied_aliases, unknown = _normalize_wrf4palm_params(params)
+    if unknown:
+        return _json.dumps({
+            "status": "failed",
+            "error": f"WRF4PALM 工具参数包含未知字段: {unknown}",
+            "hint": (
+                "不要把 wrf4palm.ini 的节内字段名直接作为工具入参。"
+                "请使用工具 Schema 中列出的字段；例如 geostrophic 应写为 "
+                "wrf4palm_geostrophic，msoil 应写为 soil_moisture_default。"
+            ),
+            "unknown_fields": unknown,
+            "accepted_fields": sorted(_WRF4PALM_CONFIG_KEYS),
+            "accepted_aliases": dict(_WRF4PALM_PARAM_ALIASES),
+        }, ensure_ascii=False)
+
     missing = [k for k in _REQUIRED_WRF4PALM_KEYS if k not in params]
     if missing:
         return _json.dumps({
@@ -1362,10 +1641,12 @@ def _handle_generate_wrf4palm_config(
             "error": f"缺少必填 WRF4PALM 参数: {missing}",
             "hint": "请提供 palm_nx, palm_ny, palm_nz, palm_dx_m, palm_dy_m, "
                     "center_lat, center_lon, origin_date_time, "
-                    "end_time, dynamic_ts_seconds",
+                    "end_time, dynamic_ts_seconds。垂直网格可用 palm_dz_m（近地面"
+                    "层厚）与 palm_zmax（目标域顶）控制，工具会自动推导 palm_nz。",
         }, ensure_ascii=False)
 
     _warn_unknown_params(params)
+    warnings: list[str] = []
     try:
         from datetime import datetime, timedelta, timezone
 
@@ -1382,17 +1663,18 @@ def _handle_generate_wrf4palm_config(
         if duration_seconds <= 0 or dynamic_ts <= 0:
             raise ValueError("end_time 和 dynamic_ts_seconds 必须大于 0")
         end_dt = start_dt + timedelta(seconds=duration_seconds)
-        if (
-            start_dt.minute
-            or start_dt.second
-            or start_dt.microsecond
-            or end_dt.minute
-            or end_dt.second
-            or end_dt.microsecond
-        ):
+        if start_dt.minute or start_dt.second or start_dt.microsecond:
             raise ValueError(
-                "当前 WRF4PALM 版本的起止配置只支持整点时刻"
+                "当前 WRF4PALM 版本的起始配置只支持整点时刻"
             )
+        if end_dt.minute or end_dt.second or end_dt.microsecond:
+            rounded_end_dt = end_dt.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+            warnings.append(
+                "WRF4PALM 动态驱动结束时间已从 "
+                f"{end_dt.isoformat()} 向上取整到 {rounded_end_dt.isoformat()}；"
+                "PALM 主模拟时长仍由 palm_p3d 的 end_time 控制。"
+            )
+            end_dt = rounded_end_dt
     except (TypeError, ValueError) as exc:
         return _json.dumps({
             "status": "failed",
@@ -1401,9 +1683,25 @@ def _handle_generate_wrf4palm_config(
 
     try:
         case = get_simulation_case(project_id, conversation_id, simulation_case_id)
-        domain = (case.metadata or {}).get("simulation_domain", {}) if case else {}
-        expected_lat = domain.get("center_lat")
-        expected_lon = domain.get("center_lon")
+        metadata = dict(case.metadata or {}) if case else {}
+        domain = metadata.get("simulation_domain") or {}
+        if not isinstance(domain, dict):
+            domain = {}
+        domain_requirement = metadata.get("domain_requirement") or {}
+        if not isinstance(domain_requirement, dict):
+            domain_requirement = {}
+        expected_lat = (
+            domain.get("center_lat")
+            or domain.get("latitude")
+            or domain_requirement.get("center_lat")
+            or domain_requirement.get("latitude")
+        )
+        expected_lon = (
+            domain.get("center_lon")
+            or domain.get("longitude")
+            or domain_requirement.get("center_lon")
+            or domain_requirement.get("longitude")
+        )
         if expected_lat is not None and abs(float(params["center_lat"]) - float(expected_lat)) > 0.005:
             return _json.dumps({
                 "status": "failed",
@@ -1493,7 +1791,6 @@ def _handle_generate_wrf4palm_config(
             }, ensure_ascii=False)
         params[field_name] = expected
     params["wrf_output_path"] = "./wrf_output/"
-    warnings: list[str] = []
     if float(params.get("palm_z_origin") or 0.0) == 0.0:
         warnings.append(
             "palm_z_origin=0 仅适用于无地形下移的 static driver；"
@@ -1508,6 +1805,11 @@ def _handle_generate_wrf4palm_config(
         "wrf4palm_config",
         resolved_config_version_id,
     )
+
+    try:
+        params = _derive_wrf4palm_vertical(params, warnings)
+    except ValueError as exc:
+        return _json.dumps({"status": "failed", "error": str(exc)}, ensure_ascii=False)
 
     vars_dict = _build_vars_dict(params)
 
@@ -1550,6 +1852,7 @@ def _handle_generate_wrf4palm_config(
         "config_version_id": registered_config_version_id,
         "file": "wrf4palm.ini",
         "warnings": warnings,
+        "applied_aliases": applied_aliases,
         "unresolved_placeholders": unresolved if unresolved else None,
     }, ensure_ascii=False)
 
@@ -1729,6 +2032,48 @@ def _handle_check_palm_env(scope: str = "all") -> str:
             "path": entry,
             "exists": "OK" in out,
         }
+        python_path = env.get("palmpy_python", "python3")
+        _, py_out, _ = exe.execute(
+            f"test -x {shlex.quote(python_path)} && echo OK || "
+            f"(command -v {shlex.quote(python_path)} >/dev/null 2>&1 && echo OK || echo MISSING)"
+        )
+        checks["PALMPY Python"] = {
+            "path": python_path,
+            "exists": "OK" in py_out,
+        }
+        deps_script = "\n".join([
+            "import importlib, json",
+            "mods = ['geopandas', 'osgeo', 'rasterio', 'netCDF4', 'xarray', 'pyproj', 'shapely']",
+            "result = {}",
+            "for mod in mods:",
+            "    try:",
+            "        imported = importlib.import_module(mod)",
+            "        result[mod] = {'ok': True, 'version': getattr(imported, '__version__', '')}",
+            "    except Exception as exc:",
+            "        result[mod] = {'ok': False, 'error': repr(exc)}",
+            "print(json.dumps(result))",
+        ])
+        _, dep_out, dep_err = exe.execute(
+            f"{shlex.quote(python_path)} -c {shlex.quote(deps_script)}"
+        )
+        try:
+            dep_report = json.loads((dep_out or "").strip())
+        except json.JSONDecodeError:
+            dep_report = {
+                "error": (dep_err or dep_out or "PALMPY Python 依赖检查无输出").strip()
+            }
+        for dep_name, dep_info in dep_report.items():
+            if dep_name == "error":
+                checks["PALMPY Python 依赖检查"] = {
+                    "exists": False,
+                    "error": str(dep_info),
+                }
+                continue
+            checks[f"PALMPY Python 模块 {dep_name}"] = {
+                "exists": bool(dep_info.get("ok")),
+                "version": dep_info.get("version", ""),
+                "error": dep_info.get("error", ""),
+            }
 
     # WRF4PALM 目录和真实执行入口。
     if scope in ("all", "wrf4palm"):
@@ -1828,6 +2173,14 @@ RUN_PALM_SCHEMA = {
             "type": "array",
             "items": {"type": "string"},
             "description": "本次运行真实使用的 driver、WRF 输出或 GIS 输入 Artifact ID",
+        },
+        "mpi_ranks_override": {
+            "type": "integer",
+            "description": (
+                "仅覆盖本次 PALM 运行的 MPI 进程数上限。默认 0，表示自动探测远程核心数"
+                "并按当前网格测算最优处理器布局（网格分解约束内尽可能多用核心）。"
+                "smoke test 可传 1 做链路快速验证；正式运行除非必要不得传 1，应使用自动测算结果。"
+            ),
         },
         "auto_collect_outputs": {
             "type": "boolean",
@@ -2094,7 +2447,27 @@ def _handle_run_wrf4palm(
                 "run_wrf4palm 必须通过 input_artifact_ids 绑定 "
                 "prepare_wrf4palm_data 返回的 wrf4palm_input Artifact"
             )
-        _bind_wrf4palm_runtime_input(resolved_config_dir)
+        wrf4palm_input_metadata = _wrf4palm_input_metadata(
+            project_id,
+            conversation_id,
+            simulation_case_id,
+            input_artifact_ids,
+        )
+        z_origin_hint = wrf4palm_input_metadata.get(
+            "recommended_palm_z_origin"
+        )
+        try:
+            recommended_z_origin = (
+                float(z_origin_hint)
+                if z_origin_hint not in (None, "")
+                else None
+            )
+        except (TypeError, ValueError):
+            recommended_z_origin = None
+        runtime_config_patch = _bind_wrf4palm_runtime_input(
+            resolved_config_dir,
+            recommended_palm_z_origin=recommended_z_origin,
+        )
     except Exception as exc:
         if "software_run" in locals():
             update_software_run(
@@ -2115,7 +2488,10 @@ def _handle_run_wrf4palm(
         simulation_case_id,
         software_run.software_run_id,
         lifecycle_status="running",
-        metadata={"config_dir": resolved_config_dir},
+        metadata={
+            "config_dir": resolved_config_dir,
+            "runtime_config_patch": runtime_config_patch,
+        },
     )
     result = execute_wrf4palm(
         case_id=simulation_case_id,
@@ -2251,6 +2627,7 @@ def _handle_run_palm(
     software_run_id: str = "",
     run_index: int = 0,
     input_artifact_ids: list[str] | None = None,
+    mpi_ranks_override: int = 0,
     auto_collect_outputs: bool = True,
     delete_remote_after_collect: bool = True,
 ) -> str:
@@ -2320,6 +2697,7 @@ def _handle_run_palm(
         metadata={
             "internal_run_index": trial_index,
             "config_dir": resolved_config_dir,
+            "mpi_ranks_override": mpi_ranks_override or None,
         },
     )
 
@@ -2329,6 +2707,7 @@ def _handle_run_palm(
         config_dir=resolved_config_dir,
         software_run_id=software_run.software_run_id,
         input_remote_paths_by_type=remote_inputs_by_type,
+        mpi_ranks_override=mpi_ranks_override or None,
     )
 
     if result.status == "succeeded":
@@ -2804,22 +3183,41 @@ def _handle_collect_palm_outputs(
         return json.dumps({"status": "failed", "error": "远程 PALM SoftwareRun 目录为空"})
 
     from pathlib import Path as _Path
+    default_local_base = default_software_run_artifact_dir(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        software_run_id,
+    )
     if local_dir:
-        local_base = _Path(local_dir)
+        requested_local_base = _Path(local_dir)
+        if requested_local_base.is_absolute():
+            local_base = requested_local_base
+        else:
+            normalized_local_dir = str(requested_local_base).replace("\\", "/")
+            if normalized_local_dir.startswith("data/"):
+                local_base = _V4_ROOT / requested_local_base
+            elif normalized_local_dir.startswith("runs/"):
+                local_base = default_local_base.parent.parent / requested_local_base
+            else:
+                local_base = default_local_base / requested_local_base
     else:
-        local_base = default_software_run_artifact_dir(
-            project_id,
-            conversation_id,
-            simulation_case_id,
-            software_run_id,
-        )
-    local_trial = local_base / "palm_output"
+        local_base = default_local_base
+    local_trial = (
+        local_base
+        if local_base.name.lower() == "palm_output"
+        else local_base / "palm_output"
+    )
     import shutil as _shutil
-    if local_trial.exists():
-        _shutil.rmtree(local_trial)
-    local_trial.mkdir(parents=True, exist_ok=True)
+    from app.common.artifact import _filesystem_path
+
+    _fs_trial = _filesystem_path(local_trial)
+    if _fs_trial.exists():
+        _shutil.rmtree(_fs_trial)
+    _fs_trial.mkdir(parents=True, exist_ok=True)
 
     local_archive = local_trial.parent / f"{software_run_id}_palm_output.tar.gz"
+    _fs_archive = _filesystem_path(local_archive)
 
     try:
         info(f"[DOWNLOAD] source=PALM phase=archive files={total_remote}")
@@ -2850,7 +3248,7 @@ def _handle_collect_palm_outputs(
 
         ok = exe.download_file(
             remote_archive,
-            local_archive,
+            _fs_archive,
             progress_callback=_report_download_progress,
         )
         if not ok:
@@ -2858,7 +3256,7 @@ def _handle_collect_palm_outputs(
 
         import tarfile
         info("[DOWNLOAD] source=PALM phase=extract")
-        with tarfile.open(local_archive, "r:gz") as tar:
+        with tarfile.open(_fs_archive, "r:gz") as tar:
             for member in tar.getmembers():
                 if not member.isfile():
                     continue
@@ -2866,7 +3264,7 @@ def _handle_collect_palm_outputs(
                 safe_name = safe_name.replace(":", "_").replace("?", "_").replace("*", "_")
                 if not safe_name or safe_name.startswith("../") or "/../" in safe_name:
                     continue
-                target = local_trial / safe_name
+                target = _fs_trial / safe_name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 source = tar.extractfile(member)
                 if source is None:
@@ -2877,7 +3275,7 @@ def _handle_collect_palm_outputs(
         exe.execute(f"rm -f {remote_archive} 2>/dev/null")
 
         downloaded = sorted(
-            str(p.relative_to(local_trial)) for p in local_trial.rglob("*") if p.is_file()
+            str(p.relative_to(_fs_trial)) for p in _fs_trial.rglob("*") if p.is_file()
         )
         if len(downloaded) != total_remote:
             return json.dumps({
@@ -2888,7 +3286,7 @@ def _handle_collect_palm_outputs(
                 ),
             }, ensure_ascii=False)
 
-        netcdf_files = sorted((local_trial / "OUTPUT").glob("*.nc"))
+        netcdf_files = sorted((_fs_trial / "OUTPUT").glob("*.nc"))
         if not netcdf_files:
             return json.dumps({
                 "status": "failed",
@@ -3056,18 +3454,21 @@ INSPECT_PALM_OUTPUT_SCHEMA = {
 def _handle_inspect_palm_output(file_path: str) -> str:
     """快速检查 PALM NetCDF 输出文件的变量、维度和完整性。"""
     # info("[tool calling]: inspect_palm_output")
+    from app.common.artifact import _filesystem_path
+
     p = Path(file_path)
-    if not p.exists():
+    fs_p = _filesystem_path(p)
+    if not fs_p.exists():
         return json.dumps({"status": "failed", "error": f"文件不存在: {file_path}"})
 
     try:
         import xarray as xr
-        ds = xr.open_dataset(p)
+        ds = xr.open_dataset(str(fs_p))
         info_dict = {
             "status": "ok",
             "file": p.name,
-            "size_bytes": p.stat().st_size,
-            "size_readable": _fmt_size(p.stat().st_size),
+            "size_bytes": fs_p.stat().st_size,
+            "size_readable": _fmt_size(fs_p.stat().st_size),
             "dimensions": {k: int(v) for k, v in ds.dims.items()},
             "variables": sorted(ds.data_vars.keys()),
             "coords": sorted(ds.coords.keys()),
@@ -3081,7 +3482,7 @@ def _handle_inspect_palm_output(file_path: str) -> str:
 
         # PALM 会用 NaN 或 FillValue 表示地形遮罩和无效格点；统计时必须尊重 NetCDF 掩码。
         corrupt = 0
-        quality = _netcdf_variable_quality(p, key_vars & set(ds.data_vars))
+        quality = _netcdf_variable_quality(fs_p, key_vars & set(ds.data_vars))
         for item in quality.values():
             if int(item.get("finite_count", 0)) == 0 or bool(item.get("has_inf")):
                 corrupt += 1
@@ -3121,8 +3522,11 @@ def _handle_validate_palm_output(file_path: str, expected_vars: str = "u,v,w,the
     可能解码为 NaN，不能把少量或局地 NaN 直接判定为损坏。
     """
     # info("[tool calling]: validate_palm_output")
+    from app.common.artifact import _filesystem_path
+
     p = Path(file_path)
-    if not p.exists():
+    fs_p = _filesystem_path(p)
+    if not fs_p.exists():
         return json.dumps({
             "status": "failed",
             "metric_name": "palm_output_integrity",
@@ -3135,13 +3539,13 @@ def _handle_validate_palm_output(file_path: str, expected_vars: str = "u,v,w,the
     try:
         import xarray as xr
         import numpy as np
-        ds = xr.open_dataset(p)
+        ds = xr.open_dataset(str(fs_p))
 
         found = set(str(v).lower().strip() for v in ds.variables)
         missing = sorted(v for v in expected if v.lower() not in found)
 
         corrupt = 0
-        quality = _netcdf_variable_quality(p, expected)
+        quality = _netcdf_variable_quality(fs_p, expected)
         for var_name in expected:
             matched = False
             for v in quality:
@@ -3200,13 +3604,17 @@ def _handle_validate_palm_era5(palm_file: str, era5_file: str) -> str:
     阈值：风速 MAE ≤ 2.0，风向 MAE ≤ 45° 为通过。
     """
     # info("[tool calling]: validate_palm_era5")
+    from app.common.artifact import _filesystem_path
+
     palm_path = Path(palm_file)
     era5_path = Path(era5_file)
+    fs_palm = _filesystem_path(palm_path)
+    fs_era5 = _filesystem_path(era5_path)
 
     errors = []
-    if not palm_path.exists():
+    if not fs_palm.exists():
         errors.append(f"PALM 文件不存在: {palm_file}")
-    if not era5_path.exists():
+    if not fs_era5.exists():
         errors.append(f"ERA5 文件不存在: {era5_file}")
     if errors:
         return json.dumps({
@@ -3220,8 +3628,8 @@ def _handle_validate_palm_era5(palm_file: str, era5_file: str) -> str:
         import xarray as xr
         import numpy as np
 
-        ds_palm = xr.open_dataset(palm_path)
-        ds_era5 = xr.open_dataset(era5_path)
+        ds_palm = xr.open_dataset(str(fs_palm))
+        ds_era5 = xr.open_dataset(str(fs_era5))
 
         # 提取 u, v
         u_p = _extract_var(ds_palm, "u")
@@ -3543,6 +3951,21 @@ CLIP_RASTER_SCHEMA = {
             "enum": ["nearest", "bilinear", "cubic"],
             "description": "DEM 使用 bilinear；土地利用分类栅格使用 nearest。",
         },
+        "target_bounds": {
+            "type": "string",
+            "description": (
+                "可选。目标投影坐标边界，格式 left,bottom,right,top。"
+                "PALMPY 静态输入需要精确网格时使用，坐标单位必须与 target_crs 一致。"
+            ),
+        },
+        "target_width": {
+            "type": "integer",
+            "description": "可选。和 target_bounds 配合使用，强制输出栅格宽度。",
+        },
+        "target_height": {
+            "type": "integer",
+            "description": "可选。和 target_bounds 配合使用，强制输出栅格高度。",
+        },
     },
     "required": ["input_path", "output_dir", "clip_bbox"],
 }
@@ -3561,6 +3984,9 @@ def _handle_clip_raster(
     target_crs: str = "auto_utm",
     target_resolution_m: float = 0.0,
     resampling: str = "bilinear",
+    target_bounds: str = "",
+    target_width: int = 0,
+    target_height: int = 0,
 ) -> str:
     """按指定范围裁剪栅格并真正重投影到目标 CRS。
 
@@ -3576,6 +4002,9 @@ def _handle_clip_raster(
         target_crs=target_crs,
         target_resolution_m=target_resolution_m,
         resampling=resampling,
+        target_bounds=target_bounds,
+        target_width=target_width,
+        target_height=target_height,
     )
     if result.status == "succeeded":
         data = result.data or {}
@@ -3597,6 +4026,9 @@ def _handle_clip_raster(
                     "input_path": input_path,
                     "clip_bbox": clip_bbox,
                     "requested_target_crs": target_crs,
+                    "target_bounds": target_bounds,
+                    "target_width": target_width,
+                    "target_height": target_height,
                     **data,
                 },
             )
@@ -3925,6 +4357,14 @@ LIST_WRF_OUTPUTS_FOR_WRF4PALM_SCHEMA = {
                 "Conversation 的全部案例"
             ),
         },
+        "source_project_id": {
+            "type": "string",
+            "description": "可选的上游 WRF Project ID；留空时使用当前 Project",
+        },
+        "source_conversation_id": {
+            "type": "string",
+            "description": "可选的上游 WRF Conversation ID；留空时使用当前 Conversation",
+        },
     },
     "required": ["project_id", "conversation_id", "simulation_case_id"],
 }
@@ -3937,21 +4377,30 @@ def _handle_list_wrf_outputs_for_wrf4palm(
     conversation_id: str,
     simulation_case_id: str,
     source_simulation_case_id: str = "",
+    source_project_id: str = "",
+    source_conversation_id: str = "",
 ) -> str:
-    """跨案例列出可供当前 PALM 案例使用的 WRF 输出。"""
+    """跨 Project、Conversation 或案例列出可供 PALM 使用的 WRF 输出。"""
     # info("[tool calling]: list_wrf_outputs_for_wrf4palm")
+    resolved_project_id = source_project_id or project_id
+    resolved_conversation_id = source_conversation_id or conversation_id
     wrf_outputs: list[dict] = []
     candidate_case_ids = (
         [source_simulation_case_id]
         if source_simulation_case_id
         else [
             item.simulation_case_id
-            for item in list_simulation_cases(project_id, conversation_id)
+            for item in list_simulation_cases(
+                resolved_project_id,
+                resolved_conversation_id,
+            )
         ]
     )
     for source_case_id in candidate_case_ids:
         for software_run in list_software_runs(
-            project_id, conversation_id, source_case_id
+            resolved_project_id,
+            resolved_conversation_id,
+            source_case_id,
         ):
             if (
                 software_run.software_name.upper() != "WRF"
@@ -3960,7 +4409,10 @@ def _handle_list_wrf_outputs_for_wrf4palm(
                 continue
             for artifact_id in software_run.output_artifact_ids:
                 artifact = get_artifact(
-                    project_id, conversation_id, source_case_id, artifact_id
+                    resolved_project_id,
+                    resolved_conversation_id,
+                    source_case_id,
+                    artifact_id,
                 )
                 if (
                     artifact is None
@@ -3969,6 +4421,8 @@ def _handle_list_wrf_outputs_for_wrf4palm(
                 ):
                     continue
                 wrf_outputs.append({
+                    "source_project_id": resolved_project_id,
+                    "source_conversation_id": resolved_conversation_id,
                     "source_simulation_case_id": source_case_id,
                     "software_run_id": software_run.software_run_id,
                     "artifact_id": artifact.artifact_id,
@@ -3986,8 +4440,8 @@ def _handle_list_wrf_outputs_for_wrf4palm(
         "total": len(wrf_outputs),
         "current_simulation_case_id": simulation_case_id,
         "hint": (
-            "请选择 source_simulation_case_id 和 wrf_software_run_id，"
-            "然后调用 prepare_wrf4palm_data；不要切换 Runtime 当前案例。"
+            "请选择返回结果中的完整 source 作用域、software_run_id 和 "
+            "artifact_id，然后调用 prepare_wrf4palm_data；不要切换 Runtime 当前案例。"
         ),
     }, ensure_ascii=False)
 
@@ -4027,6 +4481,55 @@ def _choose_wrf_domain(file_names: list[str], requested: str = "auto") -> str:
         )
     return normalized
 
+
+# 按完整生命周期作用域解析并校验唯一的上游 WRF 输出。
+def _resolve_wrf4palm_source(
+    wrf_project_id: str,
+    wrf_conversation_id: str,
+    wrf_simulation_case_id: str,
+    wrf_software_run_id: str,
+    wrf_artifact_id: str,
+):
+    """Return the exact completed WRF SoftwareRun and its selected Artifact."""
+    wrf_run = get_software_run(
+        wrf_project_id,
+        wrf_conversation_id,
+        wrf_simulation_case_id,
+        wrf_software_run_id,
+    )
+    if wrf_run is None:
+        raise ValueError(f"WRF SoftwareRun 不存在: {wrf_software_run_id}")
+    if wrf_run.software_name.upper() != "WRF":
+        raise ValueError(f"SoftwareRun 不是 WRF: {wrf_software_run_id}")
+    if wrf_run.lifecycle_status != "completed":
+        raise ValueError(
+            "只有 completed 的 WRF SoftwareRun 可以作为 WRF4PALM 输入"
+        )
+    if wrf_artifact_id not in wrf_run.output_artifact_ids:
+        raise ValueError(
+            f"Artifact {wrf_artifact_id} 不属于 WRF SoftwareRun "
+            f"{wrf_software_run_id} 的输出"
+        )
+
+    artifact = get_artifact(
+        wrf_project_id,
+        wrf_conversation_id,
+        wrf_simulation_case_id,
+        wrf_artifact_id,
+    )
+    if artifact is None:
+        raise ValueError(f"WRF output Artifact 不存在: {wrf_artifact_id}")
+    if artifact.artifact_type != "wrf_output":
+        raise ValueError(
+            f"Artifact {wrf_artifact_id} 类型不是 wrf_output: "
+            f"{artifact.artifact_type}"
+        )
+    if artifact.lifecycle_status not in {"available", "verified"}:
+        raise ValueError(
+            f"WRF output Artifact 状态不可用: {artifact.lifecycle_status}"
+        )
+    return wrf_run, artifact
+
 PREPARE_WRF4PALM_DATA_SCHEMA = {
     "type": "object",
     "properties": {
@@ -4034,12 +4537,24 @@ PREPARE_WRF4PALM_DATA_SCHEMA = {
             "type": "string",
             "description": "提供输入 wrfout 的 WRF SoftwareRun ID",
         },
+        "wrf_project_id": {
+            "type": "string",
+            "description": "上游 WRF SoftwareRun 所属的 Project ID",
+        },
+        "wrf_conversation_id": {
+            "type": "string",
+            "description": "上游 WRF SoftwareRun 所属的 Conversation ID",
+        },
         "project_id": {"type": "string", "description": "Project ID"},
         "conversation_id": {"type": "string", "description": "Conversation ID"},
         "simulation_case_id": {"type": "string", "description": "SimulationCase ID"},
         "wrf_simulation_case_id": {
             "type": "string",
             "description": "上游 WRF SoftwareRun 所属的 SimulationCase ID",
+        },
+        "wrf_artifact_id": {
+            "type": "string",
+            "description": "上游 WRF SoftwareRun 中选定的 wrf_output Artifact ID",
         },
         "workflow_step_id": {"type": "string", "description": "WorkflowStep ID"},
         "wrf_domain": {
@@ -4052,7 +4567,10 @@ PREPARE_WRF4PALM_DATA_SCHEMA = {
     },
     "required": [
         "wrf_software_run_id",
+        "wrf_project_id",
+        "wrf_conversation_id",
         "wrf_simulation_case_id",
+        "wrf_artifact_id",
         "project_id",
         "conversation_id",
         "simulation_case_id",
@@ -4064,10 +4582,13 @@ PREPARE_WRF4PALM_DATA_SCHEMA = {
 @log_tool("准备 WRF4PALM 输入数据")
 def _handle_prepare_wrf4palm_data(
     wrf_software_run_id: str,
+    wrf_project_id: str,
+    wrf_conversation_id: str,
     project_id: str,
     conversation_id: str,
     simulation_case_id: str,
     wrf_simulation_case_id: str,
+    wrf_artifact_id: str,
     workflow_step_id: str = "",
     wrf_domain: str = "auto",
 ) -> str:
@@ -4077,41 +4598,20 @@ def _handle_prepare_wrf4palm_data(
     调用后 generate_wrf4palm_config 的 wrf_output_path 应设为 ./wrf_output/。
     """
     # info("[tool calling]: prepare_wrf4palm_data")
-    wrf_run = get_software_run(
-        project_id,
-        conversation_id,
-        wrf_simulation_case_id,
-        wrf_software_run_id,
-    )
-    if wrf_run is None:
-        return json.dumps({
-            "status": "failed",
-            "error": f"WRF SoftwareRun 不存在: {wrf_software_run_id}",
-        }, ensure_ascii=False)
-    if wrf_run.software_name.upper() != "WRF" or wrf_run.lifecycle_status != "completed":
-        return json.dumps({
-            "status": "failed",
-            "error": "只有 completed 的 WRF SoftwareRun 可以作为 WRF4PALM 输入",
-        }, ensure_ascii=False)
-
-    output_artifacts = [
-        artifact
-        for artifact_id in wrf_run.output_artifact_ids
-        if (
-            (artifact := get_artifact(
-                project_id,
-                conversation_id,
-                wrf_simulation_case_id,
-                artifact_id,
-            )) is not None
-            and artifact.artifact_type == "wrf_output"
+    try:
+        wrf_run, output_artifact = _resolve_wrf4palm_source(
+            wrf_project_id,
+            wrf_conversation_id,
+            wrf_simulation_case_id,
+            wrf_software_run_id,
+            wrf_artifact_id,
         )
-    ]
-    if not output_artifacts:
+    except ValueError as exc:
         return json.dumps({
             "status": "failed",
-            "error": "WRF SoftwareRun 没有已登记的 wrf_output Artifact",
+            "error": str(exc),
         }, ensure_ascii=False)
+    output_artifacts = [output_artifact]
 
     try:
         exe, env = _ssh_connect()
@@ -4263,6 +4763,10 @@ def _handle_prepare_wrf4palm_data(
         for line in (prepared_files_out or "").splitlines()
         if line.strip()
     ]
+    recommended_z_origin = _estimate_remote_wrf4palm_z_origin(
+        exe,
+        wrf_output_dir,
+    )
     artifact_id = _register_palm_data_artifact(
         project_id,
         conversation_id,
@@ -4278,16 +4782,31 @@ def _handle_prepare_wrf4palm_data(
             ],
         ],
         source_tool="prepare_wrf4palm_data",
+        source={
+            "project_id": wrf_project_id,
+            "conversation_id": wrf_conversation_id,
+            "simulation_case_id": wrf_simulation_case_id,
+            "software_run_id": wrf_software_run_id,
+            "artifact_id": wrf_artifact_id,
+        },
         metadata={
+            "source_project_id": wrf_project_id,
+            "source_conversation_id": wrf_conversation_id,
             "source_software_run_id": wrf_software_run_id,
             "source_simulation_case_id": wrf_simulation_case_id,
-            "source_artifact_ids": [artifact.artifact_id for artifact in output_artifacts],
+            "source_artifact_ids": [wrf_artifact_id],
             "source_location": source_location,
             "transfer_mode": transfer_mode,
             "wrf_domain": selected_domain,
             "files_copied": copied,
             "remote_directory": wrf_output_dir,
             "remote_files": prepared_files,
+            "recommended_palm_z_origin": recommended_z_origin,
+            "recommended_palm_z_origin_source": (
+                "mean HGT from prepared WRF input"
+                if recommended_z_origin is not None
+                else ""
+            ),
         },
     )
 
@@ -4295,13 +4814,21 @@ def _handle_prepare_wrf4palm_data(
         "status": "succeeded",
         "artifact_id": artifact_id,
         "source_software_run_id": wrf_software_run_id,
+        "source_project_id": wrf_project_id,
+        "source_conversation_id": wrf_conversation_id,
         "source_simulation_case_id": wrf_simulation_case_id,
+        "source_artifact_id": wrf_artifact_id,
         "source": source_location,
         "target": wrf_output_dir,
         "wrf_domain": selected_domain,
         "files_copied": copied,
         "remote_files": prepared_files,
-        "hint": "WRF 数据已就绪。generate_wrf4palm_config 中 wrf_output_path 应设为 ./wrf_output/",
+        "recommended_palm_z_origin": recommended_z_origin,
+        "hint": (
+            "WRF 数据已就绪。generate_wrf4palm_config 中 wrf_output_path 应设为 "
+            "./wrf_output/；如果没有来自 static driver 的 origin_z，可使用 "
+            "recommended_palm_z_origin 作为 palm_z_origin。"
+        ),
     }, ensure_ascii=False)
 
 

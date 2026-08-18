@@ -113,7 +113,7 @@ class NamelistRequest(BaseModel):
     obs_idynin: list[int] = [0]               # dynamic initialization ramping flag, 1=enable
     obs_dtramp: list[float] = [0.0]           # ramping duration (minutes), typically 30.0
     auxinput11_interval: list[int] = [10]     # minutes, per domain
-    auxinput11_end_h: list[float] = [0.0]
+    auxinput11_end_h: list[int] = [0]         # integer hours, per domain
     io_form_auxinput11: int = 2
     obs_ipf_in4dob: bool = True
     obs_ipf_errob: bool = True

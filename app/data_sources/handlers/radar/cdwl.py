@@ -17,11 +17,15 @@ CSV 格式:
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import math
 import re
+import shutil
+import uuid
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
 from app.data_sources.interface import DataSourceHandler, FetchResult
 
@@ -127,6 +131,67 @@ def _normalize_time_param(value: object) -> datetime | None:
     return None
 
 
+def _normalize_station_ids(value: object) -> set[str]:
+    """规整可选站点筛选条件。"""
+    if not isinstance(value, (list, tuple, set)):
+        return set()
+    return {
+        _safe_station_id(str(station_id))
+        for station_id in value
+        if str(station_id).strip()
+    }
+
+
+def _normalize_bbox(value: object) -> tuple[float, float, float, float] | None:
+    """规整 [south, west, north, east] 空间范围。"""
+    if not isinstance(value, (list, tuple)) or len(value) != 4:
+        return None
+    try:
+        south, west, north, east = (float(item) for item in value)
+    except (TypeError, ValueError):
+        return None
+    if south > north or west > east:
+        return None
+    return south, west, north, east
+
+
+def _inside_bbox(
+    lat: float | None,
+    lon: float | None,
+    bbox: tuple[float, float, float, float] | None,
+) -> bool:
+    """判断站点是否位于筛选范围内；未设置范围时始终保留。"""
+    if bbox is None:
+        return True
+    if lat is None or lon is None:
+        return False
+    south, west, north, east = bbox
+    return south <= lat <= north and west <= lon <= east
+
+
+def _notify_progress(
+    callback: Callable[[int, int], None] | None,
+    processed: int,
+    total: int,
+) -> None:
+    """调用可选进度回调，日志失败不得影响数据转换。"""
+    if callback is None:
+        return
+    try:
+        callback(processed, total)
+    except Exception:
+        pass
+
+
+def _station_file_token(station_id: str) -> str:
+    """生成适合文件名的短站点标识，完整 ID 仍保存在元数据中。"""
+    safe = _safe_station_id(station_id)
+    if len(safe) <= 20:
+        return safe
+    digest = hashlib.sha1(safe.encode("utf-8")).hexdigest()[:8]
+    return f"{safe[:11]}_{digest}"
+
+
 def _aggregate_levels(
     levels: list[dict],
     station_alt: float,
@@ -192,6 +257,11 @@ class CdwlRadarHandler(DataSourceHandler):
         source_tz = params.get("source_timezone", "Asia/Shanghai")
         height_interval = params.get("height_interval", 50)
         max_height_agl = params.get("max_height", 500)
+        selected_station_ids = _normalize_station_ids(params.get("station_ids"))
+        domain_bbox = _normalize_bbox(params.get("domain_bbox"))
+        progress_callback = params.get("_progress_callback")
+        if not callable(progress_callback):
+            progress_callback = None
 
         out = Path(target_dir)
         out.mkdir(parents=True, exist_ok=True)
@@ -204,10 +274,22 @@ class CdwlRadarHandler(DataSourceHandler):
 
         station_groups: dict[str, dict] = {}
         parse_errors = 0
+        station_filtered = 0
+        time_filtered = 0
+        space_filtered = 0
 
+        # 先按站点、时间和空间范围确定本次真正需要转换的文件。
+        # 进度回调随后只统计候选文件，避免把目录中的历史数据算进转换进度。
+        candidate_files: list[tuple[Path, str, datetime]] = []
+        station_inside_domain: dict[str, bool] = {}
         for csv_path in csv_files:
+            station_id = _safe_station_id(_parse_station_id(csv_path.name))
+            if selected_station_ids and station_id not in selected_station_ids:
+                station_filtered += 1
+                continue
+
             try:
-                utc_ts, src_ts, _ = parse_radar_filename_timestamp(
+                utc_ts, _, _ = parse_radar_filename_timestamp(
                     csv_path.name, source_tz=source_tz
                 )
             except ValueError:
@@ -215,22 +297,73 @@ class CdwlRadarHandler(DataSourceHandler):
                 continue
 
             if t_start and utc_ts.replace(tzinfo=None) < t_start:
+                time_filtered += 1
                 continue
             if t_end and utc_ts.replace(tzinfo=None) > t_end:
+                time_filtered += 1
                 continue
 
+            if domain_bbox is not None:
+                inside_domain = station_inside_domain.get(station_id)
+                if inside_domain is None:
+                    try:
+                        with open(csv_path, encoding="utf-8-sig") as fh:
+                            next(fh, "")
+                            metadata_line = next(fh, "")
+                    except Exception:
+                        parse_errors += 1
+                        continue
+                    metadata = _parse_metadata_line(metadata_line)
+                    if metadata.get("lat") is None or metadata.get("lon") is None:
+                        parse_errors += 1
+                        continue
+                    inside_domain = _inside_bbox(
+                        metadata.get("lat"),
+                        metadata.get("lon"),
+                        domain_bbox,
+                    )
+                    station_inside_domain[station_id] = inside_domain
+                if not inside_domain:
+                    space_filtered += 1
+                    continue
+
+            candidate_files.append(
+                (csv_path, station_id, utc_ts.replace(tzinfo=None))
+            )
+
+        if not candidate_files:
+            return FetchResult.failed(
+                message=(
+                    f"在 {len(csv_files)} 个 CSV 中没有找到符合站点、时间和空间范围的文件"
+                ),
+                errors=[] if parse_errors == 0 else [f"{parse_errors} 个文件预筛选失败"],
+            )
+
+        progress_interval = max(
+            1,
+            min(250, len(candidate_files) // 20 or 1),
+        )
+        for index, (csv_path, station_id, utc_ts) in enumerate(
+            candidate_files,
+            start=1,
+        ):
             try:
                 with open(csv_path, encoding="utf-8-sig") as fh:
                     rows = list(csv.reader(fh))
             except Exception:
                 parse_errors += 1
+                if index % progress_interval == 0 or index == len(candidate_files):
+                    _notify_progress(progress_callback, index, len(candidate_files))
                 continue
 
             if len(rows) < 5:
+                parse_errors += 1
+                if index % progress_interval == 0 or index == len(candidate_files):
+                    _notify_progress(progress_callback, index, len(candidate_files))
                 continue
 
             meta = _parse_metadata_line(",".join(rows[1]) if len(rows) > 1 else "")
-            station_id = _safe_station_id(_parse_station_id(csv_path.name))
+
             group = station_groups.setdefault(
                 station_id,
                 {
@@ -269,8 +402,11 @@ class CdwlRadarHandler(DataSourceHandler):
                 })
 
             if levels:
-                group["profiles"].setdefault(utc_ts.replace(tzinfo=None), []).extend(levels)
+                group["profiles"].setdefault(utc_ts, []).extend(levels)
                 group["file_count"] += 1
+
+            if index % progress_interval == 0 or index == len(candidate_files):
+                _notify_progress(progress_callback, index, len(candidate_files))
 
         station_groups = {
             station_id: group
@@ -298,87 +434,130 @@ class CdwlRadarHandler(DataSourceHandler):
         total_files_parsed = 0
         total_profiles = 0
         total_levels = 0
+        # staging 与最终产物同盘，保证提交可原子移动；名称保持足够短，
+        # 避免较深的 SimulationCase 目录在 Windows 下超过 MAX_PATH。
+        staging = out.parent / f".r-{uuid.uuid4().hex[:6]}"
+        staging.mkdir(parents=True, exist_ok=False)
+        try:
+            for station_id, group in sorted(station_groups.items()):
+                station_info = group["station"]
+                profiles = group["profiles"]
+                total_files_parsed += group["file_count"]
 
-        for station_id, group in sorted(station_groups.items()):
-            station_info = group["station"]
-            profiles = group["profiles"]
-            total_files_parsed += group["file_count"]
+                if station_info["lat"] is None or station_info["lon"] is None:
+                    return FetchResult.failed(
+                        message=f"无法确定站点 {station_id} 经纬度，请检查 CSV 元数据或单站点调用时提供 station_lat/station_lon"
+                    )
 
-            if station_info["lat"] is None or station_info["lon"] is None:
-                return FetchResult.failed(
-                    message=f"无法确定站点 {station_id} 经纬度，请检查 CSV 元数据或单站点调用时提供 station_lat/station_lon"
+                aggregated: dict[datetime, list[dict]] = {}
+                for ts, levs in profiles.items():
+                    agg = _aggregate_levels(
+                        levs,
+                        station_info["alt"] or 0,
+                        height_interval,
+                        max_height_agl,
+                    )
+                    if agg:
+                        aggregated[ts] = agg
+
+                if not aggregated:
+                    continue
+
+                first_ts = min(aggregated.keys())
+                file_token = _station_file_token(station_id)
+                file_name = (
+                    f"radar_{file_token}_"
+                    f"{first_ts.strftime('%Y%m%d_%H%M%S')}.obs"
                 )
+                staged_path = staging / file_name
+                final_path = out / file_name
+                meta = write_little_r_file(
+                    path=staged_path,
+                    station_id=station_id,
+                    lat=station_info["lat"],
+                    lon=station_info["lon"],
+                    elevation=station_info["alt"] or 0,
+                    profiles=aggregated,
+                )
+                meta["file"] = str(final_path.resolve())
+                output_files.append(str(final_path))
+                all_profile_times.extend(aggregated.keys())
+                total_profiles += len(aggregated)
+                total_levels += meta.get("num_levels", 0)
+                station_meta.append({
+                    "station_id": station_id,
+                    "station": {
+                        "lat": station_info["lat"],
+                        "lon": station_info["lon"],
+                        "alt": station_info["alt"] or 0,
+                    },
+                    "files_parsed": group["file_count"],
+                    "time_profiles": len(aggregated),
+                    "time_range": {
+                        "start": min(aggregated).isoformat(),
+                        "end": max(aggregated).isoformat(),
+                    },
+                    "profile_exchange_meta": meta,
+                })
 
-            aggregated: dict[datetime, list[dict]] = {}
-            for ts, levs in profiles.items():
-                agg = _aggregate_levels(levs, station_info["alt"] or 0, height_interval, max_height_agl)
-                if agg:
-                    aggregated[ts] = agg
+            if not output_files:
+                return FetchResult.failed(message="高度聚合后无有效数据")
 
-            if not aggregated:
-                continue
+            first_station = station_meta[0]["station"]
 
-            first_ts = min(aggregated.keys())
-            obs_path = out / f"radar_{station_id}_{first_ts.strftime('%Y%m%d_%H%M%S')}.obs"
-            meta = write_little_r_file(
-                path=obs_path,
-                station_id=station_id,
-                lat=station_info["lat"],
-                lon=station_info["lon"],
-                elevation=station_info["alt"] or 0,
-                profiles=aggregated,
-            )
-            output_files.append(str(obs_path))
-            all_profile_times.extend(aggregated.keys())
-            total_profiles += len(aggregated)
-            total_levels += meta.get("num_levels", 0)
-            station_meta.append({
-                "station_id": station_id,
-                "station": {
-                    "lat": station_info["lat"],
-                    "lon": station_info["lon"],
-                    "alt": station_info["alt"] or 0,
+            meta_out = {
+                "source": "cdwl",
+                "data_dir": data_dir,
+                "source_timezone": source_tz,
+                "station": first_station,
+                "stations": station_meta,
+                "station_count": len(station_meta),
+                "files_parsed": total_files_parsed,
+                "files_failed": parse_errors,
+                "total_csvs": len(csv_files),
+                "selected_csvs": len(candidate_files),
+                "filters": {
+                    "station_ids": sorted(selected_station_ids),
+                    "domain_bbox": list(domain_bbox) if domain_bbox else None,
+                    "time_start_utc": t_start.isoformat() if t_start else None,
+                    "time_end_utc": t_end.isoformat() if t_end else None,
                 },
-                "files_parsed": group["file_count"],
-                "time_profiles": len(aggregated),
-                "profile_exchange_meta": meta,
-            })
+                "filtered_files": {
+                    "station": station_filtered,
+                    "time": time_filtered,
+                    "space": space_filtered,
+                },
+                "time_profiles": total_profiles,
+                "time_range": {
+                    "start": min(all_profile_times).isoformat(),
+                    "end": max(all_profile_times).isoformat(),
+                    "requested_start": t_start.isoformat() if t_start else None,
+                    "requested_end": t_end.isoformat() if t_end else None,
+                },
+                "height_config": {
+                    "interval_m": height_interval,
+                    "max_agl_m": max_height_agl,
+                    "height_reference": "MSL",
+                    "conversion": "height_msl = height_agl + station_altitude",
+                },
+                "output_files": output_files,
+                "profile_exchange_meta": station_meta[0]["profile_exchange_meta"],
+            }
 
-        if not output_files:
-            return FetchResult.failed(message="高度聚合后无有效数据")
-
-        first_station = station_meta[0]["station"]
-
-        meta_out = {
-            "source": "cdwl",
-            "data_dir": data_dir,
-            "source_timezone": source_tz,
-            "station": first_station,
-            "stations": station_meta,
-            "station_count": len(station_meta),
-            "files_parsed": total_files_parsed,
-            "files_failed": parse_errors,
-            "total_csvs": len(csv_files),
-            "time_profiles": total_profiles,
-            "time_range": {
-                "start": min(all_profile_times).isoformat(),
-                "end": max(all_profile_times).isoformat(),
-                "requested_start": t_start.isoformat() if t_start else None,
-                "requested_end": t_end.isoformat() if t_end else None,
-            },
-            "height_config": {
-                "interval_m": height_interval,
-                "max_agl_m": max_height_agl,
-                "height_reference": "MSL",
-                "conversion": "height_msl = height_agl + station_altitude",
-            },
-            "output_files": output_files,
-            "profile_exchange_meta": station_meta[0]["profile_exchange_meta"],
-        }
+            staged_meta = staging / "radar_metadata.json"
+            staged_meta.write_text(
+                json.dumps(meta_out, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            out.mkdir(parents=True, exist_ok=True)
+            for old_path in [*out.glob("radar_*.obs"), out / "radar_metadata.json"]:
+                old_path.unlink(missing_ok=True)
+            for staged_path in staging.iterdir():
+                staged_path.replace(out / staged_path.name)
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
 
         meta_path = out / "radar_metadata.json"
-        meta_path.write_text(json.dumps(meta_out, ensure_ascii=False, indent=2), encoding="utf-8")
-
         return FetchResult.succeeded(
             message=(
                 f"CDWL 雷达已转换: {total_files_parsed} 个文件、"

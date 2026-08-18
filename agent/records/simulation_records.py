@@ -315,6 +315,8 @@ def update_simulation_case_status(
     status_reason: str = "",
 ) -> SimulationCase | None:
     updates: dict[str, Any] = {"lifecycle_status": lifecycle_status}
+    if lifecycle_status in {"completed", "failed", "cancelled"}:
+        updates["active_workflow_step_id"] = None
     if status_reason:
         updates["metadata"] = {
             "lifecycle_status_reason": status_reason,
@@ -511,11 +513,29 @@ def advance_active_workflow_step(
     )
     if next_step is None:
         return None
+    simulation_case = SimulationCaseManager.get_simulation_case(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+    )
+    metadata = dict(simulation_case.metadata or {}) if simulation_case else {}
+    next_reason = (
+        f"WorkflowStep {completed_workflow_step_id} 已完成，"
+        f"下一步骤为 {next_step.title}。"
+    )
+    metadata.update({
+        "status_reason": next_reason,
+        "lifecycle_status_reason": next_reason,
+        "lifecycle_status_updated_at": _now(),
+    })
     SimulationCaseManager.update_simulation_case(
         project_id,
         conversation_id,
         simulation_case_id,
-        {"active_workflow_step_id": next_step.workflow_step_id},
+        {
+            "active_workflow_step_id": next_step.workflow_step_id,
+            "metadata": metadata,
+        },
     )
     return next_step
 

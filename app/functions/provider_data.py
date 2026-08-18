@@ -78,7 +78,10 @@ def check_data_source(data_type: str = "ERA5") -> dict:
     }
 
 
-def upload_to_remote(data_type: str = "ERA5") -> dict:
+def upload_to_remote(
+    data_type: str = "ERA5",
+    file_names: list[str] | None = None,
+) -> dict:
     """将本地数据上传到远程服务器。
 
     Returns:
@@ -107,6 +110,35 @@ def upload_to_remote(data_type: str = "ERA5") -> dict:
         grib_files = list(local_dir.glob("*"))
     if not grib_files:
         return {"status": "failed", "uploaded": 0, "message": f"本地路径未找到任何数据文件: {local_path}"}
+    if file_names:
+        invalid_names = [
+            name
+            for name in file_names
+            if not isinstance(name, str)
+            or not name
+            or Path(name).name != name
+        ]
+        if invalid_names:
+            return {
+                "status": "failed",
+                "uploaded": 0,
+                "message": "file_names 只能包含不带目录的文件名",
+                "invalid_file_names": invalid_names,
+            }
+        available = {
+            path.name: path
+            for path in grib_files
+            if path.is_file()
+        }
+        missing = [name for name in file_names if name not in available]
+        if missing:
+            return {
+                "status": "failed",
+                "uploaded": 0,
+                "message": "部分指定文件在本地数据目录中不存在",
+                "missing_file_names": missing,
+            }
+        grib_files = [available[name] for name in dict.fromkeys(file_names)]
 
     uploaded = 0
     total_files = len(grib_files)
@@ -172,9 +204,8 @@ def _connect():
 
     cfg = _read_config()
     server_cfg = cfg.get("server", {})
-    ssh_alias = server_cfg.get("ssh_alias", "wrf-server")
 
-    exe = get_shared_client(ssh_alias)
+    exe = get_shared_client()
     exe._env = ""
 
     class _Srv:

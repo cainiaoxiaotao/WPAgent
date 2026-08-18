@@ -29,10 +29,12 @@ web:
   blocked_domains: []
 
 server:
-  ssh_alias: wrf-server
   username: ""
   host: ""
   port: 22
+  auth_type: password
+  password: ""
+  identity_file: ""
   project_root: /home/user/wpagent-project
   allowed_paths:
     - /home/user/wpagent-project

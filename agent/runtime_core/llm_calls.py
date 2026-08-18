@@ -229,9 +229,45 @@ def call_llm_round(
                 temperature=temperature,
             )
         duration = time.perf_counter() - call_started
+        usage = getattr(response, "usage", None)
+        if usage and project_id and conversation_id and agent_run_id:
+            try:
+                from app.common.trace import TraceManager
+
+                if TraceManager.get_trace(project_id, conversation_id, agent_run_id):
+                    TraceManager.append_event(
+                        project_id,
+                        conversation_id,
+                        agent_run_id,
+                        "llm_usage",
+                        "runtime",
+                        {
+                            "round": round_index,
+                            "duration_seconds": round(duration, 3),
+                            "prompt_tokens": usage.get("prompt_tokens"),
+                            "completion_tokens": usage.get("completion_tokens"),
+                            "total_tokens": usage.get("total_tokens"),
+                        },
+                    )
+            except Exception:
+                pass
+        usage_text = ""
+        if usage:
+            usage_text = (
+                "usage="
+                + json.dumps(
+                    {
+                        "prompt": usage.get("prompt_tokens"),
+                        "completion": usage.get("completion_tokens"),
+                        "total": usage.get("total_tokens"),
+                    },
+                    ensure_ascii=False,
+                )
+                + " "
+            )
         output_prefix = (
             f"[LLM_LOOP_Output]: round={round_index} duration={duration:.1f}s "
-            f"stop_reason={response.stop_reason or 'unknown'} content="
+            f"{usage_text}stop_reason={response.stop_reason or 'unknown'} content="
         )
         full_output = (
             f"{output_prefix}"

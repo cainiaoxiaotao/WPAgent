@@ -23,6 +23,13 @@ REMOTE_CHECKS = {
 }
 
 LOCAL_CHECKS = {
+    "files_exist":     "本地目录存在 wrfout 文件",
+    "files_not_empty": "本地 wrfout 文件均非空",
+    "file_count":      "wrfout 文件数量满足预期",
+    "time_coverage":   "各 domain 时间轴一致且连续",
+    "netcdf_structure":"抽样 wrfout 可由 xarray 打开",
+    "netcdf_dims_stable":"同一 domain 的抽样文件维度稳定",
+    "wrf_log_signal":  "本地 rsl 日志确认 WRF 成功结束",
     "xarray_open":     "xarray 可以正常打开文件",
     "vars_present":    "关键变量存在",
     "no_nan":          "数组值无 NaN/Inf",
@@ -82,8 +89,18 @@ STAGE_CONFIGS = {
             "log_files": ["rsl.error.0000", "rsl.out.0000"],
         },
         "local": {
-            "checks": [],
-            # WRF 本地 L1 由 extract_metrics / check_guard 覆盖
+            "checks": [
+                "files_exist",
+                "files_not_empty",
+                "file_count",
+                "time_coverage",
+                "netcdf_structure",
+                "netcdf_dims_stable",
+                "vars_present",
+                "no_nan",
+                "wrf_log_signal",
+            ],
+            "expected_vars": ["T2", "U10", "V10", "PSFC", "XLAT", "XLONG"],
         },
         "path_resolver": _wrf_path_resolver,
         "path_resolver_deps": "wrf_config",  # 需要从 user_config.yaml 读取 wrf 段

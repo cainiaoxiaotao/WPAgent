@@ -77,8 +77,7 @@ def _connect():
         import json
         cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
 
-    ssh_alias = cfg.get("server", {}).get("ssh_alias", "wrf-server")
-    exe = get_shared_client(ssh_alias)
+    exe = get_shared_client()
     wrf_home = cfg.get("wrf", {}).get("home", "/home/user/Build_WRF")
     nc_lib = f"{wrf_home}/LIBRARIES/netcdf/lib"
     mp_bin = f"{wrf_home}/LIBRARIES/mpich/bin"

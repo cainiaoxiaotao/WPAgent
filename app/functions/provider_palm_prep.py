@@ -58,6 +58,17 @@ def _parse_bbox(raw: str) -> tuple[float, float, float, float]:
     return min_lon, min_lat, max_lon, max_lat
 
 
+def _parse_projected_bounds(raw: str) -> tuple[float, float, float, float]:
+    """解析投影坐标边界 "left,bottom,right,top"。"""
+    parts = [p.strip() for p in raw.split(",") if p.strip()]
+    if len(parts) != 4:
+        raise ValueError("target_bounds 需要 4 个值: left,bottom,right,top")
+    left, bottom, right, top = [float(p) for p in parts]
+    if right <= left or top <= bottom:
+        raise ValueError("target_bounds 不合法，确认 right > left 且 top > bottom")
+    return left, bottom, right, top
+
+
 def utm_epsg_for_lonlat(longitude: float, latitude: float) -> int:
     """Return the WGS84 UTM EPSG code appropriate for one lon/lat point."""
     lon = float(longitude)
@@ -460,12 +471,20 @@ def clip_raster(
     target_crs: str = "auto_utm",
     target_resolution_m: float = 0.0,
     resampling: str = "bilinear",
+    target_bounds: str = "",
+    target_width: int = 0,
+    target_height: int = 0,
 ) -> ServiceResult:
-    """Crop a raster by WGS84 bbox and reproject it into the target CRS."""
+    """Crop a raster by WGS84 bbox and reproject it into the target CRS.
+
+    target_bounds + target_width/height are optional deterministic grid controls.
+    They are used by PALM/PALMPY, where the raster must exactly match nx+1 by ny+1.
+    """
     try:
         import rasterio
         from rasterio.enums import Resampling
         from rasterio.transform import array_bounds
+        from rasterio.transform import from_bounds as transform_from_bounds
         from rasterio.windows import Window
         from rasterio.windows import from_bounds
         from rasterio.warp import calculate_default_transform, reproject, transform_bounds
@@ -503,25 +522,51 @@ def clip_raster(
             if target_resolution_m < 0:
                 return ServiceResult.failed(message="target_resolution_m 不能小于 0")
 
-            crop_bounds = transform_bounds("EPSG:4326", src.crs, *parsed, densify_pts=21)
-            window = from_bounds(*crop_bounds, transform=src.transform).intersection(
-                Window(0, 0, src.width, src.height)
-            )
-            window = window.round_offsets().round_lengths()
-            data = src.read(window=window)
-            if data.size == 0 or data.shape[1] == 0 or data.shape[2] == 0:
-                return ServiceResult.failed(message="裁剪范围与输入栅格没有交集")
-            source_transform = src.window_transform(window)
-            source_bounds = array_bounds(data.shape[1], data.shape[2], source_transform)
-            resolution = float(target_resolution_m) or None
-            transform, width, height = calculate_default_transform(
-                src.crs,
-                resolved_target_crs,
-                data.shape[2],
-                data.shape[1],
-                *source_bounds,
-                resolution=resolution,
-            )
+            fixed_grid = bool(str(target_bounds or "").strip())
+            if fixed_grid:
+                if int(target_width or 0) <= 0 or int(target_height or 0) <= 0:
+                    return ServiceResult.failed(
+                        message="使用 target_bounds 时必须同时提供 target_width 和 target_height"
+                    )
+                left, bottom, right, top = _parse_projected_bounds(target_bounds)
+                width = int(target_width)
+                height = int(target_height)
+                transform = transform_from_bounds(left, bottom, right, top, width, height)
+                target_source_bounds = transform_bounds(
+                    resolved_target_crs,
+                    src.crs,
+                    left,
+                    bottom,
+                    right,
+                    top,
+                    densify_pts=21,
+                )
+                try:
+                    from_bounds(*target_source_bounds, transform=src.transform).intersection(
+                        Window(0, 0, src.width, src.height)
+                    )
+                except Exception:
+                    return ServiceResult.failed(message="目标 PALM 网格范围与输入栅格没有交集")
+            else:
+                crop_bounds = transform_bounds("EPSG:4326", src.crs, *parsed, densify_pts=21)
+                window = from_bounds(*crop_bounds, transform=src.transform).intersection(
+                    Window(0, 0, src.width, src.height)
+                )
+                window = window.round_offsets().round_lengths()
+                data = src.read(window=window)
+                if data.size == 0 or data.shape[1] == 0 or data.shape[2] == 0:
+                    return ServiceResult.failed(message="裁剪范围与输入栅格没有交集")
+                source_transform = src.window_transform(window)
+                source_bounds = array_bounds(data.shape[1], data.shape[2], source_transform)
+                resolution = float(target_resolution_m) or None
+                transform, width, height = calculate_default_transform(
+                    src.crs,
+                    resolved_target_crs,
+                    data.shape[2],
+                    data.shape[1],
+                    *source_bounds,
+                    resolution=resolution,
+                )
             if width <= 0 or height <= 0:
                 return ServiceResult.failed(message="重投影后的栅格尺寸无效")
             profile = src.profile.copy()
@@ -535,27 +580,43 @@ def clip_raster(
             )
             with rasterio.open(output_path, "w", **profile) as dst:
                 for band_index in range(1, src.count + 1):
-                    reproject(
-                        source=data[band_index - 1],
-                        destination=rasterio.band(dst, band_index),
-                        src_transform=source_transform,
-                        src_crs=src.crs,
-                        src_nodata=src.nodata,
-                        dst_transform=transform,
-                        dst_crs=resolved_target_crs,
-                        dst_nodata=src.nodata,
-                        resampling=resampling_methods[resampling_key],
-                    )
+                    if fixed_grid:
+                        reproject(
+                            source=rasterio.band(src, band_index),
+                            destination=rasterio.band(dst, band_index),
+                            src_transform=src.transform,
+                            src_crs=src.crs,
+                            src_nodata=src.nodata,
+                            dst_transform=transform,
+                            dst_crs=resolved_target_crs,
+                            dst_nodata=src.nodata,
+                            resampling=resampling_methods[resampling_key],
+                        )
+                    else:
+                        reproject(
+                            source=data[band_index - 1],
+                            destination=rasterio.band(dst, band_index),
+                            src_transform=source_transform,
+                            src_crs=src.crs,
+                            src_nodata=src.nodata,
+                            dst_transform=transform,
+                            dst_crs=resolved_target_crs,
+                            dst_nodata=src.nodata,
+                            resampling=resampling_methods[resampling_key],
+                        )
             output_bounds = array_bounds(height, width, transform)
+            source_crs = str(src.crs)
 
         min_lon, min_lat, max_lon, max_lat = parsed
         meta = {
             "processed_at": datetime.now().isoformat(timespec="seconds"),
             "input": str(src_path),
             "output": str(output_path),
-            "source_crs": str(src.crs),
+            "source_crs": source_crs,
             "target_crs": resolved_target_crs,
             "clip_bbox": {"min_lon": min_lon, "min_lat": min_lat, "max_lon": max_lon, "max_lat": max_lat},
+            "target_bounds": target_bounds or "",
+            "fixed_grid": fixed_grid,
             "output_bounds": {
                 "left": output_bounds[0],
                 "bottom": output_bounds[1],
@@ -574,9 +635,10 @@ def clip_raster(
             message=f"栅格裁剪并重投影完成: {output_path} → {resolved_target_crs}",
             data={"output": str(output_path), "metadata": str(meta_path),
                   "file_size": output_path.stat().st_size,
-                  "source_crs": str(src.crs), "target_crs": resolved_target_crs,
+                  "source_crs": source_crs, "target_crs": resolved_target_crs,
                   "width": width, "height": height,
-                  "resolution": [abs(transform.a), abs(transform.e)]},
+                  "resolution": [abs(transform.a), abs(transform.e)],
+                  "fixed_grid": fixed_grid},
         )
     except ImportError as e:
         return ServiceResult.failed(message=f"缺少依赖库: {e}，请执行 pip install rasterio")
@@ -725,8 +787,10 @@ def validate_palmpy_spatial_inputs(
 
     if expected_grid:
         try:
-            expected_xlen = (int(expected_grid["nx"]) + 1) * float(expected_grid["dx"])
-            expected_ylen = (int(expected_grid["ny"]) + 1) * float(expected_grid["dy"])
+            expected_width = int(expected_grid["nx"]) + 1
+            expected_height = int(expected_grid["ny"]) + 1
+            expected_xlen = expected_width * float(expected_grid["dx"])
+            expected_ylen = expected_height * float(expected_grid["dy"])
             if abs(xlen - expected_xlen) > max(0.01, xres * 0.01):
                 errors.append(
                     f"xlen={xlen} 与 (nx+1)*dx={expected_xlen} 不一致"
@@ -737,6 +801,9 @@ def validate_palmpy_spatial_inputs(
                 )
         except (KeyError, TypeError, ValueError) as exc:
             errors.append(f"expected_grid 无效: {exc}")
+            expected_width = expected_height = 0
+    else:
+        expected_width = expected_height = 0
 
     enabled_inputs = {
         "terrain": parser.getboolean("domain_0", "doterrain", fallback=False),
@@ -795,6 +862,15 @@ def validate_palmpy_spatial_inputs(
                         warnings.append(
                             f"{input_name} 原始分辨率 {resolution} 粗于 PALM 网格 "
                             f"({xres}, {yres})，不会增加真实空间细节"
+                        )
+                    if expected_width and expected_height and (
+                        dataset.width != expected_width
+                        or dataset.height != expected_height
+                    ):
+                        errors.append(
+                            f"{input_name} 栅格尺寸为 {dataset.width}×{dataset.height}，"
+                            f"但 PALM static driver 目标尺寸应为 "
+                            f"{expected_width}×{expected_height} = nx+1 × ny+1"
                         )
             except Exception as exc:
                 errors.append(f"读取 {input_name} 栅格失败: {exc}")
@@ -862,9 +938,7 @@ def _ssh_connect():
     """建立 SSH 连接（复用与 palm_tools 相同的模式）。"""
     from app.services.ssh_skill_client import get_shared_client
     cfg = _read_config()
-    server_cfg = cfg.get("server", {})
-    ssh_alias = server_cfg.get("ssh_alias", "wrf-server")
-    exe = get_shared_client(ssh_alias)
+    exe = get_shared_client()
 
     wrf_home = cfg.get("wrf", {}).get("home", "/home/user/Build_WRF")
     nc_lib = f"{wrf_home}/LIBRARIES/netcdf/lib"

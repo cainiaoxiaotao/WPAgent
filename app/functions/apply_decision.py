@@ -1,6 +1,6 @@
-"""apply_decision — Step 5: Apply Claude's parameter changes and record decision.
+"""Apply structured WRF parameter changes and record the decision.
 
-Does NOT make decisions — only validates and applies Claude's structured decision.
+This module does not choose parameters. It validates and applies an LLM decision.
 """
 
 from __future__ import annotations
@@ -10,12 +10,27 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-# Parameters that can NEVER be auto-changed
-IMMUTABLE = {"dx", "dy", "map_proj", "max_dom", "parent_grid_ratio",
-             "parent_id", "grid_id", "e_we", "e_sn",
-             "start_year", "start_month", "start_day", "start_hour",
-             "end_year", "end_month", "end_day", "end_hour",
-             "interval_seconds", "geog_data_path", "ref_lat", "ref_lon"}
+# Domain changes are valid WRF changes, but they must be regenerated as one
+# coherent WPS/WRF configuration and validated before execution.
+REGENERATION_REQUIRED_PARAMETERS = {
+    "dx", "dy", "map_proj", "max_dom", "parent_grid_ratio",
+    "parent_id", "grid_id", "e_we", "e_sn", "ref_lat", "ref_lon",
+}
+
+# These values represent user requirements or environment bindings. They may
+# only be changed through the configuration-generation workflow, where the
+# SimulationCase constraints and user confirmation are available.
+USER_CONSTRAINT_PARAMETERS = {
+    "run_days", "run_hours", "run_minutes", "run_seconds",
+    "start_year", "start_month", "start_day", "start_hour",
+    "start_minute", "start_second",
+    "end_year", "end_month", "end_day", "end_hour",
+    "end_minute", "end_second",
+}
+ENVIRONMENT_BOUND_PARAMETERS = {"interval_seconds", "geog_data_path"}
+DIRECT_CHANGE_FORBIDDEN_PARAMETERS = (
+    USER_CONSTRAINT_PARAMETERS | ENVIRONMENT_BOUND_PARAMETERS
+)
 
 # PBL-surface layer pairs that must match
 PBL_SFCLAY_PAIRS = {
@@ -28,20 +43,36 @@ PBL_SFCLAY_PAIRS = {
 
 
 def validate_decision(decision: dict, current_params: dict) -> dict:
-    """Validate Claude's decision against safety constraints.
+    """Classify a parameter decision against configuration safety rules.
 
-    Returns {"valid": bool, "errors": [...], "warnings": [...]}
+    The returned status is ``applied``, ``rejected``, or
+    ``requires_regeneration``. Structural changes are not invalid; they are
+    routed to full namelist regeneration instead of being patched in place.
     """
     errors = []
     warnings = []
+    regeneration_parameters = []
+    protected_parameters = []
 
     if decision.get("assessment") not in ("converged", "needs_improvement", "failed"):
         errors.append("assessment must be converged, needs_improvement, or failed")
 
     for ch in decision.get("changes", []):
         param = ch.get("parameter", "")
-        if param in IMMUTABLE:
-            errors.append(f"Cannot change immutable parameter: {param}")
+        if param in USER_CONSTRAINT_PARAMETERS:
+            protected_parameters.append(param)
+            errors.append(
+                "Cannot directly change user-constrained parameter through "
+                f"apply_changes: {param}"
+            )
+        elif param in ENVIRONMENT_BOUND_PARAMETERS:
+            protected_parameters.append(param)
+            errors.append(
+                "Cannot directly change environment-bound parameter through "
+                f"apply_changes: {param}"
+            )
+        elif param in REGENERATION_REQUIRED_PARAMETERS:
+            regeneration_parameters.append(param)
 
         # PBL-surface check
         if param == "bl_pbl_physics":
@@ -65,16 +96,42 @@ def validate_decision(decision: dict, current_params: dict) -> dict:
         if confidence == "low":
             warnings.append(f"Low-confidence change: {param} - review manually")
 
-    return {"valid": len(errors) == 0, "errors": errors, "warnings": warnings}
+    if errors:
+        status = "rejected"
+    elif regeneration_parameters:
+        status = "requires_regeneration"
+    else:
+        status = "applied"
+
+    return {
+        "valid": status == "applied",
+        "status": status,
+        "errors": errors,
+        "warnings": warnings,
+        "protected_parameters": sorted(set(protected_parameters)),
+        "regeneration_parameters": sorted(set(regeneration_parameters)),
+    }
 
 
 def apply_namelist_changes(current_params: dict, changes: list[dict]) -> dict:
-    """Apply validated changes to namelist params. Returns new params dict."""
+    """Apply direct-safe changes without silently skipping protected values."""
+    blocked = sorted({
+        ch.get("parameter", "")
+        for ch in changes
+        if ch.get("parameter", "") in (
+            DIRECT_CHANGE_FORBIDDEN_PARAMETERS
+            | REGENERATION_REQUIRED_PARAMETERS
+        )
+    })
+    if blocked:
+        raise ValueError(
+            "Changes require rejection or full configuration regeneration: "
+            + ", ".join(blocked)
+        )
+
     new = dict(current_params)
     for ch in changes:
         param = ch["parameter"]
-        if param in IMMUTABLE:
-            continue
         new[param] = ch["new_value"]
     return new
 

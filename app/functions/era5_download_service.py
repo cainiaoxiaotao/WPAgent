@@ -31,6 +31,46 @@ _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT_OUTPUT = _PROJECT_ROOT / "data" / "sources" / "wrf_input"
 _JOBS_DIR = _DEFAULT_OUTPUT / ".download_jobs"
 
+ERA5_2D_VARIABLES = [
+    "10m_u_component_of_wind",
+    "10m_v_component_of_wind",
+    "2m_temperature",
+    "mean_sea_level_pressure",
+    "sea_surface_temperature",
+    "skin_temperature",
+    "snow_albedo",
+    "snow_depth",
+    "snowfall",
+    "soil_temperature_level_1",
+    "soil_type",
+    "surface_pressure",
+    "total_precipitation",
+    "soil_temperature_level_2",
+    "soil_temperature_level_3",
+    "soil_temperature_level_4",
+    "volumetric_soil_water_layer_1",
+    "volumetric_soil_water_layer_2",
+    "volumetric_soil_water_layer_3",
+    "volumetric_soil_water_layer_4",
+]
+ERA5_3D_VARIABLES = [
+    "geopotential",
+    "relative_humidity",
+    "specific_humidity",
+    "temperature",
+    "u_component_of_wind",
+    "v_component_of_wind",
+]
+ERA5_PRESSURE_LEVELS = [
+    "1", "2", "3", "5", "7", "10", "20", "30", "50",
+    "70", "100", "125", "150", "175", "200", "225", "250",
+    "300", "350", "400", "450", "500", "550", "600",
+    "650", "700", "750", "775", "800", "825", "850", "875",
+    "900", "925", "950", "975", "1000",
+]
+ERA5_HOURS = [f"{hour:02d}:00" for hour in range(24)]
+_DOWNLOAD_MANIFEST_VERSION = 1
+
 
 def _get_jobs_dir() -> Path:
     _JOBS_DIR.mkdir(parents=True, exist_ok=True)
@@ -46,6 +86,7 @@ def _get_jobs_dir() -> Path:
 _SCRIPT_TEMPLATE = Template(r'''"""ERA5 下载任务 — 由 era5_download_service 自动生成。"""
 import cdsapi
 import json
+import os
 import sys
 import time
 import traceback
@@ -61,24 +102,11 @@ AREA_CDS = $area_cds_json
 MAX_RETRIES = 3
 RETRY_DELAY = 15  # seconds
 
-VARS_2D = [
-    "10m_u_component_of_wind", "10m_v_component_of_wind",
-    "2m_temperature", "mean_sea_level_pressure",
-    "sea_surface_temperature", "skin_temperature",
-    "surface_pressure", "total_precipitation",
-]
-VARS_3D = [
-    "geopotential", "relative_humidity", "specific_humidity",
-    "temperature", "u_component_of_wind", "v_component_of_wind",
-]
-PRESSURE_LEVELS = [
-    "1","2","3","5","7","10","20","30","50",
-    "70","100","125","150","175","200","225","250",
-    "300","350","400","450","500","550","600",
-    "650","700","750","775","800","825","850","875",
-    "900","925","950","975","1000",
-]
-HOURS = [f"{h:02d}:00" for h in range(24)]
+VARS_2D = $vars_2d_json
+VARS_3D = $vars_3d_json
+PRESSURE_LEVELS = $pressure_levels_json
+HOURS = $hours_json
+MANIFEST_VERSION = $manifest_version
 
 
 def update_status(state, message="", progress=None):
@@ -98,7 +126,11 @@ def emit_progress(completed, total, phase):
         f'[DOWNLOAD] source=ERA5 [{bar}] {percent:.1f}% '
         f'files={completed}/{total} phase="{phase}"'
     )
-    print(line, flush=True)
+    try:
+        print(line, flush=True)
+    except OSError:
+        # 后台进程可能在启动它的终端退出后失去标准输出，文件进度仍应继续记录。
+        pass
     with (JOB_DIR / "stdout.log").open("a", encoding="utf-8") as stream:
         stream.write(line + "\n")
     if PROGRESS_LOG_FILE is not None:
@@ -127,6 +159,56 @@ def retrieve_with_retry(client, dataset, req, path):
     raise last_err
 
 
+def manifest_path(path):
+    return Path(str(path) + ".manifest.json")
+
+
+def expected_manifest(dataset, variables, date_key, pressure_levels=None):
+    return {
+        "schema_version": MANIFEST_VERSION,
+        "dataset": dataset,
+        "variables": variables,
+        "pressure_levels": pressure_levels or [],
+        "hours": HOURS,
+        "date": date_key,
+        "area": AREA_CDS,
+    }
+
+
+def is_verified_download(path, expected):
+    target = Path(path)
+    sidecar = manifest_path(target)
+    if not target.is_file() or target.stat().st_size <= 0 or not sidecar.is_file():
+        return False
+    try:
+        actual = json.loads(sidecar.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    for key, value in expected.items():
+        if actual.get(key) != value:
+            return False
+    return actual.get("file_size") == target.stat().st_size
+
+
+def retrieve_atomic(client, dataset, req, path, expected):
+    target = Path(path)
+    partial = Path(str(target) + ".part")
+    partial.unlink(missing_ok=True)
+    try:
+        retrieve_with_retry(client, dataset, req, str(partial))
+        if not partial.is_file() or partial.stat().st_size <= 0:
+            raise RuntimeError(f"Downloaded file is empty: {partial}")
+        os.replace(partial, target)
+        manifest = dict(expected)
+        manifest["file_size"] = target.stat().st_size
+        manifest_path(target).write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    finally:
+        partial.unlink(missing_ok=True)
+
+
 def main():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     total = len(DAYS) * 2
@@ -138,17 +220,23 @@ def main():
         date_key = f"{year}{month}{day}"
 
         path_2d = str(OUTPUT_DIR / f"2d_{date_key}_1.grib")
-        if not Path(path_2d).exists():
+        expected_2d = expected_manifest(
+            "reanalysis-era5-single-levels", VARS_2D, date_key
+        )
+        if not is_verified_download(path_2d, expected_2d):
             update_status("running", f"Downloading 2D {year}-{month}-{day}",
                           {"completed": completed, "total": total, "phase": f"2D {date_key}"})
-            retrieve_with_retry(c, "reanalysis-era5-single-levels", {
+            request_2d = {
                 "product_type": ["reanalysis"],
                 "format": "grib",
                 "download_format": "unarchived",
                 "variable": VARS_2D,
                 "year": [year], "month": [month], "day": [day],
                 "time": HOURS, "area": AREA_CDS,
-            }, path_2d)
+            }
+            retrieve_atomic(
+                c, "reanalysis-era5-single-levels", request_2d, path_2d, expected_2d
+            )
         completed += 1
         emit_progress(completed, total, f"2D {date_key}")
 
@@ -156,7 +244,7 @@ def main():
         if not Path(path_3d).exists():
             update_status("running", f"Downloading 3D {year}-{month}-{day}",
                           {"completed": completed, "total": total, "phase": f"3D {date_key}"})
-            retrieve_with_retry(c, "reanalysis-era5-pressure-levels", {
+            request_3d = {
                 "product_type": ["reanalysis"],
                 "format": "grib",
                 "download_format": "unarchived",
@@ -164,7 +252,16 @@ def main():
                 "pressure_level": PRESSURE_LEVELS,
                 "year": [year], "month": [month], "day": [day],
                 "time": HOURS, "area": AREA_CDS,
-            }, path_3d)
+            }
+            expected_3d = expected_manifest(
+                "reanalysis-era5-pressure-levels",
+                VARS_3D,
+                date_key,
+                PRESSURE_LEVELS,
+            )
+            retrieve_atomic(
+                c, "reanalysis-era5-pressure-levels", request_3d, path_3d, expected_3d
+            )
         completed += 1
         emit_progress(completed, total, f"3D {date_key}")
 
@@ -222,7 +319,7 @@ def submit_download(params: dict, *, progress_log_path: str = "") -> dict:
     Path(output_dir).mkdir(parents=True, exist_ok=True)
 
     # ── 检查现有文件（已下载的不重复请求） ────────────────────────
-    existing = _check_existing_files(output_dir, days)
+    existing = _check_existing_files(output_dir, days, area_cds)
     remaining = [d for d in days if tuple(d) not in existing]
     if not remaining:
         return {
@@ -260,6 +357,11 @@ def submit_download(params: dict, *, progress_log_path: str = "") -> dict:
         progress_log_path_json=json.dumps(progress_log_path),
         days_json=json.dumps(remaining),
         area_cds_json=json.dumps(area_cds),
+        vars_2d_json=json.dumps(ERA5_2D_VARIABLES),
+        vars_3d_json=json.dumps(ERA5_3D_VARIABLES),
+        pressure_levels_json=json.dumps(ERA5_PRESSURE_LEVELS),
+        hours_json=json.dumps(ERA5_HOURS),
+        manifest_version=str(_DOWNLOAD_MANIFEST_VERSION),
     )
     script_path = job_dir / "script.py"
     script_path.write_text(script, encoding="utf-8")
@@ -271,6 +373,7 @@ def submit_download(params: dict, *, progress_log_path: str = "") -> dict:
     try:
         proc = subprocess.Popen(
             [sys.executable, str(script_path)],
+            stdout=subprocess.DEVNULL,
             stderr=open(job_dir / "stderr.log", "w", encoding="utf-8"),
             start_new_session=True,
         )
@@ -406,8 +509,12 @@ def _parse_date_range(date_str: str) -> list[list[str]]:
         return []
 
 
-def _check_existing_files(output_dir: str, days: list[list[str]]) -> set[tuple[str, str, str]]:
-    """检查哪些天的文件已存在（用通配匹配避免 _1/_3 等计数后缀差异）。"""
+def _check_existing_files(
+    output_dir: str,
+    days: list[list[str]],
+    area_cds: list[float],
+) -> set[tuple[str, str, str]]:
+    """只复用具有完整 2D 下载清单且同时存在 3D 文件的日期。"""
     existing: set[tuple[str, str, str]] = set()
     out = Path(output_dir)
     if not out.exists():
@@ -416,8 +523,38 @@ def _check_existing_files(output_dir: str, days: list[list[str]]) -> set[tuple[s
     for year, month, day in days:
         date_key = f"{year}{month}{day}"
         # 用 glob 匹配任意计数后缀（_1、_3 等）
-        f2d = list(out.glob(f"2d_{date_key}_*.grib"))
+        f2d = [
+            path
+            for path in out.glob(f"2d_{date_key}_*.grib")
+            if _is_verified_2d_file(path, date_key, area_cds)
+        ]
         f3d = list(out.glob(f"3d_{date_key}_*.grib"))
         if f2d and f3d:
             existing.add((year, month, day))
     return existing
+
+
+def _is_verified_2d_file(
+    path: Path,
+    date_key: str,
+    area_cds: list[float],
+) -> bool:
+    """根据下载清单确认 2D 文件的请求参数和文件大小均完整。"""
+    manifest_path = Path(str(path) + ".manifest.json")
+    if not path.is_file() or path.stat().st_size <= 0 or not manifest_path.is_file():
+        return False
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    expected = {
+        "schema_version": _DOWNLOAD_MANIFEST_VERSION,
+        "dataset": "reanalysis-era5-single-levels",
+        "variables": ERA5_2D_VARIABLES,
+        "pressure_levels": [],
+        "hours": ERA5_HOURS,
+        "date": date_key,
+        "area": area_cds,
+        "file_size": path.stat().st_size,
+    }
+    return all(manifest.get(key) == value for key, value in expected.items())

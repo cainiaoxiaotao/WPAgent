@@ -15,6 +15,7 @@ htmlcov/
 
 # Config with secrets (API key, server IP, etc.)
 config/user_config.yaml
+config/user_config.backup_*.yaml
 agent/config/user_config.yaml
 
 # Environment
@@ -37,6 +38,10 @@ results/
 charts/
 outputs/
 .wpagent_tmp/
+runs/
+local-tests/
+wpbench/runs/*
+!wpbench/runs/.gitkeep
 
 # Evolution runtime state
 knowledge/candidates/*.json

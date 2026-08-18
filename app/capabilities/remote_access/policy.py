@@ -45,7 +45,7 @@ class RemoteCommandPolicy:
         "tar", "zip", "unzip", "gzip", "gunzip", "bzip2", "bunzip2",
         "xz", "unxz",
         # Shells, interpreters, and environment setup.
-        "bash", "sh", "python", "python3", "perl", "ruby", "php",
+        "bash", "sh", "python", "python3", "pip", "pip3", "perl", "ruby", "php",
         "source", "export", "env", "printenv", "which", "whereis",
         "module", "ulimit", "command",
         # Process and resource management.
@@ -97,6 +97,7 @@ class RemoteCommandPolicy:
     _absolute_path = re.compile(
         r"(?<![\w.-])(/[A-Za-z0-9._~+/@%-][A-Za-z0-9._~+/@%*-]*)"
     )
+    _url = re.compile(r"https?://[^\s'\"<>]+", re.IGNORECASE)
     _split_segments = re.compile(r"\s*(?:\||&&|\|\||;)\s*")
     _env_assignment = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=.*$")
 
@@ -145,8 +146,11 @@ class RemoteCommandPolicy:
             if decision is not None:
                 return decision
 
-        for path in self._absolute_path.findall(command):
+        path_checked_command = self._strip_urls_for_path_scan(command)
+        for path in self._absolute_path.findall(path_checked_command):
             normalized = self._normalize_remote_path(path)
+            if self._is_single_segment_absolute_path(normalized):
+                continue
             if not self._is_under_allowed_root(normalized):
                 return RemotePolicyDecision(False, f"absolute path outside configured roots: {path}")
 
@@ -224,6 +228,17 @@ class RemoteCommandPolicy:
     def _is_under_allowed_root(self, path: str) -> bool:
         """Return whether a normalized path belongs to any configured root."""
         return any(path == root or path.startswith(root + "/") for root in self.allowed_roots)
+
+    @staticmethod
+    def _is_single_segment_absolute_path(path: str) -> bool:
+        """Ignore one-segment slash tokens often produced by code snippets."""
+        parts = PurePosixPath(path).parts
+        return len(parts) == 2 and parts[0] == "/"
+
+    @classmethod
+    def _strip_urls_for_path_scan(cls, command: str) -> str:
+        """Remove URL tokens before scanning for remote absolute paths."""
+        return cls._url.sub("URL", command)
 
     @staticmethod
     def _normalize_remote_path(path: str) -> str:

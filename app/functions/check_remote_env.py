@@ -8,6 +8,12 @@ from __future__ import annotations
 
 import datetime as _dt
 from pathlib import Path
+import re
+import shlex
+
+
+WRF_VERSION = "4.7.1"
+PALM_VERSION = "25.10"
 
 
 def check_remote_env() -> dict:
@@ -65,7 +71,7 @@ def check_remote_env() -> dict:
         era5_info["detected_interval_seconds"] = _detect_interval(ts_out.strip())
 
     result["era5_data"] = era5_info
-    result["software"] = _detect_software_versions(exe, wps_dir, wrf_run)
+    result["software"] = _fixed_software_versions()
     result["paths"] = {
         "wps_dir": wps_dir,
         "wrf_run_dir": wrf_run,
@@ -96,13 +102,15 @@ def check_remote_env() -> dict:
     _, batch1_out, _ = exe.execute(batch1, timeout=15)
     _parse_batch1(result, batch1_out, wps_dir, wrf_run)
 
-    # 第 2 批：磁盘 + 环境变量
+    # 第 2 批：磁盘 + 环境变量 + CPU 核心数
     batch2 = (
         f"echo '===Disk===' && "
         f"df -h /home 2>/dev/null | tail -1; "
         f"echo '===Env===' && "
         f"echo \"LD:$LD_LIBRARY_PATH\"; "
-        f"echo \"PATH:$PATH\""
+        f"echo \"PATH:$PATH\"; "
+        f"echo '===Cores===' && "
+        f"nproc 2>/dev/null || echo 'N/A'"
     )
     _, batch2_out, _ = exe.execute(batch2, timeout=10)
     _parse_batch2(result, batch2_out)
@@ -113,13 +121,15 @@ def check_remote_env() -> dict:
     versions = result.get("software", {})
     summary_parts.append(
         f"WRF={versions.get('wrf_version', 'unknown')}, "
-        f"WPS={versions.get('wps_version', 'unknown')}"
+        f"PALM={versions.get('palm_version', 'unknown')}"
     )
     if result['era5_data'].get('detected_interval_seconds'):
         inv = result['era5_data']['detected_interval_seconds']
         summary_parts.append(f"interval={inv}s ({inv//3600}h)")
     if result['era5_data'].get('num_metgrid_levels', 'N/A') != 'N/A':
         summary_parts.append(f"{result['era5_data']['num_metgrid_levels']} levels")
+    if result.get('cpu_cores'):
+        summary_parts.append(f"cpu={result['cpu_cores']}")
     v_cur = result.get("vtable", {}).get("current", "")
     v_ok = "Vtable" in v_cur
     summary_parts.append(f"VTable: {'OK' if v_ok else 'MISSING'}")
@@ -159,8 +169,7 @@ def _connect() -> tuple:
     wps_sub = wrf_cfg.get("wps_dir", "WPS")
     wrf_run_sub = wrf_cfg.get("wrf_run_dir", "WRF/test/em_real")
 
-    ssh_alias = server_cfg.get("ssh_alias", "wrf-server")
-    exe = get_shared_client(ssh_alias)
+    exe = get_shared_client()
     nc_lib = f"{wrf_home}/LIBRARIES/netcdf/lib"
     mp_bin = f"{wrf_home}/LIBRARIES/mpich/bin"
     exe._env = f"export LD_LIBRARY_PATH={nc_lib}:$LD_LIBRARY_PATH && export PATH={mp_bin}:$PATH && "
@@ -176,41 +185,43 @@ def _connect() -> tuple:
     return exe, srv
 
 
-def _detect_software_versions(exe, wps_dir: str, wrf_run: str) -> dict:
-    """读取远程源码仓库标签，作为 namelist 参数版本判断的依据。"""
-    command = (
-        "echo '===WPS_VERSION==='; "
-        f"git -C '{wps_dir}' describe --tags --always 2>/dev/null || echo unknown; "
-        "echo '===WRF_VERSION==='; "
-        f"git -C '{wrf_run}/../..' describe --tags --always 2>/dev/null || echo unknown"
-    )
-    _, output, _ = exe.execute(command, timeout=15)
-    versions = {"wps_version": "unknown", "wrf_version": "unknown"}
-    section = ""
-    for raw_line in output.splitlines():
-        line = raw_line.strip()
-        if line == "===WPS_VERSION===":
-            section = "wps_version"
-        elif line == "===WRF_VERSION===":
-            section = "wrf_version"
-        elif section and line:
-            versions[section] = line
-            section = ""
-    return versions
+def _fixed_software_versions() -> dict[str, str]:
+    """返回 WPAgent 当前固定支持的软件版本。"""
+    return {
+        "wrf_version": WRF_VERSION,
+        "palm_version": PALM_VERSION,
+        "version_source": "fixed",
+    }
 
 
 def _detect_levels(exe, era5_dir: str, grib_files: list[str]) -> str:
-    """检测 GRIB 数据层数：只采样前 3 个文件（ERA5 同源数据层数一致）。
+    """优先采样 ERA5 三维文件，并估算 met_em 的垂直层数。
 
-    注意：( ) 分组保证 | pipeline 对全部 CDO 输出生效。
+    ERA5 压力层文件不包含 WPS 生成的地面层，因此 met_em 层数通常为
+    CDO 检测到的压力层数加 1。
     """
-    sample = grib_files[:3]
+    file_names = [line.split()[-1] for line in grib_files if line.split()]
+    three_dimensional = [
+        name
+        for name in file_names
+        if re.search(r"(^|[_-])3d([_-]|$)", name.lower())
+    ]
+    sample = (three_dimensional or file_names)[:3]
     if not sample:
         return "N/A"
-    cmds = [f"cdo -nlevel {era5_dir}/{g.split()[-1]} 2>/dev/null" for g in sample]
+    cmds = [
+        f"cdo -nlevel {shlex.quote(f'{era5_dir}/{name}')} 2>/dev/null"
+        for name in sample
+    ]
     script = "( " + "; ".join(cmds) + " ) 2>/dev/null | grep -E '^[0-9]+$' | sort -n | tail -1 || echo N/A"
     _, lev_out, _ = exe.execute(script, timeout=30)
-    return lev_out.strip()
+    detected = lev_out.strip()
+    if not detected.isdigit():
+        return "N/A"
+    pressure_levels = int(detected)
+    if pressure_levels <= 1:
+        return "N/A"
+    return str(pressure_levels + 1)
 
 
 def _detect_interval(ts_out: str) -> int | None:
@@ -269,7 +280,7 @@ def _parse_batch1(result: dict, output: str, wps_dir: str, wrf_run: str):
 
 
 def _parse_batch2(result: dict, output: str):
-    """解析第 2 批命令输出: 磁盘 + 环境变量。"""
+    """解析第 2 批命令输出: 磁盘 + 环境变量 + CPU 核心数。"""
     sections = output.split("===")
     current_section = ""
     for block in sections:
@@ -278,6 +289,8 @@ def _parse_batch2(result: dict, output: str):
             current_section = "disk"
         elif block == "Env":
             current_section = "env"
+        elif block == "Cores":
+            current_section = "cores"
         elif current_section == "disk":
             result["disk_space"] = block.split("\n")[0].strip() if block else "N/A"
         elif current_section == "env":
@@ -293,3 +306,5 @@ def _parse_batch2(result: dict, output: str):
                 "LD_LIBRARY_PATH": ld,
                 "PATH": path,
             }
+        elif current_section == "cores":
+            result["cpu_cores"] = block if block.isdigit() else None

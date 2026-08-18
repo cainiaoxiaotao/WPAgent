@@ -1,15 +1,13 @@
-"""SshSkillClient — Paramiko 长连接封装，替代 ssh-skill 子进程方案。
+"""SshSkillClient — Paramiko 长连接封装。
 
-取代 V2 的 RemoteExecutionService。直接使用 Paramiko 管理 SSH 连接，
-所有 execute()、upload_file()、download_file() 复用同一连接，不产生子进程。
+直接从 config/user_config.yaml 读取服务器和认证信息。所有 execute()、
+upload_file()、download_file() 复用同一连接，不依赖本机 ~/.ssh/config。
 
 用法：
-    exe = SshSkillClient()
-    exe.connect_with_alias("wrf-server")
+    exe = get_shared_client()
     exe.execute("echo hello")
     exe.upload_file(Path("local.txt"), "/remote/path.txt")
     exe.download_file("/remote/file", Path("local"))
-    exe.disconnect()
 """
 
 from __future__ import annotations
@@ -17,12 +15,26 @@ from __future__ import annotations
 import os
 import socket
 import time
+import uuid
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 import paramiko
+import yaml
 
 from agent.output import info
+
+
+_V4_ROOT = Path(__file__).resolve().parents[2]
+_USER_CONFIG_PATH = _V4_ROOT / "config" / "user_config.yaml"
+
+
+def _os_local_path(path: Path) -> str:
+    """返回可供本机文件 API 使用的路径，兼容 Windows 长路径。"""
+    resolved = str(path.resolve())
+    if os.name == "nt" and not resolved.startswith("\\\\?\\"):
+        return "\\\\?\\" + resolved
+    return resolved
 
 
 def _remote_target(username: str, host: str) -> str:
@@ -35,12 +47,62 @@ def _remote_port(port: int) -> str:
     return f" port={port}" if port != 22 else ""
 
 
-def _load_ssh_config(path: Path) -> paramiko.SSHConfig:
-    """按 UTF-8 读取 SSH config，避免 Windows 本地编码破坏中文注释。"""
-    ssh_config = paramiko.SSHConfig()
-    with path.open("r", encoding="utf-8-sig") as stream:
-        ssh_config.parse(stream)
-    return ssh_config
+def _value(config: Any, key: str, default: Any = None) -> Any:
+    """从字典或配置对象读取一个字段。"""
+    value = getattr(config, key, None)
+    if value is None and hasattr(config, "get"):
+        value = config.get(key)
+    return default if value is None else value
+
+
+def _normalize_server_config(config: Any) -> dict[str, Any]:
+    """校验并标准化 user_config.yaml 中的 server 配置。"""
+    host = str(_value(config, "host", "")).strip()
+    username = str(_value(config, "username", "")).strip()
+    port = int(_value(config, "port", 22))
+    auth_type = str(_value(config, "auth_type", "key")).strip().lower()
+    password = str(_value(config, "password", ""))
+    identity_file = str(_value(config, "identity_file", "")).strip()
+
+    if not host:
+        raise RuntimeError("SSH 配置缺少 server.host")
+    if not username:
+        raise RuntimeError("SSH 配置缺少 server.username")
+    if port < 1 or port > 65535:
+        raise RuntimeError("SSH 配置 server.port 必须在 1～65535 之间")
+    if auth_type not in {"password", "key"}:
+        raise RuntimeError("SSH 配置 server.auth_type 只能是 password 或 key")
+    if auth_type == "password" and not password:
+        raise RuntimeError("密码认证需要填写 server.password")
+
+    if identity_file:
+        expanded = Path(os.path.expandvars(os.path.expanduser(identity_file)))
+        if not expanded.is_absolute():
+            expanded = (_V4_ROOT / expanded).resolve()
+        identity_file = str(expanded)
+
+    return {
+        "host": host,
+        "port": port,
+        "username": username,
+        "auth_type": auth_type,
+        "password": password,
+        "identity_file": identity_file,
+    }
+
+
+def _load_server_config(
+    config_path: str | Path = _USER_CONFIG_PATH,
+) -> dict[str, Any]:
+    """从 WPAgent 唯一用户配置文件读取 SSH 连接信息。"""
+    path = Path(config_path)
+    if not path.is_file():
+        raise RuntimeError(f"配置文件不存在: {path}")
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    server = raw.get("server")
+    if not isinstance(server, dict):
+        raise RuntimeError("user_config.yaml 缺少 server 配置块")
+    return _normalize_server_config(server)
 
 
 class SshSkillClient:
@@ -54,7 +116,8 @@ class SshSkillClient:
         self._host = ""
         self._port = 22
         self._username = ""
-        self._alias = ""
+        self._auth_type = ""
+        self._connection_config: dict[str, Any] | None = None
         self._home_dir = ""
         self._cwd = "."
         self._connected = False
@@ -91,34 +154,36 @@ class SshSkillClient:
             "host": self._host,
             "port": self._port,
             "username": self._username,
+            "auth_type": self._auth_type,
             "home_dir": self._home_dir,
             "cwd": self._cwd,
-            "alias": self._alias,
         }
 
     def connect(self, config: Any) -> dict[str, Any]:
-        """通过配置对象连接。兼容 RemoteConnectionConfig / dict。"""
+        """使用 user_config.yaml 的 server 配置建立连接。"""
         self.disconnect()
-
-        def _g(obj, key, default=None):
-            return (
-                getattr(obj, key, None)
-                or (obj.get(key) if hasattr(obj, "get") else None)
-                or default
-            )
-
-        host = _g(config, "host", "")
-        port = int(_g(config, "port", 22))
-        username = _g(config, "username", "")
+        normalized = _normalize_server_config(config)
+        host = normalized["host"]
+        port = normalized["port"]
+        username = normalized["username"]
+        auth_type = normalized["auth_type"]
 
         self._host = host
         self._port = port
         self._username = username
-        self._alias = host
+        self._auth_type = auth_type
+        self._connection_config = normalized
 
         target = _remote_target(username, host)
         try:
-            self._connect_paramiko(hostname=host, port=port, username=username)
+            self._connect_paramiko(
+                hostname=host,
+                port=port,
+                username=username,
+                auth_type=auth_type,
+                password=normalized["password"],
+                identity_file=normalized["identity_file"],
+            )
             self._detect_home()
             self._connected = True
             self._cwd = self._home_dir
@@ -131,75 +196,6 @@ class SshSkillClient:
         info(
             f"[REMOTE] action=connect target={target}{_remote_port(port)} "
             "status=success"
-        )
-        return self.status()
-
-    def connect_with_alias(self, alias: str) -> dict[str, Any]:
-        """通过 SSH 别名连接（如 'wrf-server'）。
-
-        从 ~/.ssh/config 读取主机、端口、用户、密钥，建立 Paramiko 长连接。
-        """
-        self.disconnect()
-        self._alias = alias
-
-        # 读取 SSH config
-        ssh_config_path = Path.home() / ".ssh" / "config"
-        if not ssh_config_path.exists():
-            raise RuntimeError(f"SSH 配置文件不存在: {ssh_config_path}")
-
-        try:
-            ssh_config = _load_ssh_config(ssh_config_path)
-            cfg = ssh_config.lookup(alias)
-        except Exception as e:
-            raise RuntimeError(f"无法读取 SSH 配置 '{alias}': {e}")
-
-        hostname = cfg.get("hostname", alias)
-        port = int(cfg.get("port", 22))
-        username = cfg.get("user", "")
-        key_file = cfg.get("identityfile", [None])[0]
-
-        self._host = hostname
-        self._port = port
-        self._username = username
-
-        # 连接参数
-        connect_kwargs: dict[str, Any] = {
-            "hostname": hostname,
-            "port": port,
-            "username": username,
-            "timeout": 30,
-            "compress": True,
-        }
-
-        if key_file:
-            key_path = os.path.expanduser(key_file)
-            if os.path.exists(key_path):
-                connect_kwargs["key_filename"] = key_path
-            connect_kwargs["look_for_keys"] = True
-            connect_kwargs["allow_agent"] = True
-        else:
-            connect_kwargs["look_for_keys"] = True
-            connect_kwargs["allow_agent"] = True
-
-        target = _remote_target(username, hostname)
-        try:
-            # 建立 Paramiko 连接和 SFTP 通道。
-            self._client = paramiko.SSHClient()
-            self._client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-            self._client.connect(**connect_kwargs)
-            self._sftp = self._client.open_sftp()
-            self._detect_home()
-            self._connected = True
-            self._cwd = self._home_dir
-        except Exception as exc:
-            info(
-                f"[REMOTE] action=connect target={target}{_remote_port(port)} "
-                f"alias={alias} status=failed error={str(exc)!r}"
-            )
-            raise RuntimeError(f"SSH 连接失败 '{alias}': {exc}") from exc
-        info(
-            f"[REMOTE] action=connect target={target}{_remote_port(port)} "
-            f"alias={alias} status=success"
         )
         return self.status()
 
@@ -315,7 +311,9 @@ class SshSkillClient:
             progress_callback: 可选进度回调, 签名 callback(transferred, total)
         """
         local.parent.mkdir(parents=True, exist_ok=True)
-        part_path = local.with_name(local.name + ".part")
+        temp_dir = _V4_ROOT / "data" / "tmp" / "ssh_downloads"
+        temp_dir.mkdir(parents=True, exist_ok=True)
+        part_path = temp_dir / f"{uuid.uuid4().hex}_{local.name}.part"
         self._last_transfer_error = ""
         errors: list[str] = []
 
@@ -336,7 +334,11 @@ class SshSkillClient:
                 channel = self._sftp.get_channel()
                 if channel and hasattr(channel, "settimeout"):
                     channel.settimeout(300)
-                self._sftp.get(remote_path, str(part_path), callback=progress_callback)
+                self._sftp.get(
+                    remote_path,
+                    _os_local_path(part_path),
+                    callback=progress_callback,
+                )
 
                 local_size = part_path.stat().st_size if part_path.exists() else 0
                 if local_size != remote_size:
@@ -344,7 +346,7 @@ class SshSkillClient:
                         f"download size mismatch: remote={remote_size}, local={local_size}"
                     )
 
-                os.replace(part_path, local)
+                os.replace(_os_local_path(part_path), _os_local_path(local))
                 info(
                     f"[REMOTE] action=download status=success remote={remote_path!r} "
                     f"local={str(local)!r} bytes={remote_size}"
@@ -432,7 +434,13 @@ class SshSkillClient:
     # ── 内部方法 ─────────────────────────────────────────────────────────
 
     def _connect_paramiko(
-        self, hostname: str, port: int, username: str, password: str | None = None
+        self,
+        hostname: str,
+        port: int,
+        username: str,
+        auth_type: str,
+        password: str = "",
+        identity_file: str = "",
     ):
         """建立 Paramiko SSH 连接。"""
         self._client = paramiko.SSHClient()
@@ -445,10 +453,17 @@ class SshSkillClient:
             "timeout": 30,
             "compress": True,
         }
-        if password:
+        if auth_type == "password":
             kwargs["password"] = password
             kwargs["look_for_keys"] = False
             kwargs["allow_agent"] = False
+        else:
+            if identity_file:
+                if not Path(identity_file).is_file():
+                    raise RuntimeError(f"SSH 私钥不存在: {identity_file}")
+                kwargs["key_filename"] = identity_file
+            kwargs["look_for_keys"] = True
+            kwargs["allow_agent"] = True
 
         self._client.connect(**kwargs)
         self._sftp = self._client.open_sftp()
@@ -490,13 +505,13 @@ class SshSkillClient:
 
     def _reconnect(self):
         """自动重连。"""
+        if self._connection_config is None:
+            raise RuntimeError("没有可用于重连的 SSH 配置")
+        config = dict(self._connection_config)
         for attempt in range(self._reconnect_attempts):
             try:
                 self.disconnect()
-                if self._alias:
-                    self.connect_with_alias(self._alias)
-                else:
-                    raise RuntimeError("无别名，无法重连")
+                self.connect(config)
                 return
             except Exception as e:
                 if attempt == self._reconnect_attempts - 1:
@@ -506,28 +521,33 @@ class SshSkillClient:
 
 # ── 共享客户端（全进程复用同一连接） ─────────────────────────────────────
 
-_client_cache: dict[str, SshSkillClient] = {}
+_shared_client: SshSkillClient | None = None
 
 
-def get_shared_client(alias: str = "wrf-server") -> SshSkillClient:
-    """获取共享 SSH 客户端，同 alias 复用同一连接。
-
-    首次调用时建立连接，之后返回缓存的客户端。
-    连接断开时会自动重连。
-    """
-    if alias in _client_cache and _client_cache[alias].connected:
-        return _client_cache[alias]
+def get_shared_client() -> SshSkillClient:
+    """使用 user_config.yaml 获取进程级共享 SSH 客户端。"""
+    global _shared_client
+    config = _load_server_config()
+    if (
+        _shared_client is not None
+        and _shared_client.connected
+        and _shared_client._connection_config == config
+    ):
+        return _shared_client
+    if _shared_client is not None:
+        _shared_client.disconnect()
     client = SshSkillClient()
-    client.connect_with_alias(alias)
-    _client_cache[alias] = client
+    client.connect(config)
+    _shared_client = client
     return client
 
 
 def close_shared_clients():
-    """关闭所有共享连接。"""
-    for alias, client in _client_cache.items():
+    """关闭进程级共享连接。"""
+    global _shared_client
+    if _shared_client is not None:
         try:
-            client.disconnect()
+            _shared_client.disconnect()
         except Exception:
             pass
-    _client_cache.clear()
+    _shared_client = None

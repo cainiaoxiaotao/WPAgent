@@ -303,6 +303,24 @@ class OutputManager:
         )
         return file_token, start_token
 
+    def bind_readable_log(
+        self,
+        log_file: str | Path,
+        title: str = "",
+    ) -> tuple[contextvars.Token, contextvars.Token]:
+        """Bind readable output to an explicit path for non-AgentRun callers."""
+        resolved = Path(log_file).resolve()
+        file_token = self._readable_log_file.set(resolved)
+        start_token = self._readable_log_start_ts.set(time.time())
+        sep = "=" * 88
+        self._write_log(
+            f"{sep}\n"
+            f"  WPAgent 可读日志开始  {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+            f"  运行说明: {title}\n"
+            f"{sep}\n"
+        )
+        return file_token, start_token
+
     def unbind_agent_run_log(self, token: tuple[contextvars.Token, contextvars.Token]):
         """结束当前执行上下文的 readable.log 绑定。"""
         file_token, start_token = token
@@ -310,6 +328,19 @@ class OutputManager:
         if start_ts:
             elapsed = time.time() - start_ts
             self._write_log(f"\n══ AgentRun 结束 ({elapsed:.0f}s) ══\n")
+        self._readable_log_start_ts.reset(start_token)
+        self._readable_log_file.reset(file_token)
+
+    def unbind_readable_log(
+        self,
+        token: tuple[contextvars.Token, contextvars.Token],
+    ) -> None:
+        """Finish an explicit readable log binding."""
+        file_token, start_token = token
+        start_ts = self._readable_log_start_ts.get()
+        if start_ts:
+            elapsed = time.time() - start_ts
+            self._write_log(f"\n== 可读日志结束 ({elapsed:.0f}s) ==\n")
         self._readable_log_start_ts.reset(start_token)
         self._readable_log_file.reset(file_token)
 
@@ -813,7 +844,13 @@ def _fmt_apply_changes(data: dict) -> tuple[list[str], str]:
     details = []
     changes = data.get("changes", [])
     if changes:
-        details.append(f"{len(changes)} 项修改已应用" if data.get("status") == "applied" else f"{len(changes)} 项修改被拒绝")
+        status = data.get("status")
+        if status == "applied":
+            details.append(f"{len(changes)} 项修改已应用")
+        elif status == "requires_regeneration":
+            details.append(f"{len(changes)} 项修改需要重新生成完整配置")
+        else:
+            details.append(f"{len(changes)} 项修改被拒绝")
         for c in changes:
             param = c.get("parameter", c.get("param", ""))
             old = c.get("old_value", c.get("original", ""))
@@ -829,6 +866,12 @@ def _fmt_apply_changes(data: dict) -> tuple[list[str], str]:
     warnings = data.get("warnings", [])
     for w in warnings:
         details.append(f"⚠ {w}")
+    if data.get("status") == "requires_regeneration":
+        parameters = data.get("affected_parameters", [])
+        if parameters:
+            details.append(f"需重生成参数：{', '.join(parameters)}")
+        if data.get("reason"):
+            details.append(str(data["reason"]))
     error = ""
     if data.get("status") in ("rejected",):
         error = "修改被拒绝"
@@ -1374,6 +1417,16 @@ def bind_agent_run_log(
 
 def unbind_agent_run_log(token):
     _get().unbind_agent_run_log(token)
+
+
+def bind_readable_log(log_file: str | Path, title: str = ""):
+    """Bind readable output to a caller-provided file path."""
+    return _get().bind_readable_log(log_file, title)
+
+
+def unbind_readable_log(token):
+    """Finish a caller-provided readable log binding."""
+    _get().unbind_readable_log(token)
 
 
 def show_welcome():

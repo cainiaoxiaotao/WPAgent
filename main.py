@@ -436,10 +436,9 @@ def main(argv: list[str] | None = None):
     import atexit
     atexit.register(close_shared_clients)
 
-    ssh_alias = config.get("server", {}).get("ssh_alias", "")
-    if ssh_alias:
+    if config.get("server"):
         try:
-            get_shared_client(ssh_alias)
+            get_shared_client()
         except Exception:
             # SshSkillClient 已经记录包含真实远程身份的失败日志。
             pass

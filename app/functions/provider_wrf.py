@@ -11,7 +11,7 @@ import re
 import shlex
 import tempfile
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from math import cos, radians
 from pathlib import Path
 from typing import Any
@@ -64,6 +64,8 @@ def _software_progress_log(
         parts.append(f"elapsed={_format_duration(elapsed)}")
     if eta:
         parts.append(f"eta={_format_duration(eta)}")
+        estimated_finish = datetime.now().astimezone() + timedelta(seconds=eta)
+        parts.append(f"estimated_finish={estimated_finish.strftime('%Y-%m-%d_%H:%M:%S')}")
     if outputs is not None:
         parts.append(f"outputs={outputs}")
     if expected_outputs is not None:
@@ -542,12 +544,23 @@ def provider_wrf(
             except Exception:
                 pass
 
-            count, _ = _poll(exe, wpat, pid_cmd="pgrep -f 'mpirun.*wrf.exe'",
-                             wrf_run_dir=wrf_run, total_seconds=total_seconds)
+            count, poll_error = _poll(
+                exe,
+                wpat,
+                pid_cmd="pgrep -f 'mpirun.*wrf.exe'",
+                wrf_run_dir=wrf_run,
+                total_seconds=total_seconds,
+            )
             if count < 0:
                 _, rsl_tail, _ = exe.execute(f"tail -80 {wrf_run}/rsl.error.0000 2>/dev/null")
                 phases["wrf"] = {"status": "crashed", "rsl_tail": rsl_tail[-3000:] if rsl_tail else ""}
-                err = ServiceError(code=ErrorCodes.PROVIDER_RUN_FAILED, message="WRF job crashed (MPI abort)", recoverable=False, log_tail=[rsl_tail[-2000:] if rsl_tail else ""])
+                failure_message = poll_error or "WRF job crashed (MPI abort)"
+                err = ServiceError(
+                    code=ErrorCodes.PROVIDER_RUN_FAILED,
+                    message=failure_message,
+                    recoverable=False,
+                    log_tail=[rsl_tail[-2000:] if rsl_tail else ""],
+                )
                 return ServiceResult.failed(
                     error=err,
                     data=_provider_diagnostics(
@@ -558,7 +571,7 @@ def provider_wrf(
                         remote_run_root,
                         wps_archive_dir,
                         config_dir,
-                        "WRF job crashed (MPI abort)",
+                        failure_message,
                     ),
                 )
 
@@ -666,8 +679,7 @@ def _connect():
     nc_lib = f"{wrf_home}/LIBRARIES/netcdf/lib"
     mp_bin = f"{wrf_home}/LIBRARIES/mpich/bin"
 
-    ssh_alias = server_cfg.get("ssh_alias", "wrf-server")
-    exe = get_shared_client(ssh_alias)
+    exe = get_shared_client()
     exe._env = f"export LD_LIBRARY_PATH={nc_lib}:$LD_LIBRARY_PATH && export PATH={mp_bin}:$PATH && "
 
     # 返回简易 srv 对象
@@ -1670,6 +1682,15 @@ def _verify_fdda_ingestion(exe, wrf_run: str, config_dir: str) -> dict[str, Any]
     }
 
 
+def _wrf_monitor_stalled(
+    now: float,
+    last_progress_at: float,
+    stall_timeout: int,
+) -> bool:
+    """判断 WRF 是否已经连续过久没有产生任何模拟进展。"""
+    return stall_timeout > 0 and now - last_progress_at >= stall_timeout
+
+
 def _poll(exe, pattern, pid_cmd="", timeout=14400, interval=30,
           wrf_run_dir="", total_seconds=0):
     """轮询等待 wrfout 文件生成，可选解析 RSL 日志上报进度。
@@ -1678,15 +1699,17 @@ def _poll(exe, pattern, pid_cmd="", timeout=14400, interval=30,
         exe: SSH 客户端
         pattern: wrfout 文件 glob 模式
         pid_cmd: 检查进程存活的命令
-        timeout: 超时秒数
+        timeout: 连续无模拟进展的超时秒数；有新 timing 或新输出时重新计时
         interval: 初始轮询间隔
         wrf_run_dir: WRF 运行目录（用于读取 RSL 日志）
         total_seconds: 模拟总时长秒数（用于计算进度百分比）
     """
-    deadline = time.time() + timeout
     dead = 0
     sim_start = None     # 首次 Timing for main 的解析时间
     poll_start = time.time()
+    last_progress_at = poll_start
+    last_output_count = -1
+    last_sim_time = ""
     current_interval = interval
     last_log_percent = -100.0
     last_log_at = 0.0
@@ -1701,7 +1724,7 @@ def _poll(exe, pattern, pid_cmd="", timeout=14400, interval=30,
 
     _software_progress_log("WRF", 0.0, status="monitoring")
 
-    while time.time() < deadline:
+    while True:
         # a) 检查 wrfout 文件
         c = _count_files(exe, pattern)
 
@@ -1711,13 +1734,20 @@ def _poll(exe, pattern, pid_cmd="", timeout=14400, interval=30,
             if ec2 or not out2.strip():
                 dead += 1
                 if dead >= 2:
-                    if c > 0:
+                    completion = _wrf_completion_evidence(
+                        exe,
+                        wrf_run_dir,
+                        c,
+                        expected_output_count,
+                    )
+                    if completion["complete"]:
                         _emit_event("wrf_progress", {"percent": 100, "done": True})
                         _software_progress_log("WRF", 100.0, status="done", outputs=c)
                         return c, ""
-                    _emit_event("wrf_progress", {"percent": -1, "error": "process dead"})
-                    _software_progress_log("WRF", last_seen_percent, status="failed", error="process dead")
-                    return -1, f"process dead: {pid_cmd}"
+                    error = completion["reason"]
+                    _emit_event("wrf_progress", {"percent": -1, "error": error})
+                    _software_progress_log("WRF", last_seen_percent, status="failed", error=error)
+                    return -1, error
             else:
                 dead = 0
 
@@ -1752,6 +1782,16 @@ def _poll(exe, pattern, pid_cmd="", timeout=14400, interval=30,
             percent = min(95.0, max(1.0, c / expected_output_count * 100))
         last_seen_percent = percent
 
+        # 4 小时是“无进展”上限，不是整次 WRF 运行时长上限。只要 timing
+        # 或 wrfout 数量继续前进，就允许长时模拟保持监控。
+        if c > last_output_count or (
+            current_time_str and current_time_str != last_sim_time
+        ):
+            last_progress_at = time.time()
+        last_output_count = max(last_output_count, c)
+        if current_time_str:
+            last_sim_time = current_time_str
+
         # 始终发射进度事件（即使无 RSL 数据，也有 elapsed 时间）
         _emit_event("wrf_progress", {
             "percent": round(percent, 1),
@@ -1778,21 +1818,74 @@ def _poll(exe, pattern, pid_cmd="", timeout=14400, interval=30,
             last_log_at = now
 
         # 自适应间隔
-        if percent >= 70:
-            current_interval = 10
-        elif percent >= 30:
-            current_interval = 20
-        elif total_seconds > 0:
-            current_interval = 30
+        if not has_timing_progress:
+            current_interval = 60
+        elif percent >= 80:
+            current_interval = 120
+        elif percent >= 20:
+            current_interval = 300
         else:
-            current_interval = 60  # 无 RSL timing，降频轮询
+            current_interval = 120
+
+        now = time.time()
+        if _wrf_monitor_stalled(now, last_progress_at, timeout):
+            completion = _wrf_completion_evidence(
+                exe,
+                wrf_run_dir,
+                c,
+                expected_output_count,
+            )
+            if completion["complete"]:
+                _software_progress_log("WRF", 100.0, status="done", outputs=c)
+                return c, ""
+            error = (
+                f"WRF monitoring stalled for {timeout} seconds without new "
+                f"timing or output: {completion['reason']}"
+            )
+            _emit_event("wrf_progress", {"percent": -1, "error": error})
+            _software_progress_log(
+                "WRF", last_seen_percent, status="failed", error=error
+            )
+            return -1, error
 
         time.sleep(current_interval)
 
-    final_count = _count_files(exe, pattern)
-    if final_count > 0:
-        _software_progress_log("WRF", 100.0, status="done", outputs=final_count)
-    return final_count, ""
+
+def _wrf_completion_evidence(
+    exe,
+    wrf_run_dir: str,
+    output_count: int,
+    expected_output_count: int,
+) -> dict[str, Any]:
+    """用正常结束标志和预期输出数量共同判断 WRF 是否完成。"""
+    if not wrf_run_dir:
+        return {
+            "complete": output_count > 0,
+            "reason": "WRF 运行目录未知，无法读取完成证据",
+        }
+    quoted_dir = shlex.quote(wrf_run_dir)
+    _, marker_out, _ = exe.execute(
+        "grep -h -m1 'SUCCESS COMPLETE WRF' "
+        f"{quoted_dir}/rsl.out.0000 {quoted_dir}/rsl.error.0000 "
+        f"{quoted_dir}/wrf_stdout.log 2>/dev/null || true"
+    )
+    marker_found = "SUCCESS COMPLETE WRF" in (marker_out or "")
+    count_complete = (
+        output_count >= expected_output_count
+        if expected_output_count > 0
+        else output_count > 0
+    )
+    if marker_found and count_complete:
+        return {"complete": True, "reason": ""}
+
+    reasons = []
+    if not marker_found:
+        reasons.append("未找到 SUCCESS COMPLETE WRF")
+    if not count_complete:
+        reasons.append(
+            f"wrfout 数量不足：actual={output_count}, expected={expected_output_count}"
+        )
+    return {"complete": False, "reason": "；".join(reasons)}
 
 
 def _read_wrf_timing_line(exe, wrf_run_dir: str, *, first: bool) -> str:

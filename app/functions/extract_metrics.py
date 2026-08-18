@@ -24,7 +24,9 @@ def extract_wrf_metrics(trial_dir: str, domains: list[int] | None = None) -> dic
     Returns:
         {"trial_dir": str, "domains": {...}, "wrf_log": {...}, "namelist_summary": {...}}
     """
-    td = Path(trial_dir)
+    from app.common.artifact import _filesystem_path
+
+    td = _filesystem_path(trial_dir)
 
     # Auto-detect domains
     if domains is None:
@@ -46,7 +48,7 @@ def extract_wrf_metrics(trial_dir: str, domains: list[int] | None = None) -> dic
     namelist = _extract_namelist(td)
 
     return {
-        "trial_dir": str(td),
+        "trial_dir": str(Path(trial_dir)),
         "domains": domain_metrics,
         "wrf_log": wrf_log,
         "namelist_summary": namelist,

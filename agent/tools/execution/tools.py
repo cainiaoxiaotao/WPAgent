@@ -246,8 +246,6 @@ def _handle_publish_artifact(
 
             cfg_path = Path(__file__).resolve().parents[3] / "config" / "user_config.yaml"
             user_cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
-            server_cfg = user_cfg.get("server", {})
-            ssh_alias = server_cfg.get("ssh_alias", "wrf-server")
             wrf_home = str(user_cfg.get("wrf", {}).get("home", "")).rstrip("/")
             remote_case_root = (
                 f"{wrf_home}/projects/{project_id}/cases/{simulation_case_id}"
@@ -266,7 +264,7 @@ def _handle_publish_artifact(
             remote_parent = posixpath.dirname(remote_target_path)
             if not remote_parent:
                 raise ValueError("remote_target_path 必须包含远程目录。")
-            exe = get_shared_client(ssh_alias)
+            exe = get_shared_client()
             mkdir_ec, mkdir_out, mkdir_err = exe.execute(
                 f"mkdir -p {shlex.quote(remote_parent)}"
             )

@@ -17,8 +17,23 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
+from pathlib import Path
+import re
+
 import numpy as np
 import xarray as xr
+
+
+# 去掉 \\?\ 长路径前缀，还原普通路径（仅用于展示/返回）。
+def _plain_path(path: Path) -> Path:
+    text = str(path)
+    if text.startswith("\\\\?\\UNC\\"):
+        return Path("\\\\" + text[len("\\\\?\\UNC\\"):])
+    if text.startswith("\\\\?\\"):
+        return Path(text[4:])
+    return path
+
 
 # ── 物理常量 ──────────────────────────────────────────────────────────────────
 
@@ -276,6 +291,111 @@ def _check_turbulence(ds: xr.Dataset, stage: str) -> dict:
                       "; ".join(issues), details={"issues": issues, **details})
 
 
+def _check_surface_fields(ds: xr.Dataset, stage: str) -> dict:
+    """检查 WRF 近地面基础场，覆盖温度、风、气压、PBLH 和累计降水。"""
+    if stage != "wrf":
+        return _l2_result(
+            "surface_fields",
+            "questionable",
+            "surface_fields 当前仅用于 WRF 输出",
+        )
+
+    issues: list[str] = []
+    warnings: list[str] = []
+    details: dict = {}
+
+    def _finite_range(name: str) -> tuple[float, float] | None:
+        if name not in ds.variables:
+            return None
+        values = np.asarray(ds[name].values)
+        finite = values[np.isfinite(values)]
+        if finite.size == 0:
+            issues.append(f"{name} 没有有限值")
+            return None
+        return float(np.min(finite)), float(np.max(finite))
+
+    t2_range = _finite_range("T2")
+    if t2_range is None:
+        issues.append("缺少 T2")
+    else:
+        t2_min, t2_max = t2_range
+        if t2_min > 150:
+            t2_min -= 273.15
+            t2_max -= 273.15
+        details["T2_C"] = [round(t2_min, 2), round(t2_max, 2)]
+        if t2_min < -50 or t2_max > 60:
+            issues.append(f"T2 超出合理范围: {t2_min:.1f}~{t2_max:.1f}°C")
+
+    if "U10" not in ds.variables or "V10" not in ds.variables:
+        issues.append("缺少 U10/V10")
+    else:
+        wind_speed = np.hypot(ds["U10"].values, ds["V10"].values)
+        finite_wind = wind_speed[np.isfinite(wind_speed)]
+        if finite_wind.size == 0:
+            issues.append("10m 风速没有有限值")
+        else:
+            wind_max = float(np.max(finite_wind))
+            details["wind_speed_max_m_s"] = round(wind_max, 2)
+            if wind_max > 100:
+                issues.append(f"10m 风速异常: {wind_max:.1f} m/s")
+
+    psfc_range = _finite_range("PSFC")
+    if psfc_range is None:
+        issues.append("缺少 PSFC")
+    else:
+        details["PSFC_Pa"] = [round(psfc_range[0], 1), round(psfc_range[1], 1)]
+        if psfc_range[0] < 30000 or psfc_range[1] > 110000:
+            issues.append(
+                f"PSFC 超出合理范围: {psfc_range[0]:.0f}~{psfc_range[1]:.0f} Pa"
+            )
+
+    pblh_range = _finite_range("PBLH")
+    if pblh_range is None:
+        warnings.append("缺少 PBLH，未执行边界层高度检查")
+    else:
+        details["PBLH_m"] = [round(pblh_range[0], 2), round(pblh_range[1], 2)]
+        if pblh_range[0] < 0:
+            issues.append(f"PBLH 出现负值: {pblh_range[0]:.2f} m")
+        elif pblh_range[1] <= 0:
+            warnings.append("PBLH 在该样本中全为 0，可能是初始时刻")
+
+    rain_vars = [name for name in ("RAINC", "RAINNC") if name in ds.variables]
+    if not rain_vars:
+        warnings.append("缺少 RAINC/RAINNC，未执行累计降水检查")
+    else:
+        rain = sum(np.asarray(ds[name].values) for name in rain_vars)
+        finite_rain = rain[np.isfinite(rain)]
+        if finite_rain.size == 0:
+            issues.append("累计降水没有有限值")
+        else:
+            rain_min = float(np.min(finite_rain))
+            rain_max = float(np.max(finite_rain))
+            details["accumulated_rain_mm"] = [round(rain_min, 5), round(rain_max, 2)]
+            if rain_min < -1e-4:
+                issues.append(f"累计降水出现负值: {rain_min:.5f} mm")
+
+    if issues:
+        return _l2_result(
+            "surface_fields",
+            "implausible",
+            "; ".join(issues),
+            details={"issues": issues, "warnings": warnings, **details},
+        )
+    if warnings:
+        return _l2_result(
+            "surface_fields",
+            "questionable",
+            "; ".join(warnings),
+            details={"warnings": warnings, **details},
+        )
+    return _l2_result(
+        "surface_fields",
+        "plausible",
+        "近地面温度、风速、气压、PBLH 和累计降水均在合理范围",
+        details=details,
+    )
+
+
 # ── 结果构建辅助 ──────────────────────────────────────────────────────────────
 
 
@@ -302,14 +422,133 @@ def _l2_result(check_name: str, plausibility: str, message: str,
 
 
 _CHECK_MAP = {
+    "surface_fields": _check_surface_fields,
     "profiles": _check_profiles,
     "fluxes": _check_fluxes,
     "turbulence": _check_turbulence,
 }
 
 
+def _evenly_spaced_samples(paths: list[Path], sample_count: int) -> list[Path]:
+    """从一个有序时序中均匀选择代表文件，始终包含首尾。"""
+    ordered = sorted(dict.fromkeys(paths))
+    if len(ordered) <= sample_count:
+        return ordered
+    if sample_count <= 1:
+        return [ordered[len(ordered) // 2]]
+    indices = {
+        round(index * (len(ordered) - 1) / (sample_count - 1))
+        for index in range(sample_count)
+    }
+    return [ordered[index] for index in sorted(indices)]
+
+
+def _resolve_l2_files(
+    local_path: str | list[str],
+    stage: str,
+    stage_config: dict,
+) -> list[Path]:
+    """将单文件、文件列表或目录解析为本次 L2 使用的代表样本。"""
+    from app.common.artifact import _filesystem_path
+
+    local_config = stage_config.get("local", {})
+    sample_count = max(1, int(local_config.get("sample_count_per_domain") or 5))
+
+    if isinstance(local_path, list):
+        return sorted(
+            dict.fromkeys(_filesystem_path(Path(item)) for item in local_path if item)
+        )
+
+    source = _filesystem_path(Path(local_path))
+    if source.is_file():
+        return [source]
+    if not source.is_dir():
+        return []
+
+    if stage != "wrf":
+        return _evenly_spaced_samples(
+            [path for path in source.rglob("*.nc") if path.is_file()],
+            sample_count,
+        )
+
+    requested_domain = int(local_config.get("domain") or 0)
+    domain_pattern = re.compile(r"^wrfout_d(?P<domain>\d{2})_")
+    files_by_domain: dict[int, list[Path]] = defaultdict(list)
+    for path in source.rglob("wrfout_d??_*"):
+        match = domain_pattern.match(path.name)
+        if not path.is_file() or not match:
+            continue
+        domain = int(match.group("domain"))
+        if requested_domain and domain != requested_domain:
+            continue
+        files_by_domain[domain].append(path)
+
+    selected: list[Path] = []
+    for domain_files in files_by_domain.values():
+        selected.extend(_evenly_spaced_samples(domain_files, sample_count))
+    return sorted(selected)
+
+
+def _aggregate_l2_results(
+    sample_files: list[Path],
+    sample_results: list[tuple[Path, list[dict]]],
+    checks: list[str],
+) -> list[dict]:
+    """按检查项汇总多个样本，任一 implausible 都会阻断总体 L2。"""
+    severity = {"plausible": 0, "questionable": 1, "implausible": 2}
+    aggregated: list[dict] = []
+    for check_name in checks:
+        entries = []
+        for path, results in sample_results:
+            result = next(
+                (item for item in results if item.get("check_name") == check_name),
+                _l2_result(check_name, "implausible", "检查器没有返回结果"),
+            )
+            entries.append({
+                "file": str(_plain_path(path)),
+                "plausibility": result.get("plausibility", "implausible"),
+                "passed": bool(result.get("passed", False)),
+                "message": result.get("message", ""),
+                "details": result.get("details", {}),
+            })
+
+        counts = {
+            label: sum(1 for item in entries if item["plausibility"] == label)
+            for label in severity
+        }
+        worst = max(
+            (item["plausibility"] for item in entries),
+            key=lambda label: severity.get(label, 2),
+            default="implausible",
+        )
+        notable = [
+            f"{Path(item['file']).name}: {item['message']}"
+            for item in entries
+            if item["plausibility"] != "plausible"
+        ]
+        message = (
+            f"{len(entries)} 个样本：{counts['plausible']} plausible，"
+            f"{counts['questionable']} questionable，"
+            f"{counts['implausible']} implausible"
+        )
+        if notable:
+            message += "；" + "；".join(notable[:3])
+        aggregated.append(_l2_result(
+            check_name,
+            worst,
+            message,
+            details={
+                "sample_count": len(entries),
+                "sample_files": [str(path) for path in sample_files],
+                "counts": counts,
+                "sample_results": entries,
+            },
+        ))
+    return aggregated
+
+
 def run_l2_checks(
-    local_path: str,
+    local_path: str | list[str],
     stage: str,
     stage_config: dict,
     checks: list[str] | None = None,
@@ -317,7 +556,7 @@ def run_l2_checks(
     """L2 检查调度器 — 按需执行物理合理性检查。
 
     Args:
-        local_path: NetCDF 文件路径
+        local_path: NetCDF 文件、文件列表或输出目录
         stage: "wrf" | "palm"
         stage_config: 阶段配置
         checks: 要执行的检查列表 (默认全部)
@@ -326,29 +565,61 @@ def run_l2_checks(
         [{check_name, passed, plausibility, message, details}, ...]
     """
     if not checks:
-        checks = list(_CHECK_MAP.keys())
+        checks = (
+            ["surface_fields", "profiles", "fluxes", "turbulence"]
+            if stage == "wrf"
+            else ["profiles", "fluxes", "turbulence"]
+        )
 
-    # 打开数据集
-    try:
-        ds = xr.open_dataset(local_path)
-    except Exception as e:
-        return [_l2_result(c, "implausible", f"无法打开文件: {e}",
-                           details={"error": str(e)})
-                for c in checks]
+    sample_files = _resolve_l2_files(local_path, stage, stage_config)
+    if not sample_files:
+        return [
+            _l2_result(
+                check_name,
+                "implausible",
+                "没有找到可用于 L2 的本地 NetCDF 输出文件",
+            )
+            for check_name in checks
+        ]
 
-    results: list[dict] = []
-    try:
-        for c in checks:
-            fn = _CHECK_MAP.get(c)
-            if fn is None:
-                results.append(_l2_result(c, "implausible", f"未知检查项: {c}"))
-                continue
-            try:
-                results.append(fn(ds, stage))
-            except Exception as e:
-                results.append(_l2_result(c, "implausible", f"检查执行异常: {e}",
-                                          details={"error": str(e)}))
-    finally:
-        ds.close()
+    sample_results: list[tuple[Path, list[dict]]] = []
+    for path in sample_files:
+        try:
+            dataset = xr.open_dataset(path)
+        except Exception as exc:
+            sample_results.append((path, [
+                _l2_result(
+                    check_name,
+                    "implausible",
+                    f"无法打开文件: {exc}",
+                    details={"error": str(exc)},
+                )
+                for check_name in checks
+            ]))
+            continue
 
-    return results
+        results: list[dict] = []
+        try:
+            for check_name in checks:
+                check = _CHECK_MAP.get(check_name)
+                if check is None:
+                    results.append(_l2_result(
+                        check_name,
+                        "implausible",
+                        f"未知检查项: {check_name}",
+                    ))
+                    continue
+                try:
+                    results.append(check(dataset, stage))
+                except Exception as exc:
+                    results.append(_l2_result(
+                        check_name,
+                        "implausible",
+                        f"检查执行异常: {exc}",
+                        details={"error": str(exc)},
+                    ))
+        finally:
+            dataset.close()
+        sample_results.append((path, results))
+
+    return _aggregate_l2_results(sample_files, sample_results, checks)

@@ -63,6 +63,7 @@ class Response:
     tool_calls: list[ToolCall] | None = None
     stop_reason: str = ""
     reasoning_content: str = ""  # DeepSeek thinking mode
+    usage: dict | None = None  # API 返回的真实 token 消耗（prompt/completion/total）
 
 
 @dataclass

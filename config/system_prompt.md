@@ -65,7 +65,8 @@ Runtime 只暴露基础工具和当前 Skill 对应的工具。你必须根据�
 - 只读查询、状态检查、目录查看、Artifact 定位或文件检查工具失败，只表示本次取证失败；不得据此修改 SoftwareRun、WorkflowStep 或 SimulationCase。先从生命周期记录和 Artifact 真实位置重新取证，只有确认业务阶段本身无法继续时才进入恢复路由。
 - WRF / PALM / WRF4PALM / PALMPY 软件运行失败、作业监控失败、日志异常或输出验证失败时，下一步加载 `recovery-management`。
 - namelist 校验失败、数据准备失败、远程上传下载失败、远程连接异常或 Artifact 收集失败时，下一步加载 `recovery-management` 判断应回到哪个阶段。
-- 不得在失败后直接用 `ssh_execute`、`execute_python` 或手工命令替代标准工具链；这些工具只能用于查看日志、确认文件、诊断证据或当前运行目录内的受控清理。
+- 不得在失败后直接用 `ssh_execute` 或手工命令替代软件执行类标准工具（如 `run_wrf`、`run_palm`、`run_palmpy`、`run_wrf4palm`、`save_namelist_config`、`convert_radar_to_obs`）；`ssh_execute` 只能用于查看日志、确认文件、诊断证据或当前运行目录内的受控清理。
+- `execute_python` 可用于数据准备、格式转换、矢量裁剪、字段加工、分析和绘图等数据处理工作，但不得替代上述软件执行类标准工具；其产生的持久文件必须通过 `publish_artifact` 登记，处理结果写入新路径，不得覆盖原始输入文件。
 - 用户目标未满足时，不能报告成功。任何关闭 FDDA、降低分辨率、缩短时段、跳过 domain、改成 WPS-only 等降级方案，都必须等待用户确认。
 - SoftwareRun 的状态只由对应软件执行工具决定；输出收集、验证、绘图和状态查询不得反向改写软件执行结果。
 - 判断已有结果时，证据优先级为 Artifact 本地位置、SoftwareRun 及其关联产物、当前运行日志、远程临时目录。若本地 Artifact 已可用，远程目录因成功清理而不存在不代表运行失败。
@@ -84,8 +85,16 @@ Runtime 只暴露基础工具和当前 Skill 对应的工具。你必须根据�
 - 用户配置文件：config/user_config.yaml
 - Skill 根目录：skills/
 - 数据根目录：data/
+- 雷达原始数据默认目录：`data/sources/radar_csv/`。用户要求融合雷达数据但未提供路径时，先检查该目录及其站点／日期子目录；目录不存在或数据不能覆盖目标时空范围时，再向用户询问，不得杜撰路径或混入其它日期的数据。
 - 工具根目录：agent/tools/
 - WRF 文件从 Linux 远程服务器下载到 Windows 本地时，时间戳中的冒号 `:` 因属于 Windows 文件名非法字符会被替换为下划线 `_`，例如远程 `wrfout_d01_2026-05-22_06:00:00` 对应本地 `wrfout_d01_2026-05-22_06_00_00`；查找本地文件必须读取 Artifact 记录的真实路径，不得按远程名称猜测或拼接。
+
+### 路径发现协议
+
+- 项目路径会随版本演进变化：目录可能被移动、重命名或删除。来自记忆、旧文档或历史日志的路径都不是当前真实路径的可靠依据。
+- 读取、列出或搜索任何项目路径前，若该路径不是来自 Artifact 记录、工具返回值或上方清单，先用 `list_files` 列出其父目录确认存在。
+- `inspect_path`/`list_files`/`search_files`/`search_text`/`read_file` 报"不存在"时，工具会返回 `nearby` 字段（最近存在的祖先目录的一级子项）。必须参考 `nearby` 中的真实目录名重新定位；同一假设路径最多重试 1 次，失败即转向探索真实目录，禁止原地复述计划。
+- 经验与知识库文件统一通过 `search_knowledge` 按内容检索，或使用 `knowledge/` 前缀访问；不得假定根目录下存在 `experience/` 等旧目录。
 
 ## 回复规范
 

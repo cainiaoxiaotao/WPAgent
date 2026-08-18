@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
 from agno.tools import tool
 from agent.output import log_tool
+from app.common.artifact import _filesystem_path
 
 _V4_ROOT = Path(__file__).resolve().parents[3]
 _TEXT_ENCODINGS = ("utf-8-sig", "utf-8", "gbk", "gb18030")
@@ -45,17 +47,40 @@ def _json(data: dict[str, Any]) -> str:
 def _display_path(path: Path) -> str:
     """把绝对路径转换成优先相对 V4 根目录的展示路径。"""
     try:
-        return path.resolve().relative_to(_V4_ROOT.resolve()).as_posix()
+        # 用 abspath 而不是 resolve()：data 目录是指向 E 盘的 junction，
+        # resolve() 会穿透到真实物理盘，导致无法相对 V4 根计算。
+        return Path(os.path.abspath(path)).relative_to(
+            Path(os.path.abspath(_V4_ROOT))
+        ).as_posix()
     except ValueError:
         return str(path)
 
 
+def _plain_path(path: Path) -> Path:
+    """去掉 \\\\?\\ 长路径前缀，还原普通路径（仅用于展示/返回）。"""
+    text = str(path)
+    if text.startswith("\\\\?\\UNC\\"):
+        return Path("\\\\" + text[len("\\\\?\\UNC\\"):])
+    if text.startswith("\\\\?\\"):
+        return Path(text[4:])
+    return path
+
+
 def _resolve_path(path: str) -> Path:
-    """解析绝对或相对路径，并限制在 V4 根目录内。"""
+    """解析绝对或相对路径，并限制在 V4 根目录内。
+
+    注意：不能用 Path.resolve()。V4/data 是指向 E 盘的 junction，
+    resolve() 会把它穿透成真实物理路径（如 E:\\wpagent_data\\...），
+    导致 relative_to(V4 根) 校验失败。os.path.abspath 只做规范化、
+    保留 junction 逻辑路径，文件系统操作仍会自动跟随 junction。
+    """
     raw = Path(path).expanduser()
-    target = raw.resolve() if raw.is_absolute() else (_V4_ROOT / raw).resolve()
+    if raw.is_absolute():
+        target = Path(os.path.abspath(raw))
+    else:
+        target = Path(os.path.abspath(_V4_ROOT / raw))
     try:
-        target.relative_to(_V4_ROOT.resolve())
+        target.relative_to(Path(os.path.abspath(_V4_ROOT)))
     except ValueError:
         raise ValueError("不允许访问 V4 目录之外的路径")
     return target
@@ -94,14 +119,16 @@ def _read_text_with_fallback(target: Path) -> tuple[str, str]:
 
 def _file_info(path: Path) -> dict[str, Any]:
     """提取文件或目录的基础信息。"""
-    stat = path.stat()
+    fs = _filesystem_path(path)
+    plain = _plain_path(path)
+    stat = fs.stat()
     return {
-        "name": path.name,
-        "path": _display_path(path),
-        "absolute_path": str(path),
-        "kind": "directory" if path.is_dir() else "file",
+        "name": plain.name,
+        "path": _display_path(plain),
+        "absolute_path": str(plain),
+        "kind": "directory" if fs.is_dir() else "file",
         "size_bytes": stat.st_size,
-        "suffix": path.suffix,
+        "suffix": plain.suffix,
         "modified_at": stat.st_mtime,
     }
 
@@ -111,6 +138,64 @@ def _limited_items(items: list[dict[str, Any]], limit: int) -> tuple[list[dict[s
     if limit <= 0:
         limit = 100
     return items[:limit], len(items) > limit
+
+
+def _nearest_existing_dir(target: Path) -> Path | None:
+    """向上查找最近存在的祖先目录；target 本身不存在时返回其父级中最接近的已有目录。"""
+    current = Path(os.path.abspath(target))
+    while not _filesystem_path(current).exists():
+        parent = current.parent
+        if parent == current:
+            return None
+        current = parent
+    return current
+
+
+def _suggest_nearby(target: Path, limit: int = 20) -> list[dict[str, str]]:
+    """返回最近存在的祖先目录下的一级子项（名称与类型），供 Agent 重新定位真实路径。
+
+    系统演进过程中目录/文件可能被移动或删除，Agent 记忆中的固定路径可能过时。
+    """
+    nearest = _nearest_existing_dir(target)
+    if nearest is None:
+        return []
+    try:
+        children = sorted(
+            _filesystem_path(nearest).iterdir(),
+            key=lambda p: (not _filesystem_path(p).is_dir(), _plain_path(p).name.lower()),
+        )
+    except OSError:
+        return []
+    items: list[dict[str, str]] = []
+    for child in children:
+        if len(items) >= limit:
+            break
+        try:
+            is_dir = _filesystem_path(child).is_dir()
+        except OSError:
+            is_dir = False
+        items.append({
+            "name": _plain_path(child).name,
+            "kind": "directory" if is_dir else "file",
+        })
+    return items
+
+
+def _path_not_found(target: Path, noun: str) -> dict[str, Any]:
+    """路径不存在时的失败响应：附加上最近已有祖先目录及其一级子项，帮助定位真实路径。
+
+    返回候选目录而非裸报错，引导 Agent 按真实目录名重新定位，而不是用假设路径原地重试。
+    """
+    error = f"{noun}不存在: {target}"
+    nearest = _nearest_existing_dir(target)
+    if nearest is not None:
+        error += f"。最近存在的目录: {_display_path(nearest) or '.'}"
+    return {
+        "status": "failed",
+        "error": error,
+        "nearby": _suggest_nearby(target),
+        "hint": "路径可能因系统版本演进而移动或删除；请根据 nearby 中的真实目录名重新定位，不要用假设路径原地重试。",
+    }
 
 
 @tool(name="inspect_path", show_result=True)
@@ -123,19 +208,20 @@ def _handle_inspect_path(path: str) -> str:
     """
     try:
         target = _resolve_path(path)
-        if not target.exists():
+        fs_target = _filesystem_path(target)
+        if not fs_target.exists():
             return _json({
                 "status": "failed",
                 "exists": False,
                 "path": path,
-                "error": f"路径不存在: {target}",
+                **_path_not_found(target, "路径"),
             })
         data = _file_info(target)
         data.update({
             "status": "succeeded",
             "exists": True,
-            "is_file": target.is_file(),
-            "is_dir": target.is_dir(),
+            "is_file": fs_target.is_file(),
+            "is_dir": fs_target.is_dir(),
         })
         return _json(data)
     except Exception as e:
@@ -160,12 +246,13 @@ def _handle_list_files(
     """
     try:
         target = _resolve_path(path)
-        if not target.exists():
-            return _json({"status": "failed", "error": f"目录不存在: {target}"})
-        if not target.is_dir():
+        fs_target = _filesystem_path(target)
+        if not fs_target.exists():
+            return _json(_path_not_found(target, "目录"))
+        if not fs_target.is_dir():
             return _json({"status": "failed", "error": f"路径不是目录: {target}"})
 
-        iterator = target.rglob(pattern) if recursive else target.glob(pattern)
+        iterator = fs_target.rglob(pattern) if recursive else fs_target.glob(pattern)
         items = sorted(
             (_file_info(item) for item in iterator),
             key=lambda item: (item["kind"] != "directory", item["name"].lower()),
@@ -202,15 +289,16 @@ def _handle_search_files(
     """
     try:
         target = _resolve_path(root)
-        if not target.exists():
-            return _json({"status": "failed", "error": f"搜索根目录不存在: {target}"})
-        if not target.is_dir():
+        fs_target = _filesystem_path(target)
+        if not fs_target.exists():
+            return _json(_path_not_found(target, "搜索根目录"))
+        if not fs_target.is_dir():
             return _json({"status": "failed", "error": f"搜索根路径不是目录: {target}"})
         needle = query.lower()
         items = sorted(
             (
                 _file_info(item)
-                for item in target.rglob("*")
+                for item in fs_target.rglob("*")
                 if needle in item.name.lower()
             ),
             key=lambda item: item["path"].lower(),
@@ -263,9 +351,10 @@ def _handle_search_text(
                 "root": _display_path(target),
                 "query": query,
             })
-        if not target.exists():
-            return _json({"status": "failed", "error": f"搜索路径不存在: {target}"})
-        files = [target] if target.is_file() else list(target.rglob(file_pattern))
+        fs_target = _filesystem_path(target)
+        if not fs_target.exists():
+            return _json(_path_not_found(target, "搜索路径"))
+        files = [fs_target] if fs_target.is_file() else list(fs_target.rglob(file_pattern))
         max_bytes = max(max_file_size_mb, 1) * 1024 * 1024
         needle = query.lower()
         matches: list[dict[str, Any]] = []
@@ -279,17 +368,17 @@ def _handle_search_text(
             if file_path.suffix.lower() in _SKIP_TEXT_SUFFIXES:
                 continue
             if file_path.stat().st_size > max_bytes:
-                skipped.append({"path": _display_path(file_path), "reason": "file_too_large"})
+                skipped.append({"path": _display_path(_plain_path(file_path)), "reason": "file_too_large"})
                 continue
             try:
                 content, encoding = _read_text_with_fallback(file_path)
             except UnicodeDecodeError:
-                skipped.append({"path": _display_path(file_path), "reason": "decode_failed"})
+                skipped.append({"path": _display_path(_plain_path(file_path)), "reason": "decode_failed"})
                 continue
             for line_no, line in enumerate(content.splitlines(), start=1):
                 if needle in line.lower():
                     matches.append({
-                        "path": _display_path(file_path),
+                        "path": _display_path(_plain_path(file_path)),
                         "line": line_no,
                         "encoding": encoding,
                         "text": line[:500],
@@ -335,15 +424,16 @@ def _handle_read_file(
     """
     try:
         target = _resolve_path(path)
-        if not target.exists():
-            return _json({"status": "failed", "error": f"文件不存在: {target}"})
-        if target.is_dir():
+        fs_target = _filesystem_path(target)
+        if not fs_target.exists():
+            return _json(_path_not_found(target, "文件"))
+        if fs_target.is_dir():
             return _json({
                 "status": "failed",
                 "error": f"路径是目录，不是文件: {target}",
                 "suggestion": "请先调用 list_files 查看目录内容，再读取具体文件。",
             })
-        if not target.is_file():
+        if not fs_target.is_file():
             return _json({"status": "failed", "error": f"路径不是文件: {target}"})
         if _is_stable_execution_script(target):
             return _json({
@@ -357,7 +447,7 @@ def _handle_read_file(
                 "allowed_actions": ["copy", "execute"],
             })
 
-        content, encoding = _read_text_with_fallback(target)
+        content, encoding = _read_text_with_fallback(fs_target)
 
         if offset < 0:
             return _json({"status": "failed", "error": "offset 不能小于 0"})
@@ -406,15 +496,16 @@ def _handle_edit_source_file(path: str, old_string: str, new_string: str) -> str
 
         # 2. 路径安全校验
         target = _resolve_path(path)
+        fs_target = _filesystem_path(target)
         if target.suffix != ".py":
             return _json({"status": "failed", "error": f"只允许编辑 .py 文件: {target.suffix}"})
-        if not target.exists():
+        if not fs_target.exists():
             return _json({"status": "failed", "error": f"文件不存在: {target}"})
-        if not target.is_file():
+        if not fs_target.is_file():
             return _json({"status": "failed", "error": f"路径不是文件: {target}"})
 
         # 3. 读取当前内容
-        content = target.read_text(encoding="utf-8")
+        content = fs_target.read_text(encoding="utf-8")
 
         # 4. 检查 old_string 出现次数
         count = content.count(old_string)
@@ -428,7 +519,7 @@ def _handle_edit_source_file(path: str, old_string: str, new_string: str) -> str
 
         # 5. 执行替换
         new_content = content.replace(old_string, new_string, 1)
-        target.write_text(new_content, encoding="utf-8")
+        fs_target.write_text(new_content, encoding="utf-8")
 
         return _json({
             "status": "succeeded",

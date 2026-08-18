@@ -29,17 +29,21 @@ def _handle_check_data_source(data_type: str = "ERA5") -> str:
 
 @tool(name="upload_data", show_result=True)
 @log_tool("上传数据")
-def _handle_upload_data(data_type: str = "ERA5") -> str:
+def _handle_upload_data(
+    data_type: str = "ERA5",
+    file_names: list[str] | None = None,
+) -> str:
     """将本地气象数据上传到远程服务器。
     当 check_data_source 返回 action_needed="upload" 时调用此工具。
 
     Args:
         data_type: 数据类型，默认 "ERA5"
+        file_names: 仅上传这些不带目录的文件名；应选择覆盖当前模拟时段的文件。
     """
     # info("[tool calling]: upload_data")
     from app.functions.provider_data import upload_to_remote
 
-    result = upload_to_remote(data_type)
+    result = upload_to_remote(data_type, file_names=file_names)
     return json.dumps(result, ensure_ascii=False)
 
 

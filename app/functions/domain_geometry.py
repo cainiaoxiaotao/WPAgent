@@ -16,6 +16,31 @@ from pyproj import Proj
 EARTH_RADIUS = 6370000  # WRF 使用的球体地球半径 (m)
 
 
+def _read_latitude_longitude(requirement: dict[str, Any]) -> tuple[float, float]:
+    """读取目标经纬度，兼容旧的 center 写法并统一转为数值。"""
+    latitude = requirement.get("latitude", requirement.get("lat"))
+    longitude = requirement.get(
+        "longitude",
+        requirement.get("lon", requirement.get("lng")),
+    )
+
+    if latitude is None or longitude is None:
+        center = requirement.get("center")
+        if isinstance(center, dict):
+            latitude = center.get("latitude", center.get("lat"))
+            longitude = center.get(
+                "longitude",
+                center.get("lon", center.get("lng")),
+            )
+        elif isinstance(center, (list, tuple)) and len(center) >= 2:
+            latitude, longitude = center[0], center[1]
+
+    try:
+        return float(latitude), float(longitude)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("domain_requirement 必须提供数值 latitude 和 longitude。") from exc
+
+
 def normalize_domain_requirement(
     requirement: dict[str, Any] | None,
     *,
@@ -47,11 +72,7 @@ def normalize_domain_requirement(
             f"domain_requirement.target_domain={target_domain} 不在 1..{max_dom} 范围内。"
         )
 
-    try:
-        latitude = float(requirement["latitude"])
-        longitude = float(requirement["longitude"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError("domain_requirement 必须提供数值 latitude 和 longitude。") from exc
+    latitude, longitude = _read_latitude_longitude(requirement)
     if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
         raise ValueError("domain_requirement 的经纬度超出有效范围。")
 

@@ -80,6 +80,7 @@ def validate_namelist_pair(
     _check_times(share, time_control, max_dom, error)
     _check_domains(geogrid, domains, max_dom, error, warning)
     _check_physics(physics, domains, max_dom, error, warning)
+    _check_surface_physics_inputs(physics, domains, max_dom, error)
     _check_runtime_dependency_params(physics, error, warning)
     _check_fdda(
         _dict_or_empty(wrf.get("fdda")),
@@ -436,6 +437,52 @@ def _check_physics(physics: dict, domains: dict, max_dom: int, error, warning) -
                 warning("physics", f"d{index:02d} 网格距小于 4 km 但仍启用积云方案。")
 
 
+def _check_surface_physics_inputs(
+    physics: dict,
+    domains: dict,
+    max_dom: int,
+    error,
+) -> None:
+    """校验陆面方案与土壤层、fractional sea ice 的确定性依赖。"""
+    surface_schemes = _numbers(physics.get("sf_surface_physics"), max_dom)
+    if surface_schemes is None:
+        return
+
+    soil_levels = _first_number(domains.get("num_metgrid_soil_levels"))
+    if soil_levels is not None and soil_levels <= 0:
+        dependent_domains = [
+            f"d{index:02d}"
+            for index, scheme in enumerate(surface_schemes, start=1)
+            if scheme not in {0, 1}
+        ]
+        if dependent_domains:
+            error(
+                "physics",
+                "以下 domain 使用需要土壤层输入的陆面方案，但 "
+                f"num_metgrid_soil_levels={soil_levels:g}："
+                + ", ".join(dependent_domains),
+            )
+
+    fractional_seaice = _numbers(physics.get("fractional_seaice"), max_dom)
+    if fractional_seaice is None:
+        return
+    incompatible_domains = [
+        f"d{index:02d}"
+        for index, (enabled, scheme) in enumerate(
+            zip(fractional_seaice, surface_schemes),
+            start=1,
+        )
+        if enabled and scheme != 2
+    ]
+    if incompatible_domains:
+        error(
+            "physics",
+            "fractional_seaice=1 仅与 Noah LSM（sf_surface_physics=2）"
+            "组合使用；不兼容 domain："
+            + ", ".join(incompatible_domains),
+        )
+
+
 def _check_runtime_dependency_params(physics: dict, error, warning) -> None:
     """Check namelist switches that imply files must exist at WRF runtime."""
     ghg_input = _first_number(physics.get("ghg_input"))
@@ -578,10 +625,10 @@ def _check_fdda(
         )
     elif has_interval_seconds:
         interval_name = "auxinput11_interval_s"
-        interval_values = _float_numbers(time_control.get(interval_name), max_dom)
+        interval_values = _integer_numbers(time_control.get(interval_name), max_dom)
     elif has_interval:
         interval_name = "auxinput11_interval"
-        interval_values = _float_numbers(time_control.get(interval_name), max_dom)
+        interval_values = _integer_numbers(time_control.get(interval_name), max_dom)
     else:
         error(
             "fdda",
@@ -590,7 +637,11 @@ def _check_fdda(
 
     if interval_name:
         if interval_values is None:
-            error("fdda", f"{interval_name} 必须显式提供 {max_dom} 个逐 domain 值。")
+            error(
+                "fdda",
+                f"{interval_name} 必须显式提供 {max_dom} 个逐 domain 整数值；"
+                "不能写成 240.0 这类浮点字面量。",
+            )
         elif any(value <= 0 for value in interval_values):
             error("fdda", f"{interval_name} 的所有值都必须大于 0。")
         elif interval_name == "auxinput11_interval" and any(
@@ -602,12 +653,16 @@ def _check_fdda(
                 "若值表示秒，请使用 auxinput11_interval_s。",
             )
 
-    auxinput11_end_h = _float_numbers(
+    auxinput11_end_h = _integer_numbers(
         time_control.get("auxinput11_end_h"),
         max_dom,
     )
     if auxinput11_end_h is None:
-        error("fdda", f"auxinput11_end_h 必须显式提供 {max_dom} 个逐 domain 小时值。")
+        error(
+            "fdda",
+            f"auxinput11_end_h 必须显式提供 {max_dom} 个逐 domain 整数小时值；"
+            "例如 3 小时必须写成 3，不能写成 3.0。",
+        )
 
     run_minutes = _run_duration_minutes(time_control)
     run_hours = run_minutes / 60.0 if run_minutes and run_minutes > 0 else None
@@ -787,6 +842,16 @@ def _float_numbers(value: Any, count: int) -> list[float] | None:
         return [float(item) for item in values]
     except (TypeError, ValueError):
         return None
+
+
+def _integer_numbers(value: Any, count: int) -> list[int] | None:
+    """返回长度严格等于 count、且字面类型确为整数的数组。"""
+    values = _values(value)
+    if len(values) != count:
+        return None
+    if any(isinstance(item, bool) or not isinstance(item, int) for item in values):
+        return None
+    return values
 
 
 def _binary_numbers(value: Any, count: int) -> list[float] | None:

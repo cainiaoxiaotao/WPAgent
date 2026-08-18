@@ -16,11 +16,11 @@ from agent.provider.base import AIProvider, Message, Response, ToolCall, Provide
 from agent.provider.errors import LLMServiceError
 
 
-LLM_CALL_MAX_ATTEMPTS = 3
+LLM_CALL_MAX_ATTEMPTS = 6
 """Total attempts for one transient LLM request."""
 
-LLM_CALL_RETRY_DELAYS = (2.0, 5.0)
-"""Backoff delays before the second and third attempts."""
+LLM_CALL_RETRY_DELAYS = (2.0, 5.0, 10.0, 20.0, 30.0)
+"""Backoff delays before retry attempts."""
 
 LLM_CALL_TIMEOUT_SECONDS = 90.0
 """Upper bound for one OpenAI-compatible HTTP request."""
@@ -185,9 +185,20 @@ class OpenAIProvider(AIProvider):
 
         stop_reason = choice.finish_reason or ""
 
+        # OpenAI 兼容 API 在响应对象上返回 usage；部分服务商可能不提供。
+        usage: dict | None = None
+        raw_usage = getattr(response, "usage", None)
+        if raw_usage is not None:
+            usage = {
+                "prompt_tokens": getattr(raw_usage, "prompt_tokens", None),
+                "completion_tokens": getattr(raw_usage, "completion_tokens", None),
+                "total_tokens": getattr(raw_usage, "total_tokens", None),
+            }
+
         return Response(
             content=content,
             tool_calls=tool_calls if tool_calls else None,
             stop_reason=stop_reason,
             reasoning_content=reasoning_content,
+            usage=usage,
         )

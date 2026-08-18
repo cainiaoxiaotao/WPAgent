@@ -15,6 +15,7 @@ from app.common.lifecycle_ids import (
     is_placeholder_lifecycle_id,
     normalize_lifecycle_id,
 )
+from agent.runtime_core.wrf_namelist_handoff import build_wrf_namelist_handoff
 
 
 RUNTIME_CONTEXT_MARKER = "[RuntimeContextSnapshot]"
@@ -338,6 +339,9 @@ def build_runtime_context_snapshot(
                 "metadata": _limited_mapping(software_run.metadata),
             })
         snapshot["recent_software_runs"] = recent_runs
+        wrf_namelist_handoff = build_wrf_namelist_handoff(state)
+        if wrf_namelist_handoff:
+            snapshot["config_generation_guard"] = wrf_namelist_handoff
     except Exception as exc:
         snapshot["snapshot_error"] = str(exc)
     return snapshot

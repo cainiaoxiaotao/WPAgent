@@ -127,9 +127,11 @@ class NamelistRenderer:
         auxinput11_end_h = _per_dom(p.auxinput11_end_h)
         for index, enabled in enumerate(obs_opts):
             if enabled and fdda_end[index] <= 0:
-                fdda_end[index] = float(d["duration_hours"])
+                fdda_end[index] = float(d["duration_minutes"])
             if enabled and auxinput11_end_h[index] <= 0:
-                auxinput11_end_h[index] = fdda_end[index]
+                auxinput11_end_h[index] = int(
+                    math.ceil(float(fdda_end[index]) / 60.0)
+                )
 
         return {
             # time_control
@@ -150,7 +152,7 @@ class NamelistRenderer:
             "frames_per_outfile": il([p.history_frames_per_file] * max_dom),
             "restart_interval": str(p.forcing_interval_seconds),
             "auxinput11_interval": il(_per_dom(p.auxinput11_interval)),
-            "auxinput11_end_h": fl(auxinput11_end_h, 1),
+            "auxinput11_end_h": il(auxinput11_end_h),
             "io_form_auxinput11": str(p.io_form_auxinput11),
             "io_form_history": str(p.io_form_history),
             # domains
@@ -344,6 +346,7 @@ class NamelistRenderer:
 
     def _derive_case(self, p: NamelistRequest, start_dt: datetime, end_dt: datetime) -> dict:
         duration_seconds = int((end_dt - start_dt).total_seconds())
+        duration_minutes = duration_seconds / 60.0
         duration_hours = max(1, math.ceil(duration_seconds / 3600))
         duration_days = duration_seconds // 86400
         duration_hours_remainder = (duration_seconds % 86400) // 3600
@@ -409,6 +412,7 @@ class NamelistRenderer:
         return {
             "project_slug": project_slug,
             "duration_seconds": duration_seconds,
+            "duration_minutes": duration_minutes,
             "duration_hours": duration_hours,
             "run_days": duration_days,
             "run_hours": duration_hours_remainder,

@@ -24,11 +24,10 @@ def _init_shared_ssh(config: dict) -> None:
     from app.services.ssh_skill_client import close_shared_clients, get_shared_client
 
     atexit.register(close_shared_clients)
-    ssh_alias = config.get("server", {}).get("ssh_alias", "")
-    if not ssh_alias:
+    if not config.get("server"):
         return
     try:
-        get_shared_client(ssh_alias)
+        get_shared_client()
     except Exception:
         # SshSkillClient 内部会打印包含远程身份的失败信息；这里不重复刷屏。
         pass

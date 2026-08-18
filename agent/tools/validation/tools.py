@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 from agent.output import info
+import copy
 from datetime import datetime
 import json
 from pathlib import Path
@@ -21,7 +22,11 @@ from typing import Any
 
 from agno.tools import tool
 from agent.output import log_tool
-from agent.records.simulation_records import new_artifact_id, register_artifact
+from agent.records.simulation_records import (
+    new_artifact_id,
+    register_artifact,
+    update_workflow_step_status,
+)
 from agent.records.software_run_records import (
     get_software_run,
     internal_run_index,
@@ -31,6 +36,28 @@ from app.common.artifact import ArtifactManager
 from app.common.workflow_step import WorkflowStepManager
 
 _V4_ROOT = Path(__file__).resolve().parents[3]
+_WRF_REQUIRED_VALIDATION_LEVELS = ("L1", "L2")
+
+
+# 确保验证器没有产出检查项时不会被空列表误判为通过。
+def _nonempty_check_results(
+    check_results: list[dict[str, Any]],
+    *,
+    level: int,
+) -> list[dict[str, Any]]:
+    """把“没有执行到任何检查项”转换成明确的验证失败。"""
+    if check_results:
+        return check_results
+    result: dict[str, Any] = {
+        "check_name": "checks_present",
+        "passed": False,
+        "message": "验证器没有生成任何有效检查项，不能判定为通过。",
+        "details": {"level": level},
+    }
+    if level in {2, 3}:
+        result["plausibility"] = "implausible"
+    return [result]
+
 
 # ── 验证引擎导入 ──────────────────────────────────────────────────────
 
@@ -61,7 +88,7 @@ VALIDATE_OUTPUT_SCHEMA = {
             "description": (
                 "验证范围:\n"
                 "  - level=1: remote (远端 SSH CLI) / local (本地 xarray)\n"
-                "  - level=2: 忽略 scope, 始终 local (需要 local_file)"
+                "  - level=2: 忽略 scope, 始终 local (local_file 可为文件或目录)"
             ),
         },
         "project_id": {
@@ -100,8 +127,10 @@ VALIDATE_OUTPUT_SCHEMA = {
                 '  - expected_vars: list[str]  — 期望的关键变量列表 (默认 PALM 标准变量)\n'
                 '  - expected_domains: list[int] — 期望的 WRF 域 (默认检测实际存在的域)\n'
                 '  - expected_files: int — 最低文件数预期 (默认根据 stage 取合理值)\n'
-                '  - local_file: str — local 检查时指定 .nc 文件路径\n'
-                '  - checks: list[str] — L2 检查项: profiles, fluxes, turbulence; L3 检查项: surface_temperature, surface_wind, wind_profiles\n'
+                '  - local_file: str — local 检查时指定 .nc 文件或输出目录\n'
+                '  - local_files: list[str] — L2/L3 指定多个 wrfout 文件\n'
+                '  - sample_count_per_domain: int — L2 目录模式下每个 domain 均匀抽样数，默认 5\n'
+                '  - checks: list[str] — L2 检查项: surface_fields, profiles, fluxes, turbulence; L3 检查项: surface_temperature, surface_wind, wind_profiles\n'
                 '  - obs_path: str — L3 参考数据文件路径 (ERA5 .nc / WRF wrfout)\n'
                 '  - check_type: str — L3 对比模式: era5 (WRF默认), palm_vs_wrf (PALM默认), radar (雷达FDDA), custom\n'
                 '  - domain: int — L3 ERA5 模式时的 WRF 域编号 (默认 1)\n'
@@ -144,9 +173,11 @@ def _handle_validate_output(
         - PALM: xarray 打开、变量存在、NaN/Inf、全零检测
 
     Level 2 — 物理合理性:
-      始终在本地执行, 使用 xarray 分析已下载的 NetCDF 文件。
+      始终在本地执行, 支持单个 NetCDF、文件列表或输出目录。
+      目录模式会按 domain 均匀抽取首、中、末等代表时刻并汇总为一份正式报告。
       结果三级判定: plausible / questionable / implausible
-      检查项: profiles (垂直剖面), fluxes (通量方向), turbulence (TKE 量级)
+      检查项: surface_fields (近地面基础场), profiles (垂直剖面),
+      fluxes (通量方向), turbulence (TKE 量级)
 
     Level 3 — 交叉验证:
       将模拟输出与参考数据对比。三种 check_type:
@@ -216,23 +247,50 @@ def _handle_validate_output(
 
     # ── 2a. level=2: 物理合理性验证 (始终 local) ─────────────────
     if level == 2:
+        from app.common.artifact import _filesystem_path
+
         local_file = stage_params.get("local_file", "")
-        if not local_file:
+        local_files = stage_params.get("local_files", [])
+        if not local_file and not local_files:
             return json.dumps({
                 "status": "failed",
-                "error": "Level 2 需要指定 params_json 中的 local_file 参数",
+                "error": "Level 2 需要指定 params_json 中的 local_file 或 local_files 参数",
             }, ensure_ascii=False)
 
-        local_path = Path(local_file)
-        if not local_path.exists():
+        if local_files and (
+            not isinstance(local_files, list)
+            or not all(isinstance(path, str) and path for path in local_files)
+        ):
             return json.dumps({
                 "status": "failed",
-                "error": f"本地文件不存在: {local_file}",
+                "error": "Level 2 的 local_files 必须是非空文件路径列表",
+            }, ensure_ascii=False)
+        missing_paths = [
+            path
+            for path in (local_files or [local_file])
+            if not _filesystem_path(Path(path)).exists()
+        ]
+        if missing_paths:
+            return json.dumps({
+                "status": "failed",
+                "error": "部分本地 L2 输入不存在",
+                "missing_paths": missing_paths,
             }, ensure_ascii=False)
 
         l2_checks = stage_params.get("checks", None)
-        check_results = run_l2_checks(local_file, stage, stage_config, l2_checks)
-        check_dir = {"trial_dir": str(local_path.parent)}
+        l2_config = copy.deepcopy(stage_config)
+        for option_name in ("domain", "sample_count_per_domain"):
+            if option_name in stage_params:
+                l2_config.setdefault("local", {})[option_name] = stage_params[option_name]
+        l2_input: str | list[str] = local_files or local_file
+        check_results = run_l2_checks(l2_input, stage, l2_config, l2_checks)
+        check_results = _nonempty_check_results(check_results, level=2)
+        first_input = Path((local_files or [local_file])[0])
+        check_dir = {
+            "trial_dir": str(
+                first_input if _filesystem_path(first_input).is_dir() else first_input.parent
+            )
+        }
 
         # L2 不经过 diagnose (物理规则不同于 L1 fix 规则)
         implausible = [r for r in check_results if r.get("plausibility") == "implausible"]
@@ -240,7 +298,7 @@ def _handle_validate_output(
 
         extra = {
             "stage_label": stage_config.get("label", stage),
-            "check_dir": str(local_path.parent),
+            "check_dir": check_dir["trial_dir"],
         }
         if stage_params:
             extra["params"] = stage_params
@@ -268,40 +326,89 @@ def _handle_validate_output(
 
     # ── 2c. level=3: 交叉验证 (始终 local) ──────────────────────────
     if level == 3:
+        from app.common.artifact import _filesystem_path
+
         local_file = stage_params.get("local_file", "")
+        local_files = stage_params.get("local_files", [])
         check_type = stage_params.get("check_type", "era5" if stage == "wrf" else "palm_vs_wrf")
         obs_path = stage_params.get("obs_path", "")
         results_file = stage_params.get("results_file", "")
 
-        if not local_file:
+        if not local_file and not local_files:
             return json.dumps({
-                "status": "failed",
-                "error": "Level 3 需要指定 local_file 参数",
+                "status": "incomplete",
+                "error": "Level 3 需要指定 local_file 或 local_files 参数",
+                "level": 3,
+                "next_required_level": "L3",
+                "must_continue_validation": True,
+                "workflow_step_completion_allowed": False,
+                "required_next_inputs": ["local_file|local_files", "obs_path", "check_type", "domain"],
+                "recommended_next_skill": "wrf-output-validation",
+                "recommended_next_action": (
+                    "先从当前 SoftwareRun 的 wrf_output Artifact 解析本地文件，"
+                    "再执行 L3；不得把 L3 作为可选项交给用户。"
+                ),
             }, ensure_ascii=False)
 
         if check_type != "custom" and not obs_path:
             return json.dumps({
-                "status": "failed",
+                "status": "incomplete",
                 "error": f"Level 3 ({check_type}) 需要 obs_path 参数",
+                "level": 3,
+                "next_required_level": "L3",
+                "must_continue_validation": True,
+                "workflow_step_completion_allowed": False,
+                "required_next_inputs": ["obs_path", "check_type", "domain"],
+                "recommended_next_skill": "wrf-output-validation",
+                "recommended_next_action": (
+                    "先查找当前 SimulationCase 已登记的 ERA5、雷达或其它参考数据 Artifact；"
+                    "若确实不存在，再加载 data-preparation 补齐参考数据，然后继续 L3。"
+                ),
             }, ensure_ascii=False)
 
-        local_path = Path(local_file)
-        if not local_path.exists():
-            return json.dumps({
-                "status": "failed",
-                "error": f"模拟文件不存在: {local_file}",
-            }, ensure_ascii=False)
+        if local_files:
+            if stage != "wrf" or check_type != "era5":
+                return json.dumps({
+                    "status": "failed",
+                    "error": "local_files 当前仅用于 WRF 与 ERA5 的多时刻 L3 验证",
+                }, ensure_ascii=False)
+            if not isinstance(local_files, list) or not all(
+                isinstance(path, str) and path for path in local_files
+            ):
+                return json.dumps({
+                    "status": "failed",
+                    "error": "local_files 必须是非空文件路径列表",
+                }, ensure_ascii=False)
+            missing_files = [
+                path for path in local_files
+                if not _filesystem_path(Path(path)).is_file()
+            ]
+            if missing_files:
+                return json.dumps({
+                    "status": "failed",
+                    "error": "部分模拟文件不存在",
+                    "missing_files": missing_files,
+                }, ensure_ascii=False)
+            sim_input: str | list[str] = local_files
+        else:
+            local_path = Path(local_file)
+            if not _filesystem_path(local_path).exists():
+                return json.dumps({
+                    "status": "failed",
+                    "error": f"模拟文件或目录不存在: {local_file}",
+                }, ensure_ascii=False)
+            sim_input = local_file
 
         if check_type != "custom":
             obs_path_obj = Path(obs_path)
-            if not obs_path_obj.exists():
+            if not _filesystem_path(obs_path_obj).exists():
                 return json.dumps({
                     "status": "failed",
                     "error": f"参考数据文件不存在: {obs_path}",
                 }, ensure_ascii=False)
 
         check_results = run_l3_checks(
-            sim_path=local_file,
+            sim_path=sim_input,
             obs_path=obs_path,
             stage=stage,
             stage_config=stage_config,
@@ -311,6 +418,7 @@ def _handle_validate_output(
             thresholds=stage_params.get("thresholds"),
             results_file=results_file,
         )
+        check_results = _nonempty_check_results(check_results, level=3)
 
         implausible = [r for r in check_results if r.get("plausibility") == "implausible"]
         scale_mismatch = [
@@ -324,7 +432,7 @@ def _handle_validate_output(
         extra = {
             "stage_label": stage_config.get("label", stage),
             "check_type": check_type,
-            "sim_file": local_file,
+            "sim_file": sim_input,
             "obs_file": obs_path or "custom",
             "scale_handling_required": bool(scale_mismatch),
         }
@@ -366,11 +474,11 @@ def _handle_validate_output(
             }, ensure_ascii=False)
 
         # 应用 stage_params 到配置 (如 expected_files)
-        remote_config = dict(stage_config)
+        remote_config = copy.deepcopy(stage_config)
         if "expected_files" in stage_params:
             remote_config.setdefault("remote", {})["min_expected"] = stage_params["expected_files"]
 
-        check_results = run_remote_checks(exe, stage, check_dir, stage_config)
+        check_results = run_remote_checks(exe, stage, check_dir, remote_config)
 
     # ── 3. scope=local: 本地 xarray 验证 ────────────────────────────
     else:
@@ -381,22 +489,32 @@ def _handle_validate_output(
                 "error": "local scope 需要指定 params_json 中的 local_file 参数",
             }, ensure_ascii=False)
 
+        from app.common.artifact import _filesystem_path
+
         local_path = Path(local_file)
-        if not local_path.exists():
+        if not _filesystem_path(local_path).exists():
             return json.dumps({
                 "status": "failed",
                 "error": f"本地文件不存在: {local_file}",
             }, ensure_ascii=False)
 
         # 应用 stage_params
-        local_config = dict(stage_config)
-        if "expected_vars" in stage_params:
-            local_config.setdefault("local", {})["expected_vars"] = stage_params["expected_vars"]
+        local_config = copy.deepcopy(stage_config)
+        local_options = local_config.setdefault("local", {})
+        for option_name in (
+            "expected_vars",
+            "expected_files",
+            "expected_domains",
+            "output_interval_seconds",
+        ):
+            if option_name in stage_params:
+                local_options[option_name] = stage_params[option_name]
 
         check_results = run_local_checks(local_file, stage, local_config)
         check_dir = {"trial_dir": str(local_path.parent)}
 
     # ── 4. 诊断 ─────────────────────────────────────────────────────
+    check_results = _nonempty_check_results(check_results, level=1)
     enriched = diagnose(stage, check_results)
 
     # ── 5. 整体判定 ─────────────────────────────────────────────────
@@ -541,6 +659,28 @@ def _build_l4_report(
 
 
 # 找到本次验证应绑定的 WorkflowStep。
+def _is_wrf_output_validation_step(step) -> bool:
+    """识别中英文标题及 stage 元数据表示的 WRF 输出验证步骤。"""
+    title = str(step.title or "").strip().lower().replace("_", "-")
+    metadata_stage = str(
+        (step.metadata or {}).get("stage") or ""
+    ).strip().lower().replace("_", "-")
+    skill_refs = {
+        str(item).strip().lower().replace("_", "-")
+        for item in (step.skill_refs or [])
+    }
+    return (
+        title == "wrf-output-validation"
+        or ("wrf" in title and "输出验证" in title)
+        or "wrf-output-validation" in skill_refs
+        or (
+            metadata_stage in {"output-validation", "wrf-output-validation"}
+            and "wrf" in title
+        )
+    )
+
+
+# 找到本次验证应绑定的 WorkflowStep。
 def _resolve_validation_workflow_step_id(
     project_id: str,
     conversation_id: str,
@@ -551,13 +691,14 @@ def _resolve_validation_workflow_step_id(
     fallback_workflow_step_id: str,
 ) -> str:
     """Prefer the dedicated output-validation step over the SoftwareRun step."""
-    expected_title = f"{stage}-output-validation"
     for step in WorkflowStepManager.list_workflow_steps(
         project_id,
         conversation_id,
         simulation_case_id,
     ):
-        if step.title == expected_title:
+        if stage == "wrf" and _is_wrf_output_validation_step(step):
+            return step.workflow_step_id
+        if step.title.strip().lower() == f"{stage}-output-validation":
             return step.workflow_step_id
 
     if requested_workflow_step_id:
@@ -570,6 +711,112 @@ def _resolve_validation_workflow_step_id(
         if requested_step is not None:
             return requested_workflow_step_id
     return fallback_workflow_step_id
+
+
+# 汇总 WRF 标准验证等级是否已经形成通过证据。
+def _wrf_validation_progress(step) -> dict[str, Any]:
+    """从 WorkflowStep.metadata 计算 L1/L2 基础闭环进度。"""
+    validation_levels = dict((step.metadata or {}).get("validation_levels") or {})
+    completed_levels = [
+        level
+        for level in _WRF_REQUIRED_VALIDATION_LEVELS
+        if bool((validation_levels.get(level) or {}).get("passed", False))
+    ]
+    missing_levels = [
+        level
+        for level in _WRF_REQUIRED_VALIDATION_LEVELS
+        if level not in completed_levels
+    ]
+    return {
+        "required_validation_levels": list(_WRF_REQUIRED_VALIDATION_LEVELS),
+        "completed_validation_levels": completed_levels,
+        "missing_validation_levels": missing_levels,
+        "next_required_level": missing_levels[0] if missing_levels else None,
+        "must_continue_validation": bool(missing_levels),
+        "workflow_step_completion_allowed": not missing_levels,
+    }
+
+
+# 根据验证证据自动维护专用验证步骤的生命周期。
+def _sync_wrf_validation_step_status(
+    project_id: str,
+    conversation_id: str,
+    simulation_case_id: str,
+    step,
+    payload: dict[str, Any],
+) -> None:
+    """L1/L2 未闭环时保持运行或阻塞，全部通过后自动完成步骤。"""
+    if not _is_wrf_output_validation_step(step):
+        return
+
+    progress = _wrf_validation_progress(step)
+    current_status = step.lifecycle_status
+    current_passed = bool(payload.get("passed", False))
+    current_report_status = str(payload.get("status") or "").lower()
+
+    if progress["workflow_step_completion_allowed"]:
+        if current_status in {"pending", "blocked", "completed"}:
+            if current_status != "completed":
+                update_workflow_step_status(
+                    project_id,
+                    conversation_id,
+                    simulation_case_id,
+                    step.workflow_step_id,
+                    "running",
+                    status_reason="WRF L1/L2 基础验证证据已齐全，正在完成验证步骤。",
+                )
+        if current_status != "completed":
+            update_workflow_step_status(
+                project_id,
+                conversation_id,
+                simulation_case_id,
+                step.workflow_step_id,
+                "completed",
+                status_reason="WRF L1、L2 基础验证均已通过。",
+            )
+        return
+
+    validation_blocked = (
+        not current_passed
+        or current_report_status in {"failed", "incomplete", "blocked"}
+    )
+    if validation_blocked:
+        if current_status == "completed":
+            update_workflow_step_status(
+                project_id,
+                conversation_id,
+                simulation_case_id,
+                step.workflow_step_id,
+                "running",
+                status_reason="新增验证证据未通过，重新打开 WRF 输出验证步骤。",
+            )
+            current_status = "running"
+        if current_status in {"pending", "running"}:
+            update_workflow_step_status(
+                project_id,
+                conversation_id,
+                simulation_case_id,
+                step.workflow_step_id,
+                "blocked",
+                status_reason=(
+                    f"WRF {progress['next_required_level']} 尚未通过，"
+                    "需要恢复或补齐验证证据。"
+                ),
+            )
+        return
+
+    if current_status in {"pending", "blocked", "completed"}:
+        update_workflow_step_status(
+            project_id,
+            conversation_id,
+            simulation_case_id,
+            step.workflow_step_id,
+            "running",
+            status_reason=(
+                f"WRF 标准验证正在推进，下一等级为 "
+                f"{progress['next_required_level']}。"
+            ),
+        )
 
 
 # 将验证证据摘要回填到 WorkflowStep。
@@ -637,6 +884,20 @@ def _sync_validation_step_metadata(
             },
         },
     )
+    updated_step = WorkflowStepManager.get_workflow_step(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        workflow_step_id,
+    )
+    if stage == "wrf" and updated_step is not None:
+        _sync_wrf_validation_step_status(
+            project_id,
+            conversation_id,
+            simulation_case_id,
+            updated_step,
+            payload,
+        )
 
 
 # 保存一次输出验证报告，并把 Artifact 同时关联到 WorkflowStep 和 SoftwareRun。
@@ -722,6 +983,50 @@ def _persist_validation_report(
         )
     payload["artifact_id"] = artifact.artifact_id
     payload["report_path"] = str(report_path)
+    resolved_step = WorkflowStepManager.get_workflow_step(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        resolved_step_id,
+    )
+    if stage == "wrf" and resolved_step is not None:
+        progress = _wrf_validation_progress(resolved_step)
+        payload.update(progress)
+        payload["recommended_next_skill"] = (
+            "wrf-output-validation"
+            if progress["must_continue_validation"]
+            else None
+        )
+        next_level = progress["next_required_level"]
+        if next_level == "L1":
+            payload["required_next_inputs"] = ["current_software_run_output"]
+            payload["recommended_next_action"] = (
+                "加载 recovery-management 处理当前失败，再重新执行 L1。"
+                if not bool(payload.get("passed", False))
+                else "继续执行 L1。"
+            )
+        elif next_level == "L2":
+            payload["required_next_inputs"] = ["local_file"]
+            payload["recommended_next_action"] = (
+                "立即使用当前 SoftwareRun 的本地 wrfout Artifact 执行 L2，"
+                "不要先向用户汇报结束。"
+            )
+        elif next_level == "L3":
+            payload["required_next_inputs"] = [
+                "local_file",
+                "obs_path",
+                "check_type",
+                "domain",
+            ]
+            payload["recommended_next_action"] = (
+                "立即解析当前案例已有的 ERA5、雷达或其它参考数据 Artifact 并执行 L3；"
+                "若参考数据不存在，再加载 data-preparation 补齐。"
+            )
+        else:
+            payload["required_next_inputs"] = []
+            payload["recommended_next_action"] = (
+                "WRF L1/L2 基础验证已闭环，可按当前 WorkflowStep 进入下一阶段。"
+            )
     return json.dumps(payload, ensure_ascii=False, indent=2)
 
 
@@ -736,10 +1041,9 @@ def _connect_wrf(software_run):
     cfg_path = _V4_ROOT / "config" / "user_config.yaml"
     cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
 
-    ssh_alias = cfg.get("server", {}).get("ssh_alias", "wrf-server")
     wrf_cfg = cfg.get("wrf", {})
 
-    exe = get_shared_client(ssh_alias)
+    exe = get_shared_client()
     wrf_home = wrf_cfg.get("home", "/home/user/Project/20260506_WRFAuto_server")
     wrf_run_dir = wrf_cfg.get("wrf_run_dir", "WRF/test/em_real")
 

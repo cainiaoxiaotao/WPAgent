@@ -25,6 +25,7 @@ from agent.records.simulation_records import (
     validate_workflow_step_definitions,
 )
 from app.common.lifecycle_ids import normalize_lifecycle_id
+from app.functions.domain_geometry import normalize_domain_requirement
 from app.common.artifact import ArtifactManager
 from app.common.conversation import ConversationManager
 from app.common.context import RuntimeContextManager
@@ -35,6 +36,7 @@ from app.common.workflow_step import WORKFLOW_STEP_LIFECYCLE_STATUSES
 
 
 _CASE_STATUSES = SIMULATION_CASE_LIFECYCLE_STATUSES
+_WRF_REQUIRED_VALIDATION_LEVELS = ("L1", "L2")
 
 
 # 将工具结果统一编码为可被 Runtime 解析的 JSON 字符串。
@@ -51,6 +53,73 @@ def _error_response(exc: Exception) -> str:
     })
 
 
+# 判断 WorkflowStep 是否表示 WRF 输出验证。
+def _is_wrf_output_validation_step(step) -> bool:
+    """兼容英文标题、中文标题和规划时写入的 stage 元数据。"""
+    title = str(step.title or "").strip().lower().replace("_", "-")
+    metadata_stage = str(
+        (step.metadata or {}).get("stage") or ""
+    ).strip().lower().replace("_", "-")
+    skill_refs = {
+        str(item).strip().lower().replace("_", "-")
+        for item in (step.skill_refs or [])
+    }
+    return (
+        title == "wrf-output-validation"
+        or ("wrf" in title and "输出验证" in title)
+        or "wrf-output-validation" in skill_refs
+        or (
+            metadata_stage in {"output-validation", "wrf-output-validation"}
+            and "wrf" in title
+        )
+    )
+
+
+# 返回 WRF 标准验证中尚未通过的等级。
+def _missing_wrf_validation_levels(step) -> list[str]:
+    """只有保存在 WorkflowStep 中且 passed=true 的证据才算通过。"""
+    validation_levels = dict((step.metadata or {}).get("validation_levels") or {})
+    return [
+        level
+        for level in _WRF_REQUIRED_VALIDATION_LEVELS
+        if not bool((validation_levels.get(level) or {}).get("passed", False))
+    ]
+
+
+# 阻止绕过验证证据直接完成 WorkflowStep 或 SimulationCase。
+def _enforce_wrf_validation_completion_gate(
+    project_id: str,
+    conversation_id: str,
+    simulation_case_id: str,
+    *,
+    workflow_step_id: str = "",
+    completing_simulation_case: bool = False,
+) -> None:
+    """WRF L1/L2 未齐全时拒绝 completed 状态。"""
+    steps = list_workflow_steps(project_id, conversation_id, simulation_case_id)
+    validation_steps = [
+        step for step in steps if _is_wrf_output_validation_step(step)
+    ]
+    if workflow_step_id:
+        validation_steps = [
+            step
+            for step in validation_steps
+            if step.workflow_step_id == workflow_step_id
+        ]
+    for step in validation_steps:
+        missing_levels = _missing_wrf_validation_levels(step)
+        if missing_levels:
+            target_name = (
+                "SimulationCase"
+                if completing_simulation_case
+                else "WRF 输出验证 WorkflowStep"
+            )
+            raise ValueError(
+                f"{target_name} 不能标记为 completed："
+                f"缺少通过证据 {', '.join(missing_levels)}。"
+            )
+
+
 # 解析可选的 JSON 对象参数，例如 SimulationCase.metadata。
 def _parse_json_object(raw: str, field_name: str) -> dict[str, Any]:
     if not raw.strip():
@@ -59,6 +128,42 @@ def _parse_json_object(raw: str, field_name: str) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ValueError(f"{field_name} 必须是 JSON 对象。")
     return value
+
+
+# 统一 SimulationCase.metadata 中的 domain_requirement 结构，避免后续校验器读不到目标经纬度。
+def _normalize_simulation_metadata(metadata: dict[str, Any]) -> dict[str, Any]:
+    normalized_metadata = dict(metadata)
+    requirement = normalized_metadata.get("domain_requirement")
+    if requirement is None:
+        return normalized_metadata
+    if not isinstance(requirement, dict):
+        return normalized_metadata
+
+    extra_fields = {
+        key: value
+        for key, value in requirement.items()
+        if key
+        not in {
+            "center",
+            "lat",
+            "lon",
+            "lng",
+            "latitude",
+            "longitude",
+            "mode",
+            "target_domain",
+            "tolerance_km",
+            "min_edge_buffer_km",
+        }
+    }
+    normalized_requirement = normalize_domain_requirement(requirement)
+    if normalized_requirement is None:
+        return normalized_metadata
+    normalized_metadata["domain_requirement"] = {
+        **normalized_requirement,
+        **extra_fields,
+    }
+    return normalized_metadata
 
 
 # 解析 WorkflowStep 数组，并提前拒绝格式错误的规划结果。
@@ -129,7 +234,9 @@ def _handle_create_simulation_case(
         _require_conversation_scope(project_id, conversation_id)
         if lifecycle_status not in _CASE_STATUSES:
             raise ValueError(f"不支持的 SimulationCase 状态: {lifecycle_status}")
-        metadata = _parse_json_object(metadata_json, "metadata_json")
+        metadata = _normalize_simulation_metadata(
+            _parse_json_object(metadata_json, "metadata_json")
+        )
         existing = (
             get_simulation_case(project_id, conversation_id, simulation_case_id)
             if simulation_case_id
@@ -498,6 +605,13 @@ def _handle_update_workflow_step_status(
                 raise ValueError(f"不支持的 WorkflowStep 状态: {lifecycle_status}")
             if not isinstance(status_reason, str) or not status_reason.strip():
                 raise ValueError("更新 WorkflowStep 状态时必须提供 status_reason。")
+            if lifecycle_status == "completed":
+                _enforce_wrf_validation_completion_gate(
+                    project_id,
+                    conversation_id,
+                    simulation_case_id,
+                    workflow_step_id=workflow_step_id,
+                )
             step = update_workflow_step_status(
                 project_id,
                 conversation_id,
@@ -517,6 +631,13 @@ def _handle_update_workflow_step_status(
                 )
             if not simulation_case_status_reason.strip():
                 raise ValueError("更新 SimulationCase 状态时必须提供原因。")
+            if simulation_case_lifecycle_status == "completed":
+                _enforce_wrf_validation_completion_gate(
+                    project_id,
+                    conversation_id,
+                    simulation_case_id,
+                    completing_simulation_case=True,
+                )
             update_simulation_case_status(
                 project_id,
                 conversation_id,
