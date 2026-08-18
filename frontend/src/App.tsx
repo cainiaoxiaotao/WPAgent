@@ -56,10 +56,12 @@ function App() {
       const server = backendConfig.server
       if (server) {
         merged.server = {
-          ssh_alias: server.ssh_alias || '',
           username: server.username || '',
           host: server.host || '',
           port: server.port ?? 22,
+          auth_type: server.auth_type === 'key' ? 'key' : 'password',
+          password: server.password || '',
+          identity_file: server.identity_file || '',
         }
       }
       const wrf = backendConfig.wrf

@@ -40,10 +40,12 @@ export const DEFAULT_MODEL_CONFIG: ModelConfig = {
 }
 
 export const DEFAULT_SERVER_CONFIG: ServerConfig = {
-  ssh_alias: '',
   username: '',
   host: '',
   port: 22,
+  auth_type: 'password',
+  password: '',
+  identity_file: '',
 }
 
 export const DEFAULT_WRF_CONFIG: WrfConfig = {

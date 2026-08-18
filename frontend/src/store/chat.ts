@@ -68,10 +68,12 @@ function mapUserConfigToYaml(config: UserConfig): Record<string, unknown> {
       max_tokens: config.ai.maxTokens,
     },
     server: {
-      ssh_alias: config.server.ssh_alias,
       username: config.server.username,
       host: config.server.host,
       port: config.server.port,
+      auth_type: config.server.auth_type,
+      password: config.server.password,
+      identity_file: config.server.identity_file,
     },
     wrf: {
       home: config.wrf.home,

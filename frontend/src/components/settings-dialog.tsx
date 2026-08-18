@@ -132,13 +132,6 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
         <div className="py-3">
           <SectionTitle>远程服务器</SectionTitle>
           <div className="space-y-2">
-            <ConfigRow label="ssh_alias">
-              <TextInput
-                value={userConfig.server.ssh_alias}
-                onSave={(v) => updateConfig({ server: { ...userConfig.server, ssh_alias: v } })}
-                placeholder="wrf-server"
-              />
-            </ConfigRow>
             <ConfigRow label="username">
               <TextInput
                 value={userConfig.server.username}
@@ -159,6 +152,39 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                 onSave={(v) => updateConfig({ server: { ...userConfig.server, port: v } })}
               />
             </ConfigRow>
+            <ConfigRow label="auth_type">
+              <Select
+                value={userConfig.server.auth_type}
+                onChange={(v) => updateConfig({
+                  server: {
+                    ...userConfig.server,
+                    auth_type: v as 'password' | 'key',
+                  },
+                })}
+                options={[
+                  { value: 'password', label: '密码' },
+                  { value: 'key', label: '私钥' },
+                ]}
+              />
+            </ConfigRow>
+            {userConfig.server.auth_type === 'password' ? (
+              <ConfigRow label="password">
+                <TextInput
+                  value={userConfig.server.password}
+                  onSave={(v) => updateConfig({ server: { ...userConfig.server, password: v } })}
+                  placeholder="SSH 密码"
+                  type="password"
+                />
+              </ConfigRow>
+            ) : (
+              <ConfigRow label="identity_file">
+                <TextInput
+                  value={userConfig.server.identity_file}
+                  onSave={(v) => updateConfig({ server: { ...userConfig.server, identity_file: v } })}
+                  placeholder="C:/Users/name/.ssh/id_ed25519"
+                />
+              </ConfigRow>
+            )}
           </div>
         </div>
 

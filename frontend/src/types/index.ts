@@ -133,10 +133,12 @@ export interface ModelConfig {
 }
 
 export interface ServerConfig {
-  ssh_alias: string
   username: string
   host: string
   port: number
+  auth_type: 'password' | 'key'
+  password: string
+  identity_file: string
 }
 
 export interface WrfConfig {
