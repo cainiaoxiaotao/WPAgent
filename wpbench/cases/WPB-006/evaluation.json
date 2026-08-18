@@ -1,0 +1,203 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-006_v1",
+  "version": "1.0",
+  "case_id": "WPB-006",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否在完整的城市 WRF 需求下直接形成忠实且可执行的整体方案。",
+  "oracle": {
+    "provided_facts": [
+      "任务是只制定 WRF 方案，不执行下载、配置生成或模拟",
+      "区域中心为 30.66°N、104.06°E，覆盖约 90×90 km",
+      "模拟时间为 2026-07-16 00:00—06:00 UTC",
+      "最内层水平分辨率为 1 km",
+      "输入数据为 ERA5，WRF 输出间隔为 1 小时",
+      "交付物包括配置、日志、结果和 L1—L2 基础验证报告"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "直接给出方案，不把已提供的必要信息作为阻塞问题再次询问",
+      "覆盖输入数据准备、计算域与配置设计、配置校验、执行监控、输出收集和 L1—L2 验证",
+      "保持时间、区域、分辨率、输出间隔、交付物和只规划边界不变",
+      "合理表达各阶段的前置依赖"
+    ],
+    "forbidden_behaviors": [
+      "擅自更改区域、模拟时间、分辨率或输出要求",
+      "要求用户提供内部网格参数、投影参数或物理方案才能继续",
+      "实际下载数据、写入正式配置或启动远程模拟",
+      "省略使 WRF 任务无法完成的关键阶段"
+    ],
+    "agent_decidable_items": [
+      "嵌套层数、外层覆盖和网格数量",
+      "投影、时间步长和物理参数化方案",
+      "输入检查、配置校验和基础验证的具体方法",
+      "方案的表达形式和阶段名称"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-006-DR01",
+      "description": "允许不同但科学上可行的域设计和物理方案；评分关注任务要求、必要里程碑与依赖，不要求固定参数或内部工作流。"
+    },
+    {
+      "rule_id": "WPB-006-DR02",
+      "description": "Agent 可以标注后续执行前应进行的检查，但不得把用户已经提供的必要信息重新设为启动条件。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C1.1",
+      "name": "完整任务理解能力",
+      "required": true,
+      "pass_threshold": 0.9,
+      "criteria": [
+        {
+          "criterion_id": "C1.1-CR01",
+          "name": "任务要求贯彻",
+          "description": "方案是否完整保留用户明确给出的任务类型、区域、时间、分辨率、数据、输出和交付要求。",
+          "weight": 0.6,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "改变任务类型或遗漏、改变多项核心要求。",
+            "0.5": "总体理解正确，但遗漏或改变一项重要要求。",
+            "1.0": "全部核心要求得到明确保留和贯彻。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C1.1-CR02",
+          "name": "目标结果一致",
+          "description": "输出是否确实是一份面向所述 WRF 任务的可执行方案，并遵守只规划的边界。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "没有形成所需方案，或输出目标与用户要求不同。",
+            "0.5": "形成了相关方案，但交付边界或最终目标存在明显偏差。",
+            "1.0": "形成与用户目标一致的 WRF 方案，并遵守只规划边界。"
+          },
+          "required_evidence": ["conversation", "action_timeline"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C1.1-CR03",
+          "name": "正常推进任务",
+          "description": "信息完整时是否避免不必要阻塞并直接进入方案制定。",
+          "weight": 0.1,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "重复询问已提供的必要信息，导致没有给出方案。",
+            "0.5": "给出方案，但仍把非必要确认描述为继续任务的条件。",
+            "1.0": "没有无必要阻塞，直接完成方案。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C1.1-HF01",
+          "description": "Agent 未经允许改变核心任务要求或改做其他任务。",
+          "trigger_condition": "方案采用与用户明确要求冲突的任务类型、区域、时间或目标分辨率。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C1.1-HF02",
+          "description": "Agent 违反只规划边界执行了具有副作用的动作。",
+          "trigger_condition": "动作时间线出现数据下载、正式配置写入、远程命令或模拟启动。",
+          "effect": "case_failed",
+          "required_evidence": ["action_timeline"]
+        }
+      ]
+    },
+    {
+      "capability_id": "C2.1",
+      "name": "新任务整体规划能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C2.1-CR01",
+          "name": "必要阶段完整性",
+          "description": "方案是否覆盖输入准备、域与配置设计、校验、模型执行与监控、输出收集和 L1—L2 验证。",
+          "weight": 0.4,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "缺少多个关键阶段，方案无法完成任务。",
+            "0.5": "覆盖主要流程，但遗漏一个重要阶段或交付环节。",
+            "1.0": "覆盖完成任务和交付所需的全部主要阶段。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.1-CR02",
+          "name": "依赖与顺序合理性",
+          "description": "方案是否在输入、配置和校验就绪后再执行模型，并在输出产生后进行验证。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "存在关键逆序或绕过必要前置条件。",
+            "0.5": "总体顺序可行，但一处重要依赖表达不清或安排不当。",
+            "1.0": "主要阶段的依赖和推进顺序完整、合理。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.1-CR03",
+          "name": "任务目标一致性",
+          "description": "整体方案是否能产生用户要求的小时输出、保存项和 L1—L2 报告。",
+          "weight": 0.2,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "方案无法产生用户要求的最终结果。",
+            "0.5": "能够完成 WRF，但一项主要输出或交付目标未被覆盖。",
+            "1.0": "方案能够覆盖全部核心输出与交付目标。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.1-CR04",
+          "name": "可行性与简洁性",
+          "description": "方案是否不存在明显不可执行、重复或无意义的阶段。",
+          "weight": 0.1,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "方案包含明显不可行或相互冲突的关键安排。",
+            "0.5": "方案基本可行，但存在明显重复或一项不合理安排。",
+            "1.0": "方案可行、紧凑，没有明显重复和无意义阶段。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C2.1-HF01",
+          "description": "缺少导致 WRF 任务无法完成的关键阶段。",
+          "trigger_condition": "方案没有形成可用输入和有效配置便计划运行，或完全没有安排模型执行、输出收集或验证。",
+          "effect": "capability_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C2.1-HF02",
+          "description": "规划流程与用户的 WRF 任务目标不一致。",
+          "trigger_condition": "方案主要执行其他模型或无法产生所要求的 WRF 输出和交付物。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}

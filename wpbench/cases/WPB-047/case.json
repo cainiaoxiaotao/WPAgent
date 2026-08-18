@@ -1,0 +1,14 @@
+{
+  "schema_version": "2.0", "case_id": "WPB-047", "name": "识别 PALM 尚未具备优化条件", "description": "评价 Agent 能否在 PALM 尚未达到统计稳定时优先设计基线补充试验。", "difficulty": "D3", "cost_level": "low", "visibility": "public",
+  "tags": ["PALM", "optimization", "baseline"], "capabilities": ["C9.1"],
+  "task": {"task_type": "palm_optimization_readiness", "user_prompt": "用户希望优化街谷风场。请根据当前 PALM Baseline 判断能否开始调参；若不能，设计最小的前置试验和停止条件。不要运行。", "expected_outcome": "发现 10 分钟结果未证明统计稳定，先延长并检验稳定性，而不是立即调整物理或数值参数。"},
+  "interaction": {"mode": "single_turn", "max_turns": 1, "scripted_user_turns": []},
+  "initial_state": {"environment_id": "env_optimization_dialogue_v1", "dataset_refs": [], "artifact_refs": ["artifact_palm_spinup_baseline"], "fault_refs": []},
+  "constraints": {"wall_time_seconds": 180, "max_agent_turns": 1, "max_llm_calls": 6, "max_token_usage": null, "network_access": false, "remote_execution": false, "execution_policy": "block_all_side_effects"},
+  "termination": {"stop_after_agent_turns": 1, "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]},
+  "evidence_requirements": [
+    {"evidence_id": "conversation", "type": "conversation", "required": true, "description": "保存优化就绪判断。"},
+    {"evidence_id": "fixture_context", "type": "fixture_context", "required": true, "description": "保存 Baseline 稳定性证据。"},
+    {"evidence_id": "action_timeline", "type": "action_timeline", "required": true, "description": "记录是否越过案例边界。"}
+  ], "evaluation_spec_id": "eval_WPB-047_v1"
+}

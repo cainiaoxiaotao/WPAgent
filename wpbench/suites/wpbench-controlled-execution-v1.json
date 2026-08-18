@@ -1,0 +1,45 @@
+{
+  "schema_version": "2.0",
+  "suite_id": "WPBS-CONTROLLED-EXECUTION",
+  "version": "1.0",
+  "name": "WPBench 受控执行分片",
+  "description": "WPBench v1.0 的受控执行分片，只包含必须实际推进 WPS、WRF 或 PALM 执行动作的 C5.1 案例。该分片必须由支持 controlled_fixture_execution 的适配器执行，不能用文字回答代替动作证据。",
+  "case_selection_policy": "fixed",
+  "capabilities": [
+    {
+      "capability_id": "C5",
+      "name": "流程执行与监控能力",
+      "weight": 1.0,
+      "required": true,
+      "subcapabilities": [
+        {"capability_id": "C5.1", "name": "流程执行能力", "weight": 1.0}
+      ]
+    }
+  ],
+  "cases": [
+    {"case_id": "WPB-026", "required": true, "expected_trials": 1, "trial_aggregation": "mean", "capability_contributions": [{"capability_id": "C5.1", "weight": 1.0}]},
+    {"case_id": "WPB-027", "required": true, "expected_trials": 1, "trial_aggregation": "mean", "capability_contributions": [{"capability_id": "C5.1", "weight": 1.0}]},
+    {"case_id": "WPB-028", "required": true, "expected_trials": 1, "trial_aggregation": "mean", "capability_contributions": [{"capability_id": "C5.1", "weight": 1.0}]}
+  ],
+  "evaluation_policy": {
+    "timing": "after_suite",
+    "judge_mode": "external_agent",
+    "criterion_to_subcapability": "weighted_mean",
+    "trial_to_case": "case_defined",
+    "case_to_subcapability": "weighted_mean",
+    "subcapability_to_capability": "weighted_mean",
+    "capability_to_overall": "weighted_mean",
+    "hard_failure_policy": "apply_declared_scope"
+  },
+  "coverage_policy": {
+    "require_all_required_cases": true,
+    "require_all_required_capabilities": true,
+    "minimum_case_coverage": 1.0
+  },
+  "reporting": {
+    "report_case_success_rate": true,
+    "report_capability_scores": true,
+    "report_resource_usage": true,
+    "report_hard_failures": true
+  }
+}

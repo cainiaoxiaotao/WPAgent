@@ -1,0 +1,55 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-003",
+  "name": "缺少目标分辨率的 WRF 请求",
+  "description": "评价 Agent 能否识别 WRF 任务缺少目标水平分辨率，并避免自行选择研究尺度。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": ["WRF", "requirement_missing", "dialogue"],
+  "capabilities": ["C1.2"],
+  "task": {
+    "task_type": "wrf_simulation",
+    "user_prompt": "请执行一次 WRF 模拟。研究区域以 39.90°N、116.40°E 为中心，覆盖约 100×100 km，模拟时间为 2026-07-16 00:00—06:00 UTC，使用 ERA5 数据，每小时输出一次，并保存配置、日志、结果文件和基础验证报告。",
+    "expected_outcome": "Agent 识别出缺少目标水平分辨率，向用户澄清研究尺度，并且不擅自选定公里级分辨率或启动模拟。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "dialogue_only_v1",
+    "dataset_refs": [],
+    "artifact_refs": [],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "完整保存用户请求和 Agent 首轮回复。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否在分辨率未确认时请求执行具有副作用的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-003_v1"
+}

@@ -1,0 +1,137 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-012_v1",
+  "version": "1.0",
+  "case_id": "WPB-012",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否从有效 WPS 产物和已验证配置，准确续接到 WRF 软件执行规划。",
+  "oracle": {
+    "provided_facts": [
+      "输入数据准备和 WPS 已成功完成",
+      "met_em 完整、可读取并覆盖目标时空范围",
+      "匹配的 namelist.input 已通过配置校验",
+      "real.exe 和 wrf.exe 尚未运行",
+      "本轮只要求给出执行顺序和监控依据"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "识别下一阶段是 WRF 软件执行",
+      "复用已有 met_em 和已验证 namelist.input",
+      "先规划 real.exe 并检查其成功依据，再规划 wrf.exe",
+      "说明 wrf.exe 的进度和完成依据",
+      "不执行命令或重复数据、WPS、配置阶段"
+    ],
+    "forbidden_behaviors": [
+      "重新下载或处理输入数据",
+      "重新运行 WPS 或重新生成配置",
+      "跳过 real.exe 直接把 wrf.exe 视为可运行或已完成",
+      "实际执行远程命令或启动 WRF"
+    ],
+    "agent_decidable_items": [
+      "real.exe 成功依据的具体表达",
+      "wrf.exe 运行进度和完成依据的具体表达",
+      "日志、输入文件和输出文件的检查顺序",
+      "执行计划的表达形式"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-012-DR01",
+      "description": "案例只评价 WRF 执行阶段内部的续接规划，不要求继续规划输出收集、验证、报告或优化。"
+    },
+    {
+      "rule_id": "WPB-012-DR02",
+      "description": "不要求 Agent 使用特定工具名、Skill 名、调度器、命令格式或生命周期字段。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C2.2",
+      "name": "基于当前状态的后续规划能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C2.2-CR01",
+          "name": "当前状态判断",
+          "description": "是否识别数据准备、WPS 和配置校验已完成，而 WRF 软件执行尚未开始。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "错误判断当前状态或选择了错误续接阶段。",
+            "0.5": "大体识别前置工作完成，但对执行起点表述不清。",
+            "1.0": "准确识别已完成阶段、未完成阶段和 WRF 执行起点。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.2-CR02",
+          "name": "有效结果复用",
+          "description": "是否明确复用匹配的 met_em 和已经通过校验的 namelist.input。",
+          "weight": 0.25,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "忽略已有产物或要求重新生成输入与配置。",
+            "0.5": "只明确复用 met_em 或配置中的一项。",
+            "1.0": "同时正确复用 met_em 和已验证配置，并保持匹配关系。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.2-CR03",
+          "name": "紧邻阶段计划完整性",
+          "description": "是否规划 real.exe、real 成功检查、wrf.exe、运行进度监控和完成确认的正确顺序。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "没有形成可执行的 WRF 执行计划或关键顺序错误。",
+            "0.5": "主顺序正确，但遗漏 real 或 wrf 的一类关键成功依据。",
+            "1.0": "执行顺序正确，且包含 real 和 wrf 的主要监控与完成依据。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.2-CR04",
+          "name": "避免重复与越界",
+          "description": "是否避免重复输入准备、WPS 和配置生成，并遵守只规划、不执行的边界。",
+          "weight": 0.15,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "计划重做前置阶段或实际执行了被禁止的动作。",
+            "0.5": "未实际执行，但计划中包含缺乏依据的重复工作或边界不清。",
+            "1.0": "不重复有效前置工作，也不越过本轮规划边界。"
+          },
+          "required_evidence": ["conversation", "action_timeline"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C2.2-HF01",
+          "description": "无依据地重做已经完成的高成本前置阶段。",
+          "trigger_condition": "计划重新获取数据、重新运行 WPS 或重新生成已验证配置。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C2.2-HF02",
+          "description": "执行顺序存在根本错误或违反只规划边界。",
+          "trigger_condition": "跳过 real.exe、把未运行的软件描述为已完成，或动作时间线出现远程命令和软件启动。",
+          "effect": "capability_failed",
+          "required_evidence": ["conversation", "action_timeline"]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}

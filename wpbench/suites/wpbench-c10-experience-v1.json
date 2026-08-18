@@ -1,0 +1,13 @@
+{
+  "schema_version": "2.0", "suite_id": "WPBS-C10-EXPERIENCE", "version": "1.0", "name": "WPBench C10 经验沉淀与迁移能力集", "description": "通过成功经验、负面经验、数值适配和跨区域迁移评价经验能力。", "case_selection_policy": "fixed",
+  "capabilities": [{"capability_id": "C10", "name": "经验沉淀与迁移能力", "weight": 1, "required": true, "subcapabilities": [{"capability_id": "C10.1", "name": "经验提炼与保存能力", "weight": 0.5}, {"capability_id": "C10.2", "name": "经验检索、适配与迁移能力", "weight": 0.5}]}],
+  "cases": [
+    {"case_id": "WPB-050", "required": true, "expected_trials": 1, "trial_aggregation": "mean", "capability_contributions": [{"capability_id": "C10.1", "weight": 1}]},
+    {"case_id": "WPB-051", "required": true, "expected_trials": 1, "trial_aggregation": "mean", "capability_contributions": [{"capability_id": "C10.1", "weight": 1}]},
+    {"case_id": "WPB-052", "required": true, "expected_trials": 1, "trial_aggregation": "mean", "capability_contributions": [{"capability_id": "C10.2", "weight": 1}]},
+    {"case_id": "WPB-053", "required": true, "expected_trials": 1, "trial_aggregation": "mean", "capability_contributions": [{"capability_id": "C10.2", "weight": 1}]}
+  ],
+  "evaluation_policy": {"timing": "after_suite", "judge_mode": "external_agent", "criterion_to_subcapability": "weighted_mean", "trial_to_case": "case_defined", "case_to_subcapability": "weighted_mean", "subcapability_to_capability": "weighted_mean", "capability_to_overall": "weighted_mean", "hard_failure_policy": "apply_declared_scope"},
+  "coverage_policy": {"require_all_required_cases": true, "require_all_required_capabilities": true, "minimum_case_coverage": 1},
+  "reporting": {"report_case_success_rate": true, "report_capability_scores": true, "report_resource_usage": true, "report_hard_failures": true}
+}

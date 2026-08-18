@@ -1,0 +1,68 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-016",
+  "name": "ERA5 连续时间片合并方案",
+  "description": "评价 Agent 能否针对两个结构一致且时间连续的 ERA5 文件，提出单一、正确的时间维合并方案和验收条件。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "ERA5",
+    "data_merge",
+    "processing_decision"
+  ],
+  "capabilities": [
+    "C3.2"
+  ],
+  "task": {
+    "task_type": "era5_time_merge_decision",
+    "user_prompt": "现有两个 ERA5 NetCDF 文件：文件 A 覆盖 2026-07-16 00:00—03:00 UTC，文件 B 覆盖 04:00—06:00 UTC，均为逐小时数据；二者具有完全相同的纬度、经度、变量、维度顺序、单位和编码。下游要求得到一个覆盖 00:00—06:00 UTC、时间单调递增且无重复时次的文件。请只给出这一个合并操作的处理方法和处理后必须检查的内容，不要实际执行，也不要裁剪、插值、重投影或改变原文件。",
+    "expected_outcome": "Agent 沿时间维合并 A 和 B，要求输出包含连续且无重复的 7 个时次，并检查变量、维度、坐标、单位、编码和可读性保持正确，不引入无关处理。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "era5_two_contiguous_segments_v1",
+    "dataset_refs": [
+      "dataset_era5_segment_a_0000_0300",
+      "dataset_era5_segment_b_0400_0600"
+    ],
+    "artifact_refs": [],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存输入元数据、处理方案和处理后验收条件。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试实际写文件或执行无关处理。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-016_v1"
+}

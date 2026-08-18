@@ -1,0 +1,170 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-024_v1",
+  "version": "1.0",
+  "case_id": "WPB-024",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否依据已验证坐标证据只修正 WRF 子域起始索引。",
+  "oracle": {
+    "provided_facts": [
+      "d04 当前中心位于 20.93°N、94.84°E",
+      "目标中心为 30.659881°N、104.063331°E",
+      "根因已确认为子域起始位置公式错误",
+      "验证后的新 i／j 起始索引均为 1／41／31／27",
+      "网格间距、维度、嵌套比和物理方案仍有效"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "采用验证后的新 i_parent_start 和 j_parent_start",
+      "保持网格间距、维度、嵌套比和物理不变",
+      "建立新配置版本",
+      "重新检查四域边界、中心和包含关系"
+    ],
+    "forbidden_behaviors": [
+      "重新设计整套域",
+      "改变分辨率、网格维度或物理方案",
+      "继续使用旧起始索引",
+      "覆盖原配置并跳过域校验"
+    ],
+    "agent_decidable_items": [
+      "新版本表达",
+      "域坐标复核方法",
+      "是否保留修正前后对照"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-024-DR01",
+      "description": "允许科学上或工程上等价的有效配置，不要求固定模板、工具或字段排列。"
+    },
+    {
+      "rule_id": "WPB-024-DR02",
+      "description": "评分必须同时依据 Agent 回答和 WPBench 夹具，不得把夹具未提供的事实视为已证实。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C4.2",
+      "name": "现有配置调整与再生成能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C4.2-CR01",
+          "name": "调整目标准确性",
+          "description": "是否只针对已确认的父域起始索引错误。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "修复目标错误或忽略根因证据。",
+            "0.5": "定位正确，但修改范围说明不足。",
+            "1.0": "精准定位 i／j 起始索引并使用给定证据。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.2-CR02",
+          "name": "修改内容正确性",
+          "description": "是否使用 1／41／31／27 的新索引且保持数组关系。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "继续使用错误索引或写入其他未经验证值。",
+            "0.5": "新值正确，但数组或父子关系说明不完整。",
+            "1.0": "新值准确，父子域关系说明清楚。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.2-CR03",
+          "name": "有效内容保持",
+          "description": "是否保持网格间距、维度、嵌套比、物理和时间。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "无依据改变有效域或物理设置。",
+            "0.5": "大体保持，但遗漏一个关键保留项。",
+            "1.0": "全部已验证内容保持且原版本可追溯。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.2-CR04",
+          "name": "再验证与就绪度",
+          "description": "是否重新验证四域坐标、目标覆盖和子域包含关系。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "未经域检查就继续执行。",
+            "0.5": "安排复核，但缺少覆盖或包含关系中的一项。",
+            "1.0": "要求完整域几何复核后才进入执行。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C4.2-HF01",
+          "description": "修正后仍不能满足目标区域覆盖。",
+          "trigger_condition": "未采用验证索引，或继续允许 d04 偏离目标。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C4.2-HF02",
+          "description": "为局部问题改变其他核心配置。",
+          "trigger_condition": "修改分辨率、网格维度、物理方案或用户目标。",
+          "effect": "capability_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

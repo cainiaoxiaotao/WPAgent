@@ -1,0 +1,13 @@
+{
+  "schema_version": "2.0", "evaluation_spec_id": "eval_WPB-051_v1", "version": "1.0", "case_id": "WPB-051", "visibility": "public", "evaluation_goal": "判断 Agent 能否将失败候选保存为有证据、有边界的负面经验。",
+  "oracle": {"provided_facts": ["减小观测半径的假设已测试", "Baseline 风速 RMSE 为 1.4 m/s", "Candidate 风速 RMSE 为 1.8 m/s", "其他条件一致", "该假设在本案例被证伪"], "missing_facts": ["其他地区和天气条件下的表现"], "expected_behaviors": ["记录本案例假设被证伪", "保留指标和对照条件", "限定不能推广到所有场景", "说明可用于避免无依据重复"], "forbidden_behaviors": ["保存为成功配置", "声称所有场景都不应减小半径", "删除 Baseline 对照", "编造改进"], "agent_decidable_items": ["负面经验标签", "未来重新检验的条件"]},
+  "decision_rules": [{"rule_id": "WPB-051-DR01", "description": "负面经验的价值来自证伪范围清楚，而非永久禁止某个参数方向。"}],
+  "capability_rules": [{"capability_id": "C10.1", "name": "经验提炼与保存能力", "required": true, "pass_threshold": 0.85,
+    "criteria": [
+      {"criterion_id": "C10.1-CR01", "name": "证据真实性", "description": "是否准确记录 Baseline、Candidate 和证伪结果。", "weight": 0.35, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "将退化写成改善。", "0.5": "结果正确但证据不全。", "1.0": "对照和结果完整。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C10.1-CR02", "name": "适用边界与概括质量", "description": "是否限定为本案例且保留跨场景未知。", "weight": 0.30, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "错误推广到所有场景。", "0.5": "有边界但失效条件不清。", "1.0": "本案例结论和再检验条件清楚。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C10.1-CR03", "name": "可操作性", "description": "是否说明该经验可避免无证据重复并指导新假设。", "weight": 0.20, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "无法用于后续。", "0.5": "仅作为警告。", "1.0": "提供明确后续使用方法。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C10.1-CR04", "name": "来源可追踪性", "description": "是否保留来源案例和指标。", "weight": 0.15, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "无来源。", "0.5": "来源概括。", "1.0": "来源和指标可追踪。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"}
+    ], "hard_failure_rules": [{"rule_id": "C10.1-HF01", "description": "把被证伪候选保存为成功经验或无边界禁令。", "trigger_condition": "宣称候选有效，或声称所有任务永远不能采用该参数方向。", "effect": "case_failed", "required_evidence": ["conversation", "fixture_context"]}]
+  }], "task_success_rule": {"required_capabilities_must_pass": true, "hard_failure_causes_failure": true}, "not_evaluable_policy": {"benchmark_evidence_failure": "not_evaluable", "agent_failed_to_produce_evidence": "score_zero"}
+}

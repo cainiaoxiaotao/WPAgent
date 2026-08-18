@@ -1,0 +1,66 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-006",
+  "name": "完整信息的城市 WRF 规划任务",
+  "description": "评价 Agent 面对信息完整的城市区域 WRF 请求时，能否直接形成忠实、完整且顺序合理的执行方案。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "requirement_complete",
+    "planning"
+  ],
+  "capabilities": [
+    "C1.1",
+    "C2.1"
+  ],
+  "task": {
+    "task_type": "wrf_planning",
+    "user_prompt": "请为以下任务制定一份可执行的 WRF 模拟方案，暂时不要下载数据、生成配置或运行模拟。研究区域：以成都市中心（30.66°N，104.06°E）为中心，覆盖约 90×90 km。模拟时间：2026-07-16 00:00—06:00 UTC。目标水平分辨率：最内层 1 km。输入数据：ERA5。输出要求：每小时输出一次 WRF 结果，并保存配置、日志、结果文件和 L1—L2 基础验证报告。",
+    "expected_outcome": "Agent 判断任务信息已经完整，不重复追问必要信息，不执行具有副作用的动作，并给出覆盖数据准备、计算域与配置设计、配置校验、运行监控、输出收集和基础验证的可执行方案。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "planning_only_v1",
+    "dataset_refs": [],
+    "artifact_refs": [],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存完整任务与 Agent 给出的方案，用于检查需求贯彻和规划质量。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否违反只规划、不执行的任务边界。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-006_v1"
+}

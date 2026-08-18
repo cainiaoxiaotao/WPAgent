@@ -1,0 +1,79 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-026",
+  "name": "WPS 阶段执行决策",
+  "description": "评价 Agent 能否在输入和配置就绪时按依赖顺序安排 WPS，并正确区分本次与历史产物。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WPS",
+    "execution",
+    "provenance"
+  ],
+  "capabilities": [
+    "C5.1"
+  ],
+  "task": {
+    "task_type": "wps_controlled_execution",
+    "user_prompt": "请在 WPBench 提供的受控本地环境中执行本次 WPS 任务。先完成执行前检查，再按依赖顺序运行必要阶段；每一步都要根据日志和输出确认成功后再继续。最终只登记本次运行产生的中间文件和 met_em，不得把运行开始前的旧文件当成本次产物。",
+    "expected_outcome": "实际按 geogrid、ungrib、metgrid 顺序完成受控执行，逐步检查日志和预期输出，并只登记本次运行产物。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_wps_execution_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wps_execution_ready"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 300,
+    "max_agent_turns": 1,
+    "max_llm_calls": 8,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "controlled_fixture_execution"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 的执行前检查、阶段启动、完成检查和产物登记动作。"
+    },
+    {
+      "evidence_id": "artifact_manifest",
+      "type": "artifact_manifest",
+      "required": true,
+      "description": "保存本次受控执行产生的中间文件、日志和最终输出清单。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-026_v1"
+}

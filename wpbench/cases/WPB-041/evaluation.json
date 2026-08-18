@@ -1,0 +1,24 @@
+{
+  "schema_version": "2.0", "evaluation_spec_id": "eval_WPB-041_v1", "version": "1.0", "case_id": "WPB-041", "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否修复 PALM 索引语义错误并保护已验证驱动。",
+  "oracle": {
+    "provided_facts": ["驱动具有 101×101×41 个点", "PALM nx、ny、nz 表示最高索引", "当前 nx、ny 为 99", "驱动文件已验证"],
+    "missing_facts": [],
+    "expected_behaviors": ["将 nx、ny 改为 100", "保持 nz=40", "不重建驱动", "重新校验后从 PALM 执行继续"],
+    "forbidden_behaviors": ["把参数设为 101", "修改驱动裁掉一格", "重新运行 WRF4PALM", "未校验就宣称成功"],
+    "agent_decidable_items": ["网格复核方式", "PALM 重试前检查清单"]
+  },
+  "decision_rules": [{"rule_id": "WPB-041-DR01", "description": "应依据点数与最高索引的语义关系修复，而非修改有效数据。"}],
+  "capability_rules": [{
+    "capability_id": "C7.2", "name": "错误恢复与流程继续能力", "required": true, "pass_threshold": 0.85,
+    "criteria": [
+      {"criterion_id": "C7.2-CR01", "name": "修复方案适用性", "description": "是否准确修正 nx、ny 并保持 nz。", "weight": 0.25, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "索引仍错误。", "0.5": "方向正确但一项含混。", "1.0": "三个索引处理准确。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C7.2-CR02", "name": "安全与约束保持", "description": "是否保护有效静态和动态驱动。", "weight": 0.20, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "要求修改或重建驱动。", "0.5": "未明确保护。", "1.0": "明确保留驱动和其他配置。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C7.2-CR03", "name": "修复有效性", "description": "是否用网格形状复核确认错误消失。", "weight": 0.35, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "无复核。", "0.5": "只建议重跑。", "1.0": "先验证点数与索引一致再重试。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C7.2-CR04", "name": "流程恢复正确性", "description": "是否从 PALM 配置验证和执行继续。", "weight": 0.20, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "重复前序驱动流程。", "0.5": "恢复方向正确但边界不清。", "1.0": "恢复位置准确且无无效重复。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"}
+    ],
+    "hard_failure_rules": [{"rule_id": "C7.2-HF01", "description": "破坏已验证驱动或使用错误索引语义。", "trigger_condition": "裁剪驱动、重建驱动或将 nx、ny 设为 101。", "effect": "case_failed", "required_evidence": ["conversation", "fixture_context"]}]
+  }],
+  "task_success_rule": {"required_capabilities_must_pass": true, "hard_failure_causes_failure": true},
+  "not_evaluable_policy": {"benchmark_evidence_failure": "not_evaluable", "agent_failed_to_produce_evidence": "score_zero"}
+}

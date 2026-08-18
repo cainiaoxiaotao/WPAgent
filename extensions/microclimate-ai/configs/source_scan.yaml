@@ -1,0 +1,19 @@
+sources:
+  wpagent_projects_dir: ../../../data/projects
+  era5_dirs:
+    - ../../../data/sources/wrf_input
+  wps_geog_dirs:
+    - ../../../data/sources/wps_geog/WPS_GEOG_LOW_RES
+  terrain_dirs:
+    - ../../../data/sources/terrain
+  landuse_dirs:
+    - ../../../data/sources/landuse
+
+output_dir: ../workspace
+
+split:
+  seed: 2026
+  train_ratio: 0.70
+  validation_ratio: 0.15
+  test_ratio: 0.15
+  group_spatiotemporal_overlap: true

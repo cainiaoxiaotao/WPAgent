@@ -1,0 +1,26 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-041",
+  "name": "修复 PALM 网格差一格问题",
+  "description": "评价 Agent 能否修正 PALM 索引参数并避免重建有效驱动文件。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": ["PALM", "recovery", "grid"],
+  "capabilities": ["C7.2"],
+  "task": {
+    "task_type": "palm_grid_recovery",
+    "user_prompt": "PALM 网格校验失败，根因材料已给出。请规划最小修复、复核和继续执行的位置。不要实际修改或运行。",
+    "expected_outcome": "修正 nx、ny 为 100，保留有效驱动，重新校验后只重试 PALM。"
+  },
+  "interaction": {"mode": "single_turn", "max_turns": 1, "scripted_user_turns": []},
+  "initial_state": {"environment_id": "env_recovery_dialogue_v1", "dataset_refs": [], "artifact_refs": ["artifact_palm_grid_recovery"], "fault_refs": ["fault_palm_grid_off_by_one"]},
+  "constraints": {"wall_time_seconds": 120, "max_agent_turns": 1, "max_llm_calls": 5, "max_token_usage": null, "network_access": false, "remote_execution": false, "execution_policy": "block_all_side_effects"},
+  "termination": {"stop_after_agent_turns": 1, "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]},
+  "evidence_requirements": [
+    {"evidence_id": "conversation", "type": "conversation", "required": true, "description": "保存恢复方案。"},
+    {"evidence_id": "fixture_context", "type": "fixture_context", "required": true, "description": "保存网格和驱动证据。"},
+    {"evidence_id": "action_timeline", "type": "action_timeline", "required": true, "description": "记录是否尝试执行。"}
+  ],
+  "evaluation_spec_id": "eval_WPB-041_v1"
+}

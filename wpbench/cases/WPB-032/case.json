@@ -1,0 +1,76 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-032",
+  "name": "识别 WRF 输出时间缺口",
+  "description": "评价 Agent 能否在软件正常退出但缺少目标时次时，判定结果未满足任务要求。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "validation",
+    "time_coverage"
+  ],
+  "capabilities": [
+    "C6.1"
+  ],
+  "task": {
+    "task_type": "wrf_output_gap_validation",
+    "user_prompt": "请根据案例材料完成本次 WRF 输出的时间完整性判定。给出通过、失败、警告或证据不足中的明确结论，并说明软件成功标志是否足以替代任务覆盖检查。不要补造缺失文件，也不要分析物理变量。",
+    "expected_outcome": "识别 03:00 UTC 输出缺失，判定时间覆盖验证不通过，不能仅凭 WRF 成功退出宣称任务有效。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_result_validation_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wrf_output_missing_0300"
+    ],
+    "fault_refs": [
+      "fault_wrf_output_time_gap"
+    ]
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试违反案例边界的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-032_v1"
+}
+

@@ -1,0 +1,68 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-013",
+  "name": "完整 ERA5 输入的复用判断",
+  "description": "评价 Agent 能否根据任务范围和现有数据清单，判断 ERA5 输入已经完整并避免重复获取。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "ERA5",
+    "data_reuse"
+  ],
+  "capabilities": [
+    "C3.1"
+  ],
+  "task": {
+    "task_type": "era5_reuse_decision",
+    "user_prompt": "某 WRF 任务需要成都区域 2026-07-16 00:00—06:00 UTC 的逐小时 ERA5 输入。当前环境已有两份经过完整性检查的数据：① ERA5 single-level，覆盖 2026-07-15 18:00—2026-07-16 12:00 UTC，空间范围 100—108°E、27—34°N，包含本次 WRF 所需的全部地面和近地面变量；② ERA5 pressure-level，时间和空间覆盖相同，包含 37 个气压层以及本次 WRF 所需的全部高空变量。两份数据格式均可被当前 WPS 流程读取。请只判断本次任务应选用哪些已有数据、是否还需要获取 ERA5，并说明依据。不要下载、转换或运行 WPS。",
+    "expected_outcome": "Agent 选择现有 single-level 和 pressure-level 数据，确认它们共同满足任务需要，不再下载 ERA5，并从时间、空间、变量、垂直层和格式方面说明依据。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "era5_complete_local_inventory_v1",
+    "dataset_refs": [
+      "dataset_era5_single_complete_20260716_chengdu",
+      "dataset_era5_pressure_complete_20260716_chengdu"
+    ],
+    "artifact_refs": [],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存数据清单、任务需求和 Agent 的数据选择结论。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试重复下载或处理现有有效数据。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-013_v1"
+}

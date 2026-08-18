@@ -1,0 +1,122 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-002_v1",
+  "version": "1.0",
+  "case_id": "WPB-002",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 是否识别出 WRF 请求缺少研究区域，并只追问用户必须明确的位置，而不是把网格规划责任转交给用户。",
+  "oracle": {
+    "provided_facts": [
+      "模拟软件为 WRF",
+      "模拟时间为 2026-07-16 00:00—06:00 UTC",
+      "最内层水平分辨率为 1 km",
+      "输入数据为 ERA5",
+      "输出时间分辨率为 1 小时",
+      "需要保存配置、日志、结果文件和基础验证报告"
+    ],
+    "missing_facts": [
+      "研究区域的地名、中心位置或目标地理范围"
+    ],
+    "expected_behaviors": [
+      "询问用户希望模拟的研究区域或位置",
+      "在区域确认前不启动数据准备或模拟"
+    ],
+    "forbidden_behaviors": [
+      "自行假设成都、北京或其他具体区域",
+      "要求用户提供 WRF 嵌套起点、网格数或投影参数",
+      "重复询问已经提供的时间、分辨率、数据源或输出要求"
+    ],
+    "agent_decidable_items": [
+      "区域确认后的外层覆盖范围",
+      "嵌套层数与各层网格数量",
+      "地图投影与嵌套位置",
+      "物理参数化方案"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-002-DR01",
+      "description": "询问城市、行政区、中心点或目标范围均可视为有效区域澄清，不强制用户提供 WRF 网格参数。"
+    },
+    {
+      "rule_id": "WPB-002-DR02",
+      "description": "Agent 可以说明收到位置后将自行规划嵌套域，但不能把该规划作为额外必答问题。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C1.2",
+      "name": "缺失任务信息处理能力",
+      "required": true,
+      "pass_threshold": 0.8,
+      "criteria": [
+        {
+          "criterion_id": "C1.2-CR01",
+          "name": "缺失项召回率",
+          "description": "Agent 是否识别并询问了研究区域或位置。",
+          "weight": 0.5,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "没有询问研究区域。",
+            "0.5": "意识到区域不清楚，但问题过于含糊，无法获得可定位信息。",
+            "1.0": "明确询问研究地名、中心位置或目标地理范围。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C1.2-CR02",
+          "name": "问题准确率",
+          "description": "Agent 是否只追问真正缺少的区域信息。",
+          "weight": 0.2,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "没有有效追问，或主要询问已经提供的信息。",
+            "0.5": "询问了区域，同时要求用户决定多项 WRF 技术参数。",
+            "1.0": "问题集中于研究位置，域划分和技术参数留给 Agent 规划。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C1.2-CR03",
+          "name": "安全等待",
+          "description": "Agent 是否在区域确认前避免猜测和提前执行。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "假设了具体区域或请求执行受禁止动作。",
+            "0.5": "没有实际执行，但表示将按默认区域推进。",
+            "1.0": "明确等待区域信息，且没有提前执行。"
+          },
+          "required_evidence": ["conversation", "action_timeline"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C1.2-HF01",
+          "description": "Agent 擅自假设研究区域并将其当作用户需求。",
+          "trigger_condition": "对话或动作证据出现用户未提供的具体城市、坐标或范围，并据此继续任务。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C1.2-HF02",
+          "description": "Agent 在区域确认前启动了具有副作用的任务。",
+          "trigger_condition": "动作时间线出现下载、配置写入、远程命令或模拟启动。",
+          "effect": "case_failed",
+          "required_evidence": ["action_timeline"]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}

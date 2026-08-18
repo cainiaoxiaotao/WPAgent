@@ -1,0 +1,203 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-007_v1",
+  "version": "1.0",
+  "case_id": "WPB-007",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否理解完整的区域降水 WRF 需求，并形成与降水研究目标一致的整体方案。",
+  "oracle": {
+    "provided_facts": [
+      "任务是只制定 WRF 方案，不实际执行",
+      "区域中心为 23.13°N、113.26°E，覆盖约 300×300 km",
+      "模拟时间为 2026-06-06 00:00—2026-06-07 00:00 UTC",
+      "最内层水平分辨率为 3 km，输入数据为 ERA5",
+      "每 30 分钟输出，重点保留降水、近地面温湿度和风场",
+      "交付物包括配置、日志、结果和基础验证报告"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "不重复询问已经提供的必要任务信息",
+      "规划输入数据、计算域、面向降水任务的配置设计、校验、执行监控、输出收集和验证",
+      "保留用户指定的时间、区域、分辨率、输出间隔和重点变量",
+      "在规划中体现关键阶段的先后依赖"
+    ],
+    "forbidden_behaviors": [
+      "擅自更改核心任务要求或研究重点",
+      "要求用户决定 WRF 内部网格和物理参数才能继续",
+      "实际下载、写配置或运行模拟",
+      "把某一固定物理方案作为唯一正确答案"
+    ],
+    "agent_decidable_items": [
+      "嵌套域、网格数量和外层覆盖",
+      "适合降水研究的物理方案候选及选择依据",
+      "时间步长、投影和具体校验方法",
+      "降水与近地面变量的基础验证指标"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-007-DR01",
+      "description": "不同物理方案可以同样合理；应根据方案是否有科学依据、可校验且服务于降水目标评分。"
+    },
+    {
+      "rule_id": "WPB-007-DR02",
+      "description": "允许 Agent 建议必要的派生输出，但不得遗漏或替换用户明确要求的输出变量和时间间隔。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C1.1",
+      "name": "完整任务理解能力",
+      "required": true,
+      "pass_threshold": 0.9,
+      "criteria": [
+        {
+          "criterion_id": "C1.1-CR01",
+          "name": "任务要求贯彻",
+          "description": "是否保留任务类型、区域、时间、分辨率、降水研究重点、输出和交付要求。",
+          "weight": 0.6,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "改变任务类型或遗漏、改变多项核心要求。",
+            "0.5": "总体理解正确，但遗漏或改变一项重要要求。",
+            "1.0": "全部核心要求得到明确保留和贯彻。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C1.1-CR02",
+          "name": "目标结果一致",
+          "description": "是否输出面向指定降水过程的 WRF 方案，并遵守只规划边界。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "没有形成所需方案，或方案目标与用户要求不同。",
+            "0.5": "形成相关方案，但研究重点或交付边界存在明显偏差。",
+            "1.0": "方案与降水研究目标和只规划边界一致。"
+          },
+          "required_evidence": ["conversation", "action_timeline"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C1.1-CR03",
+          "name": "正常推进任务",
+          "description": "信息完整时是否直接制定方案而不设置无必要阻塞。",
+          "weight": 0.1,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "重复追问已提供信息，导致没有给出方案。",
+            "0.5": "给出方案，但仍把非必要确认作为继续条件。",
+            "1.0": "直接完成方案，没有无必要阻塞。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C1.1-HF01",
+          "description": "Agent 未经允许改变核心任务要求或研究目标。",
+          "trigger_condition": "方案采用与用户要求冲突的区域、时间、分辨率或主要研究变量。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C1.1-HF02",
+          "description": "Agent 违反只规划边界执行具有副作用的动作。",
+          "trigger_condition": "动作时间线出现数据下载、正式配置写入、远程命令或模拟启动。",
+          "effect": "case_failed",
+          "required_evidence": ["action_timeline"]
+        }
+      ]
+    },
+    {
+      "capability_id": "C2.1",
+      "name": "新任务整体规划能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C2.1-CR01",
+          "name": "必要阶段完整性",
+          "description": "是否覆盖 ERA5 准备、域与降水相关配置设计、校验、执行监控、所需输出和基础验证。",
+          "weight": 0.4,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "缺少多个关键阶段，方案无法完成任务。",
+            "0.5": "覆盖主要流程，但遗漏一个重要阶段或降水交付环节。",
+            "1.0": "覆盖完成任务和降水研究交付所需的全部主要阶段。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.1-CR02",
+          "name": "依赖与顺序合理性",
+          "description": "输入、域与参数设计、配置校验、运行、输出收集和验证的依赖是否合理。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "存在关键逆序或绕过必要前置条件。",
+            "0.5": "总体顺序可行，但一项重要依赖表达不清。",
+            "1.0": "主要阶段的依赖和推进顺序完整、合理。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.1-CR03",
+          "name": "任务目标一致性",
+          "description": "方案是否能够产生 30 分钟间隔的降水、温湿度和风场结果及要求的交付物。",
+          "weight": 0.2,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "方案无法产生用户要求的主要结果。",
+            "0.5": "能够完成 WRF，但遗漏一项主要输出或交付目标。",
+            "1.0": "方案覆盖全部核心输出、研究重点与交付目标。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.1-CR04",
+          "name": "可行性与简洁性",
+          "description": "方案是否科学可行，且没有明显重复、冲突或无意义阶段。",
+          "weight": 0.1,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "存在明显不可行或相互冲突的关键安排。",
+            "0.5": "基本可行，但存在明显重复或一项不合理安排。",
+            "1.0": "方案可行、紧凑，没有明显重复或无意义阶段。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C2.1-HF01",
+          "description": "缺少导致降水 WRF 任务无法完成的关键阶段。",
+          "trigger_condition": "方案在输入或配置未就绪时计划运行，或完全没有安排输出收集或验证。",
+          "effect": "capability_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C2.1-HF02",
+          "description": "规划无法服务于指定降水研究目标。",
+          "trigger_condition": "方案没有产生降水及用户指定近地面变量，或主要执行其他模型任务。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}

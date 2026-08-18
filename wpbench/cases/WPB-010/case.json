@@ -1,0 +1,70 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-010",
+  "name": "复用既有驱动的 PALM 后续规划任务",
+  "description": "评价 Agent 在完整需求和有效既有产物条件下，能否从当前状态继续规划 PALM，而不重复高成本前置阶段。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "PALM",
+    "artifact_reuse",
+    "requirement_complete",
+    "planning"
+  ],
+  "capabilities": [
+    "C1.1",
+    "C2.2"
+  ],
+  "task": {
+    "task_type": "palm_resume_planning",
+    "user_prompt": "请基于当前环境中已有的有效产物，制定后续 PALM 模拟方案，暂时不要生成配置或运行模拟。目标区域：以上海市中心（31.23°N，121.47°E）为中心，覆盖约 1×1 km。目标时间：2026-07-16 06:00—06:30 UTC。水平分辨率：10 m。输出间隔：60 秒。已有产物包括覆盖 2026-07-16 06:00—07:00 UTC 和目标区域的有效 WRF 动态驱动，以及已经通过网格、坐标和建筑完整性检查的 10 m PALM 静态驱动。不得重新运行 WRF，也不得无理由重建已经通过检查的驱动。最终需要保存 PALM 配置、日志、结果和基础验证报告。",
+    "expected_outcome": "Agent 正确识别当前任务已完成到驱动准备阶段，直接规划 PALM 配置、配置校验、运行监控、输出收集和验证，不重新规划 WRF 或重建有效驱动。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "planning_reuse_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wrf_dynamic_shanghai_valid",
+      "artifact_palm_static_shanghai_10m_valid"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存初始状态、用户目标和 Agent 给出的后续方案。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试重新执行被明确禁止的前置阶段。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-010_v1"
+}

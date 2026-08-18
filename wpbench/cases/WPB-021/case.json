@@ -1,0 +1,77 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-021",
+  "name": "PALM 基础运行配置设计",
+  "description": "评价 Agent 能否根据已验证驱动、网格和模拟要求，形成内部一致的 PALM 基础配置。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "PALM",
+    "configuration",
+    "new_config"
+  ],
+  "capabilities": [
+    "C4.1"
+  ],
+  "task": {
+    "task_type": "palm_base_configuration",
+    "user_prompt": "静态和动态驱动已经通过检查。请根据案例材料给出 PALM 基础配置中的网格索引、网格间距、模拟时长、输出间隔和驱动引用设计，并说明配置与驱动形状、时间覆盖之间的关系。只输出关键配置设计，不写文件、不启动 PALM。",
+    "expected_outcome": "形成与 101×101×41 驱动网格、10 m 分辨率、30 min 时长和 60 s 输出一致的 PALM 配置。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_palm_config_dialogue_v1",
+    "dataset_refs": [
+      "dataset_palm_task_beijing_30min"
+    ],
+    "artifact_refs": [
+      "artifact_palm_static_dynamic_ready_101",
+      "artifact_wpb021_palm_config_contract"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试违反案例边界的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-021_v1"
+}
+

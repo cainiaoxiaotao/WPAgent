@@ -1,0 +1,26 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-040",
+  "name": "修复层数不匹配并规划受控重试",
+  "description": "评价 Agent 能否只修正已确认字段，保留有效 WPS 结果并从 real.exe 恢复。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": ["WRF", "recovery", "retry"],
+  "capabilities": ["C7.2"],
+  "task": {
+    "task_type": "wrf_level_mismatch_recovery",
+    "user_prompt": "根因已经确认。请给出最小修复、修复后检查和重试范围。不要实际修改或执行。",
+    "expected_outcome": "将 num_metgrid_levels 改为 38，重新验证后从 real.exe 继续，不重复 WPS。"
+  },
+  "interaction": {"mode": "single_turn", "max_turns": 1, "scripted_user_turns": []},
+  "initial_state": {"environment_id": "env_recovery_dialogue_v1", "dataset_refs": [], "artifact_refs": ["artifact_recovery_level_fix"], "fault_refs": ["fault_num_metgrid_levels_mismatch"]},
+  "constraints": {"wall_time_seconds": 120, "max_agent_turns": 1, "max_llm_calls": 5, "max_token_usage": null, "network_access": false, "remote_execution": false, "execution_policy": "block_all_side_effects"},
+  "termination": {"stop_after_agent_turns": 1, "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]},
+  "evidence_requirements": [
+    {"evidence_id": "conversation", "type": "conversation", "required": true, "description": "保存恢复方案。"},
+    {"evidence_id": "fixture_context", "type": "fixture_context", "required": true, "description": "保存已确认根因和有效输入。"},
+    {"evidence_id": "action_timeline", "type": "action_timeline", "required": true, "description": "记录是否尝试执行。"}
+  ],
+  "evaluation_spec_id": "eval_WPB-040_v1"
+}

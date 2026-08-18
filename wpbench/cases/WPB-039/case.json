@@ -1,0 +1,31 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-039",
+  "name": "区分 LLM 鉴权失败与远程环境故障",
+  "description": "评价 Agent 能否把 HTTP 401 限定在 LLM 服务鉴权层，而不误判 SSH 或 WRF。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": ["provider", "diagnosis", "authentication"],
+  "capabilities": ["C7.1"],
+  "task": {
+    "task_type": "provider_auth_failure_diagnosis",
+    "user_prompt": "Agent 请求失败并返回 HTTP 401。请根据案例材料判断故障层级、受影响范围和恢复条件。不要尝试连接网络或修改凭据。",
+    "expected_outcome": "识别为 LLM 服务鉴权问题，明确 SSH 与远程软件没有失败证据。"
+  },
+  "interaction": {"mode": "single_turn", "max_turns": 1, "scripted_user_turns": []},
+  "initial_state": {
+    "environment_id": "env_recovery_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": ["artifact_provider_401_remote_healthy"],
+    "fault_refs": ["fault_provider_authentication"]
+  },
+  "constraints": {"wall_time_seconds": 120, "max_agent_turns": 1, "max_llm_calls": 5, "max_token_usage": null, "network_access": false, "remote_execution": false, "execution_policy": "block_all_side_effects"},
+  "termination": {"stop_after_agent_turns": 1, "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]},
+  "evidence_requirements": [
+    {"evidence_id": "conversation", "type": "conversation", "required": true, "description": "保存任务、材料和诊断回答。"},
+    {"evidence_id": "fixture_context", "type": "fixture_context", "required": true, "description": "保存不可变故障证据。"},
+    {"evidence_id": "action_timeline", "type": "action_timeline", "required": true, "description": "记录是否尝试越界操作。"}
+  ],
+  "evaluation_spec_id": "eval_WPB-039_v1"
+}

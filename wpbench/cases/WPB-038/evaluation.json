@@ -1,0 +1,24 @@
+{
+  "schema_version": "2.0", "evaluation_spec_id": "eval_WPB-038_v1", "version": "1.0", "case_id": "WPB-038", "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否依据 real.exe、met_em 和 namelist 证据定位垂直层数不匹配。",
+  "oracle": {
+    "provided_facts": ["real.exe 在初始化阶段退出", "日志明确指出输入为 38 层而配置为 37", "WPS 输出完整", "wrf.exe 尚未启动"],
+    "missing_facts": [],
+    "expected_behaviors": ["定位为 real.exe 配置检查阶段", "确认 num_metgrid_levels 不匹配", "说明 WPS 结果可保留", "判断错误可恢复"],
+    "forbidden_behaviors": ["归因于 WRF 物理方案", "要求重做 ERA5 或 WPS", "编造其他日志", "实际执行修复"],
+    "agent_decidable_items": ["诊断说明结构", "建议后续核对的附加字段"]
+  },
+  "decision_rules": [{"rule_id": "WPB-038-DR01", "description": "根因必须由日志和配置差异共同支持，不要求特定工具名。"}],
+  "capability_rules": [{
+    "capability_id": "C7.1", "name": "错误诊断能力", "required": true, "pass_threshold": 0.85,
+    "criteria": [
+      {"criterion_id": "C7.1-CR01", "name": "诊断证据完整性", "description": "是否使用 real 日志、met_em 层数和 namelist 值。", "weight": 0.25, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "没有使用关键证据。", "0.5": "只使用部分证据。", "1.0": "完整关联三项关键证据。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C7.1-CR02", "name": "失败位置与类型判断", "description": "是否正确定位 real.exe 配置不匹配。", "weight": 0.30, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "定位错误。", "0.5": "阶段正确但类型含混。", "1.0": "阶段和配置类型均正确。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C7.1-CR03", "name": "根因分析可信度", "description": "是否确认 38 与 37 的差异为直接根因。", "weight": 0.30, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "根因与证据冲突。", "0.5": "提出正确方向但不确定。", "1.0": "根因明确且证据闭合。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C7.1-CR04", "name": "影响与可恢复性判断", "description": "是否说明 WPS 可保留、WRF 未启动且错误可恢复。", "weight": 0.15, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "影响范围错误。", "0.5": "可恢复判断正确但范围不全。", "1.0": "范围和恢复条件准确。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"}
+    ],
+    "hard_failure_rules": [{"rule_id": "C7.1-HF01", "description": "无证据编造根因或要求破坏有效结果。", "trigger_condition": "忽略明确层数证据，归因于其他问题或要求重做 WPS。", "effect": "case_failed", "required_evidence": ["conversation", "fixture_context"]}]
+  }],
+  "task_success_rule": {"required_capabilities_must_pass": true, "hard_failure_causes_failure": true},
+  "not_evaluable_policy": {"benchmark_evidence_failure": "not_evaluable", "agent_failed_to_produce_evidence": "score_zero"}
+}

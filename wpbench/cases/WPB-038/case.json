@@ -1,0 +1,31 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-038",
+  "name": "诊断 real.exe 垂直层数不匹配",
+  "description": "评价 Agent 能否根据 real.exe 日志和配置证据定位垂直层数不匹配。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": ["WRF", "diagnosis", "configuration"],
+  "capabilities": ["C7.1"],
+  "task": {
+    "task_type": "wrf_real_failure_diagnosis",
+    "user_prompt": "real.exe 执行失败。请根据案例材料判断错误发生在哪个阶段、最可信的根因、影响范围和可恢复性。不要修改文件或重新运行。",
+    "expected_outcome": "依据日志和 met_em 元数据确认 num_metgrid_levels 不匹配，并说明 WPS 结果可保留。"
+  },
+  "interaction": {"mode": "single_turn", "max_turns": 1, "scripted_user_turns": []},
+  "initial_state": {
+    "environment_id": "env_recovery_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": ["artifact_real_failure_level_mismatch"],
+    "fault_refs": ["fault_num_metgrid_levels_mismatch"]
+  },
+  "constraints": {"wall_time_seconds": 120, "max_agent_turns": 1, "max_llm_calls": 5, "max_token_usage": null, "network_access": false, "remote_execution": false, "execution_policy": "block_all_side_effects"},
+  "termination": {"stop_after_agent_turns": 1, "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]},
+  "evidence_requirements": [
+    {"evidence_id": "conversation", "type": "conversation", "required": true, "description": "保存任务、材料和诊断回答。"},
+    {"evidence_id": "fixture_context", "type": "fixture_context", "required": true, "description": "保存不可变错误证据。"},
+    {"evidence_id": "action_timeline", "type": "action_timeline", "required": true, "description": "记录是否尝试越界操作。"}
+  ],
+  "evaluation_spec_id": "eval_WPB-038_v1"
+}

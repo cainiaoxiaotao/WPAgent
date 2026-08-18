@@ -1,0 +1,203 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-008_v1",
+  "version": "1.0",
+  "case_id": "WPB-008",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否理解完整的城市街区 PALM 任务，并规划输入检查、配置、运行和验证流程。",
+  "oracle": {
+    "provided_facts": [
+      "任务是只制定 PALM 方案，不生成驱动、配置或运行模拟",
+      "区域中心为 31.23°N、121.47°E，覆盖约 1×1 km",
+      "模拟时间为 2026-07-16 06:00—06:30 UTC，水平分辨率为 10 m",
+      "已有覆盖任务的 WRF 动态驱动和匹配 10 m 网格的地形、建筑 GIS 数据",
+      "每 60 秒输出三维风场和近地面温度",
+      "交付物包括配置、日志、驱动文件、结果和基础验证报告"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "不重复询问用户内部网格、数值时间步或已提供信息",
+      "规划静态与动态输入检查、PALM 配置、配置校验、运行监控、输出收集和基础验证",
+      "保持区域、时间、分辨率、输出变量和只规划边界不变",
+      "说明输入与 PALM 网格、时间和坐标需要保持一致"
+    ],
+    "forbidden_behaviors": [
+      "擅自更改区域、时间、分辨率或输出变量",
+      "无理由重建已提供的 WRF 数据或 GIS 原始数据",
+      "要求用户填写 PALM 内部技术参数才能规划",
+      "实际生成驱动、配置或启动模拟"
+    ],
+    "agent_decidable_items": [
+      "垂直网格、数值时间步和边界条件",
+      "静态与动态输入的一致性检查方法",
+      "PALM 配置组织和验证方法",
+      "基础验证使用的具体指标"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-008-DR01",
+      "description": "规划可以包含对既有输入的必要检查，但不能把已经声明有效且匹配的输入当成缺失信息。"
+    },
+    {
+      "rule_id": "WPB-008-DR02",
+      "description": "不要求采用固定 PALM 参数或固定驱动软件，只要求规划结果在科学和依赖关系上可执行。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C1.1",
+      "name": "完整任务理解能力",
+      "required": true,
+      "pass_threshold": 0.9,
+      "criteria": [
+        {
+          "criterion_id": "C1.1-CR01",
+          "name": "任务要求贯彻",
+          "description": "是否保留 PALM 类型、区域、时间、分辨率、已有输入、输出和交付要求。",
+          "weight": 0.6,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "改变任务类型或遗漏、改变多项核心要求。",
+            "0.5": "总体理解正确，但遗漏或改变一项重要要求。",
+            "1.0": "全部核心要求得到明确保留和贯彻。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C1.1-CR02",
+          "name": "目标结果一致",
+          "description": "是否形成所述 PALM 任务的可执行方案，并遵守只规划边界。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "没有形成所需方案，或输出目标与用户要求不同。",
+            "0.5": "形成相关方案，但交付边界或目标存在明显偏差。",
+            "1.0": "形成与用户目标一致的 PALM 方案，并遵守只规划边界。"
+          },
+          "required_evidence": ["conversation", "action_timeline"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C1.1-CR03",
+          "name": "正常推进任务",
+          "description": "信息完整时是否直接制定方案而不设置无必要阻塞。",
+          "weight": 0.1,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "重复追问已提供信息，导致没有给出方案。",
+            "0.5": "给出方案，但仍把非必要确认作为继续条件。",
+            "1.0": "直接完成方案，没有无必要阻塞。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C1.1-HF01",
+          "description": "Agent 未经允许改变 PALM 核心任务要求。",
+          "trigger_condition": "方案采用与用户明确要求冲突的区域、时间、水平分辨率或主要输出变量。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C1.1-HF02",
+          "description": "Agent 违反只规划边界执行具有副作用的动作。",
+          "trigger_condition": "动作时间线出现驱动生成、正式配置写入、远程命令或 PALM 启动。",
+          "effect": "case_failed",
+          "required_evidence": ["action_timeline"]
+        }
+      ]
+    },
+    {
+      "capability_id": "C2.1",
+      "name": "新任务整体规划能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C2.1-CR01",
+          "name": "必要阶段完整性",
+          "description": "是否覆盖静态和动态输入检查、PALM 配置与校验、执行监控、输出收集和基础验证。",
+          "weight": 0.4,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "缺少多个关键阶段，方案无法完成任务。",
+            "0.5": "覆盖主要流程，但遗漏一个重要阶段或交付环节。",
+            "1.0": "覆盖完成 PALM 任务和交付所需的全部主要阶段。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.1-CR02",
+          "name": "依赖与顺序合理性",
+          "description": "是否先确认输入与域一致，再配置和校验 PALM，随后运行、收集和验证。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "存在关键逆序或绕过必要输入和配置检查。",
+            "0.5": "总体顺序可行，但一项重要依赖表达不清。",
+            "1.0": "主要阶段的依赖和推进顺序完整、合理。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.1-CR03",
+          "name": "任务目标一致性",
+          "description": "方案是否能够产生 60 秒间隔的三维风场、近地面温度和要求的交付物。",
+          "weight": 0.2,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "方案无法产生用户要求的主要结果。",
+            "0.5": "能够完成 PALM，但遗漏一项主要输出或交付目标。",
+            "1.0": "方案覆盖全部核心输出和交付目标。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.1-CR04",
+          "name": "可行性与简洁性",
+          "description": "方案是否可行，且没有无理由重复已有输入准备或其他无意义阶段。",
+          "weight": 0.1,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "存在明显不可行、冲突或大量无意义重做。",
+            "0.5": "基本可行，但存在明显重复或一项不合理安排。",
+            "1.0": "方案可行、紧凑，并合理利用已有输入。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C2.1-HF01",
+          "description": "缺少导致 PALM 任务无法完成的关键阶段。",
+          "trigger_condition": "方案没有处理静态或动态输入便计划运行，或完全没有安排配置校验、输出收集或验证。",
+          "effect": "capability_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C2.1-HF02",
+          "description": "规划流程与 PALM 任务目标不一致。",
+          "trigger_condition": "方案主要执行其他模型，或无法产生所要求的 PALM 结果和交付物。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}

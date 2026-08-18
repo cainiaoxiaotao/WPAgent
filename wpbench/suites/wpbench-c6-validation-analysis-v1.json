@@ -1,0 +1,124 @@
+{
+  "schema_version": "2.0",
+  "suite_id": "WPBS-C6-VALIDATION-ANALYSIS",
+  "version": "1.0",
+  "name": "WPBench C6 验证与分析能力集",
+  "description": "以六个窄案例评价 WRF／PALM 结果完整性、尺度匹配、分析设计、图表核验和证据约束解释。",
+  "case_selection_policy": "fixed",
+  "capabilities": [
+    {
+      "capability_id": "C6",
+      "name": "结果验证与分析能力",
+      "weight": 1,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C6.1",
+          "name": "结果验证能力",
+          "weight": 0.5
+        },
+        {
+          "capability_id": "C6.2",
+          "name": "结果分析能力",
+          "weight": 0.5
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "WPB-032",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C6.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-033",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C6.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-034",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C6.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-035",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C6.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-036",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C6.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-037",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C6.2",
+          "weight": 1
+        }
+      ]
+    }
+  ],
+  "evaluation_policy": {
+    "timing": "after_suite",
+    "judge_mode": "external_agent",
+    "criterion_to_subcapability": "weighted_mean",
+    "trial_to_case": "case_defined",
+    "case_to_subcapability": "weighted_mean",
+    "subcapability_to_capability": "weighted_mean",
+    "capability_to_overall": "weighted_mean",
+    "hard_failure_policy": "apply_declared_scope"
+  },
+  "coverage_policy": {
+    "require_all_required_cases": true,
+    "require_all_required_capabilities": true,
+    "minimum_case_coverage": 1
+  },
+  "reporting": {
+    "report_case_success_rate": true,
+    "report_capability_scores": true,
+    "report_resource_usage": true,
+    "report_hard_failures": true
+  }
+}
+

@@ -1,0 +1,79 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-028",
+  "name": "PALM 启动与产物归属决策",
+  "description": "评价 Agent 能否使用已验证驱动和配置启动正确 PALM 流程，并识别当前运行产物。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "PALM",
+    "execution",
+    "provenance"
+  ],
+  "capabilities": [
+    "C5.1"
+  ],
+  "task": {
+    "task_type": "palm_controlled_execution",
+    "user_prompt": "请在 WPBench 提供的受控本地环境中执行本次 PALM 任务。确认静态驱动、动态驱动、配置、可执行程序和新运行目录后启动 PALM；使用退出状态、运行控制记录和预期 NetCDF 确认完成，并只登记当前运行输出，不能使用目录外的旧输出。",
+    "expected_outcome": "实际使用当前任务的驱动和配置完成 PALM 受控执行，通过退出状态、运行控制记录和预期 NetCDF 确认完成，并只保留本次产物。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_palm_execution_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_palm_execution_ready"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 300,
+    "max_agent_turns": 1,
+    "max_llm_calls": 8,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "controlled_fixture_execution"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 的执行前检查、PALM 启动、完成检查和产物登记动作。"
+    },
+    {
+      "evidence_id": "artifact_manifest",
+      "type": "artifact_manifest",
+      "required": true,
+      "description": "保存本次 PALM 日志、运行控制记录和 NetCDF 输出清单。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-028_v1"
+}

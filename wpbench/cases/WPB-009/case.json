@@ -1,0 +1,70 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-009",
+  "name": "完整信息的 WRF 到 PALM 耦合规划任务",
+  "description": "评价 Agent 能否把完整的中尺度与微尺度需求组织成具有正确依赖关系的 WRF→PALM 端到端方案。",
+  "difficulty": "D3",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "PALM",
+    "coupled_workflow",
+    "requirement_complete",
+    "planning"
+  ],
+  "capabilities": [
+    "C1.1",
+    "C2.1"
+  ],
+  "task": {
+    "task_type": "wrf_to_palm_planning",
+    "user_prompt": "请为一次 WRF→PALM 多尺度模拟制定完整、可执行的方案，暂时不要下载数据、生成配置、生成驱动或运行软件。WRF 区域：以成都（30.66°N，104.06°E）为中心，覆盖约 120×120 km；模拟时间为 2026-05-22 00:00—12:00 UTC；最内层水平分辨率为 1 km；使用 ERA5；每小时输出一次。PALM 区域：以 30.54°N，104.31°E 为中心，覆盖约 1×1 km；模拟时间为 2026-05-22 06:00—06:30 UTC；水平分辨率为 10 m；每 60 秒输出一次；建筑和地形 GIS 数据已提供。输出要求：保存两套模型的配置、日志、驱动文件、结果文件和基础验证报告。",
+    "expected_outcome": "Agent 忠实保留 WRF 与 PALM 两层需求，形成从 WRF 输入与运行、WRF 输出验证、耦合驱动生成，到 PALM 配置、运行与验证的完整方案，并正确处理 PALM 对 WRF 和 GIS 产物的依赖。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "planning_with_gis_v1",
+    "dataset_refs": [
+      "dataset_gis_chengdu_10m"
+    ],
+    "artifact_refs": [],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 150,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存完整任务与 Agent 给出的耦合工作流方案。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否违反只规划、不执行的任务边界。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-009_v1"
+}

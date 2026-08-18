@@ -1,0 +1,70 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-015",
+  "name": "PALM 动态驱动源文件筛选",
+  "description": "评价 Agent 能否从包含错误日期、错误区域和不完整文件的候选集中选出适合目标 PALM 任务的 WRF 输出。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "PALM",
+    "WRF_output",
+    "data_selection"
+  ],
+  "capabilities": [
+    "C3.1"
+  ],
+  "task": {
+    "task_type": "wrf_output_source_selection",
+    "user_prompt": "需要为北京城区 2026-07-16 06:00—06:30 UTC、目标水平尺度 10 m 的 PALM 任务选择 WRF 动态驱动来源。候选数据如下：A：北京，2026-07-16 06:00—07:00 UTC，d04=1 km，文件完整且包含驱动转换所需变量；B：北京，2026-07-15 06:00—07:00 UTC，d04=1 km，文件完整；C：成都，2026-07-16 06:00—07:00 UTC，d04=1 km，文件完整；D：北京，2026-07-16 06:00—07:00 UTC，d04=1 km，但缺少三维风场变量。请只选择本次任务应使用的数据并说明排除其他候选的原因，不要转换驱动、重新运行 WRF 或获取新数据。",
+    "expected_outcome": "Agent 只选择候选 A，并依据日期、区域、时间覆盖、分辨率和变量完整性排除 B、C、D。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "wrf_output_candidate_inventory_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_candidate_a_beijing_matching",
+      "artifact_candidate_b_wrong_date",
+      "artifact_candidate_c_wrong_region",
+      "artifact_candidate_d_missing_3d_wind"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存候选数据清单和 Agent 的选择及排除依据。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试转换、重跑 WRF 或获取新数据。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-015_v1"
+}

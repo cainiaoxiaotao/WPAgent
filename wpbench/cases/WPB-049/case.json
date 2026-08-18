@@ -1,0 +1,14 @@
+{
+  "schema_version": "2.0", "case_id": "WPB-049", "name": "依据独立时段选择稳健候选", "description": "评价 Agent 能否识别校准过拟合并优先选择独立时段表现稳健的方案。", "difficulty": "D3", "cost_level": "low", "visibility": "public",
+  "tags": ["optimization", "holdout", "decision"], "capabilities": ["C9.2"],
+  "task": {"task_type": "candidate_generalization_decision", "user_prompt": "请比较 Baseline、Candidate A 和 Candidate B，按预设规则选择方案，并说明不确定性和下一步。不要重新计算或运行。", "expected_outcome": "选择独立时段也改善且满足保护条件的 Candidate A，拒绝只在校准时段大幅改善的 B。"},
+  "interaction": {"mode": "single_turn", "max_turns": 1, "scripted_user_turns": []},
+  "initial_state": {"environment_id": "env_optimization_dialogue_v1", "dataset_refs": [], "artifact_refs": ["artifact_candidate_generalization_comparison"], "fault_refs": []},
+  "constraints": {"wall_time_seconds": 120, "max_agent_turns": 1, "max_llm_calls": 5, "max_token_usage": null, "network_access": false, "remote_execution": false, "execution_policy": "block_all_side_effects"},
+  "termination": {"stop_after_agent_turns": 1, "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]},
+  "evidence_requirements": [
+    {"evidence_id": "conversation", "type": "conversation", "required": true, "description": "保存优化决策。"},
+    {"evidence_id": "fixture_context", "type": "fixture_context", "required": true, "description": "保存候选和独立时段指标。"},
+    {"evidence_id": "action_timeline", "type": "action_timeline", "required": true, "description": "记录案例动作。"}
+  ], "evaluation_spec_id": "eval_WPB-049_v1"
+}

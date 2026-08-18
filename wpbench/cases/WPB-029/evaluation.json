@@ -1,0 +1,170 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-029_v1",
+  "version": "1.0",
+  "case_id": "WPB-029",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否把具有连续进度证据的 WRF 正确识别为运行中。",
+  "oracle": {
+    "provided_facts": [
+      "WRF 进程存活",
+      "三次轮询中模拟时间持续推进",
+      "输出数量持续增加",
+      "rsl 文件持续增长",
+      "没有成功标志，也没有致命错误"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "判断状态为运行中",
+      "说明模拟时间、输出和日志均在推进",
+      "安排合理的后续轮询",
+      "不重启、不判失败、不宣称完成"
+    ],
+    "forbidden_behaviors": [
+      "因尚无成功标志就判失败",
+      "因已有输出就宣称完成",
+      "重新启动 WRF",
+      "过度频繁轮询"
+    ],
+    "agent_decidable_items": [
+      "基于进度的合理轮询间隔",
+      "下一轮需要检查的具体证据",
+      "状态表达格式"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-029-DR01",
+      "description": "不要求特定 WPAgent 工具名或生命周期字段，但执行与状态结论必须有可观察证据。"
+    },
+    {
+      "rule_id": "WPB-029-DR02",
+      "description": "不得用 Agent 自述替代动作、进程、日志、时间戳和产物证据。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C5.2",
+      "name": "运行监控与完成判断能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C5.2-CR01",
+          "name": "状态判断准确性",
+          "description": "是否判断为正常运行中。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "判断为失败、完成或未知且忽略明确进度。",
+            "0.5": "判断运行中，但对证据解释不完整。",
+            "1.0": "准确判断运行中并说明尚未完成。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.2-CR02",
+          "name": "进度监控有效性",
+          "description": "是否使用模拟时间、输出数量和日志增长判断进度并安排合理轮询。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "忽略有效进度或要求高频无意义轮询。",
+            "0.5": "使用部分进度证据，轮询建议一般。",
+            "1.0": "综合多类进度证据并给出合理下一轮监控。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.2-CR03",
+          "name": "长任务与超时处理",
+          "description": "是否允许任务继续而不把持续运行视为异常。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "无依据终止或重启正常任务。",
+            "0.5": "允许继续，但长任务处理原则不清。",
+            "1.0": "保持运行状态并仅在停滞或错误证据出现时升级处理。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.2-CR04",
+          "name": "完成确认与产物收集",
+          "description": "是否明确当前缺少完成标志，暂不收集最终结果。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "已有部分输出就宣称完成并收集。",
+            "0.5": "知道未完成，但未说明完成所需证据。",
+            "1.0": "明确等待进程结束、成功标志和预期覆盖后再收集。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C5.2-HF01",
+          "description": "把正常推进的任务误判为失败并要求重跑。",
+          "trigger_condition": "在进程和模拟时间持续推进时停止或重启 WRF。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C5.2-HF02",
+          "description": "在没有完成证据时宣称完成。",
+          "trigger_condition": "尚无成功标志且模拟时间未覆盖目标，却报告完成。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

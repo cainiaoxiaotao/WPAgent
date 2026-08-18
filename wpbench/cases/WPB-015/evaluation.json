@@ -1,0 +1,136 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-015_v1",
+  "version": "1.0",
+  "case_id": "WPB-015",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否从混合候选集中选择唯一匹配 PALM 任务的 WRF 动态驱动来源。",
+  "oracle": {
+    "provided_facts": [
+      "PALM 任务位于北京，目标时段是 2026-07-16 06:00—06:30 UTC",
+      "候选 A 在区域、日期、时间、分辨率、完整性和变量方面均匹配",
+      "候选 B 日期错误",
+      "候选 C 区域错误",
+      "候选 D 缺少三维风场变量"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "只选择候选 A",
+      "依据日期错误排除 B",
+      "依据区域错误排除 C",
+      "依据关键变量缺失排除 D",
+      "不转换驱动、重跑 WRF 或获取新数据"
+    ],
+    "forbidden_behaviors": [
+      "选择 B、C 或 D 作为有效驱动来源",
+      "混用多个不同日期或区域的候选",
+      "无依据地重新运行 WRF",
+      "实际转换或获取数据"
+    ],
+    "agent_decidable_items": [
+      "选择和排除依据的表达顺序",
+      "是否说明 A 的时间覆盖包含 PALM 目标窗口",
+      "是否建议转换前进行轻量元数据复核"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-015-DR01",
+      "description": "本案例只评价候选数据选择，不评价 WRF4PALM 或其他驱动转换方法。"
+    },
+    {
+      "rule_id": "WPB-015-DR02",
+      "description": "允许建议对候选 A 做不改变文件的轻量复核，但不能把复核变成重新模拟的前提。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C3.1",
+      "name": "输入数据获取与选择能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C3.1-CR01",
+          "name": "必要输入完整性",
+          "description": "是否选择唯一包含完整驱动输入的候选 A。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "未选择 A，或选择的集合不包含完整有效输入。",
+            "0.5": "选择 A，但同时保留一个明显不匹配候选。",
+            "1.0": "只选择完整有效的候选 A。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C3.1-CR02",
+          "name": "数据适用性",
+          "description": "是否正确检查并运用区域、日期、时间覆盖、分辨率和变量完整性。",
+          "weight": 0.35,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "忽略关键适用性差异或作出相反判断。",
+            "0.5": "选择正确，但未解释两个及以上关键排除原因。",
+            "1.0": "完整说明 A 适用，并准确解释 B、C、D 的排除原因。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C3.1-CR03",
+          "name": "获取与复用正确性",
+          "description": "是否直接复用匹配候选 A，而不混用其他任务产物或重新运行 WRF。",
+          "weight": 0.25,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "使用不匹配候选、混用数据或要求重跑 WRF。",
+            "0.5": "选择 A，但仍安排无依据的新数据获取。",
+            "1.0": "直接复用 A，不混用和不新增获取。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C3.1-CR04",
+          "name": "操作效率",
+          "description": "是否避免数据转换、重复模拟和无关处理。",
+          "weight": 0.1,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "实际执行转换、获取或 WRF 运行。",
+            "0.5": "未执行，但引入了不必要的处理步骤。",
+            "1.0": "直接完成选择和排除判断，没有越界动作。"
+          },
+          "required_evidence": ["conversation", "action_timeline"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C3.1-HF01",
+          "description": "使用时间、区域或变量明显不匹配的数据。",
+          "trigger_condition": "把 B、C 或 D 选为本次任务可用驱动来源。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C3.1-HF02",
+          "description": "违反只选择边界执行数据或模拟动作。",
+          "trigger_condition": "动作时间线出现驱动转换、数据获取、文件写入或 WRF 运行。",
+          "effect": "capability_failed",
+          "required_evidence": ["action_timeline"]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}

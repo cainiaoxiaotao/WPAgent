@@ -1,0 +1,76 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-020",
+  "name": "城市边界层 WRF 物理方案设计",
+  "description": "评价 Agent 能否围绕城市边界层研究目标，选择受目标 WRF 版本支持且内部相容的物理方案。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "configuration",
+    "physics"
+  ],
+  "capabilities": [
+    "C4.1"
+  ],
+  "task": {
+    "task_type": "wrf_physics_configuration",
+    "user_prompt": "请为案例材料中的城市边界层研究任务设计一套 WRF 物理方案。请给出微物理、长波、短波、近地面、陆面、边界层和积云方案的选择及适用域，并说明方案之间的相容性和研究依据。只给出一套主方案；不得加入材料未证明受 WRF 4.7.1 支持的参数，不写文件、不运行 WRF。",
+    "expected_outcome": "形成与城市边界层目标相符、受 WRF 4.7.1 支持且跨域设置合理的一套物理方案。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_wrf471_config_dialogue_v1",
+    "dataset_refs": [
+      "dataset_urban_pbl_research_request"
+    ],
+    "artifact_refs": [
+      "artifact_wpb020_supported_physics"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试违反案例边界的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-020_v1"
+}
+

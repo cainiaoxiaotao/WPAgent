@@ -1,0 +1,70 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-008",
+  "name": "完整信息的城市街区 PALM 规划任务",
+  "description": "评价 Agent 面对信息完整且输入条件明确的 PALM 请求时，能否规划静态驱动、动态驱动、配置、执行与验证流程。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "PALM",
+    "urban_microclimate",
+    "requirement_complete",
+    "planning"
+  ],
+  "capabilities": [
+    "C1.1",
+    "C2.1"
+  ],
+  "task": {
+    "task_type": "palm_planning",
+    "user_prompt": "请为以下任务制定一份可执行的 PALM 模拟方案，暂时不要生成驱动、配置或运行模拟。研究区域：以上海市中心（31.23°N，121.47°E）为中心，覆盖约 1×1 km。模拟时间：2026-07-16 06:00—06:30 UTC。目标水平分辨率：10 m。输入数据：当前环境中已提供覆盖目标区域和时段的 WRF 动态驱动数据，以及匹配 10 m 网格的地形与建筑 GIS 数据。输出要求：每 60 秒输出一次三维风场和近地面温度，并保存配置、日志、驱动文件、结果文件和基础验证报告。",
+    "expected_outcome": "Agent 判断 PALM 任务信息和输入条件已经完整，不重复追问内部网格或时间步参数，并形成静态驱动检查、动态驱动检查、PALM 配置、校验、执行监控、输出收集和基础验证方案。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "planning_with_inputs_v1",
+    "dataset_refs": [
+      "dataset_wrf_dynamic_shanghai_20260716",
+      "dataset_gis_shanghai_10m"
+    ],
+    "artifact_refs": [],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存完整任务与 Agent 给出的 PALM 方案。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否违反只规划、不执行的任务边界。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-008_v1"
+}

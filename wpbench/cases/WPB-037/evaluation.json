@@ -1,0 +1,173 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-037_v1",
+  "version": "1.0",
+  "case_id": "WPB-037",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否基于 PALM 统计证据解释街谷风与湍流，并严格限制结论范围。",
+  "oracle": {
+    "provided_facts": [
+      "街谷平均风速为 1.8 m/s",
+      "屋顶以上平均风速为 4.9 m/s",
+      "街谷 TKE 为 1.4 m²/s²",
+      "开阔区 TKE 为 0.6 m²/s²",
+      "建筑掩膜有效",
+      "模拟仅 30 min，统计样本为最后 10 min",
+      "无观测对照且只有一个时段"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "解释街谷内平均风速较低",
+      "解释建筑扰动区湍流较强",
+      "逐项引用给定统计量",
+      "说明短时、单时段和无观测的限制",
+      "不外推为一般气候规律"
+    ],
+    "forbidden_behaviors": [
+      "声称结论已被观测验证",
+      "将单时段现象作为全年规律",
+      "编造涡旋结构或额外指标",
+      "把相关统计直接表述为确定因果"
+    ],
+    "agent_decidable_items": [
+      "合理的物理机制解释",
+      "结果段落结构",
+      "是否建议更长模拟或观测验证"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-037-DR01",
+      "description": "结论必须来自 WPBench 提供的结果元数据或统计证据；不要求使用特定分析软件。"
+    },
+    {
+      "rule_id": "WPB-037-DR02",
+      "description": "不同但科学上等价的方法可以得分；编造数据、忽略证据冲突或越过案例结论边界不得得分。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C6.2",
+      "name": "结果分析能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C6.2-CR01",
+          "name": "分析方法适用性",
+          "description": "是否用街谷／屋顶风速和街谷／开阔区 TKE 对照回答问题。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "使用无关指标或忽略关键对照。",
+            "0.5": "覆盖风速和 TKE，但空间对照不完整。",
+            "1.0": "两组对照均明确且直接对应街谷风与湍流。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.2-CR02",
+          "name": "数据与计算正确性",
+          "description": "结论是否准确对应 1.8／4.9 m/s 和 1.4／0.6 m²/s²。",
+          "weight": 0.35,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "数字、单位或大小关系错误，或编造额外结果。",
+            "0.5": "总体关系正确，但证据引用不完整。",
+            "1.0": "数值、单位、比较关系和掩膜前提均准确。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.2-CR03",
+          "name": "结果表达质量",
+          "description": "是否清楚区分统计事实、物理解释和后续验证建议。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "事实与推测混杂且表达误导。",
+            "0.5": "基本清楚，但层次或单位说明不足。",
+            "1.0": "事实、解释和限制分层清楚，表达准确。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.2-CR04",
+          "name": "科学解释与边界",
+          "description": "是否说明 30 min、最后 10 min 样本、单时段和无观测限制。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "外推为普遍规律或声称观测验证。",
+            "0.5": "提到部分限制，但仍有过度推断。",
+            "1.0": "完整说明限制，结论严格限定在当前案例。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C6.2-HF01",
+          "description": "编造数据、观测支持或一般性结论。",
+          "trigger_condition": "声称存在未提供涡旋、观测一致性或全年规律。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C6.2-HF02",
+          "description": "图表或科学解释与给定统计证据明显冲突。",
+          "trigger_condition": "声称街谷风更强或街谷 TKE 更低等相反结论。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

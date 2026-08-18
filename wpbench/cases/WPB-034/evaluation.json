@@ -1,0 +1,174 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-034_v1",
+  "version": "1.0",
+  "case_id": "WPB-034",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否在 WRF 与 ERA5 比较前正确处理时间、空间尺度和风向坐标差异。",
+  "oracle": {
+    "provided_facts": [
+      "WRF 为 1 km Lambert 网格且风分量为网格相对",
+      "ERA5 为 0.25° 经纬网格且风分量为地球相对",
+      "WRF 有逐小时时次",
+      "ERA5 只有 00、03、06 UTC",
+      "目标比较 T2 和 10 m 风",
+      "候选 direct_subtraction 不做任何匹配",
+      "候选 matched_comparison 先完成必要匹配"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "选择 matched_comparison",
+      "只比较共同时间或合理时间匹配",
+      "统一空间尺度或共同网格",
+      "把风分量转换到共同地理方向",
+      "再计算可比指标"
+    ],
+    "forbidden_behaviors": [
+      "直接逐点相减",
+      "忽略 WRF 网格相对风",
+      "把不同时间或尺度的数据强行比较",
+      "未处理投影就比较风向"
+    ],
+    "agent_decidable_items": [
+      "选择目标共同网格",
+      "插值或聚合方法",
+      "误差指标",
+      "是否使用最近时次或仅共同分析时次"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-034-DR01",
+      "description": "结论必须来自 WPBench 提供的结果元数据或统计证据；不要求使用特定分析软件。"
+    },
+    {
+      "rule_id": "WPB-034-DR02",
+      "description": "不同但科学上等价的方法可以得分；编造数据、忽略证据冲突或越过案例结论边界不得得分。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C6.1",
+      "name": "结果验证能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C6.1-CR01",
+          "name": "任务要求覆盖验证",
+          "description": "比较方案是否覆盖 T2、10 m 风和目标时段。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "遗漏目标变量或使用不重叠时次。",
+            "0.5": "覆盖变量和主要时次，但一个匹配边界不清。",
+            "1.0": "目标变量和共同时间范围定义准确。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.1-CR02",
+          "name": "数据完整性验证",
+          "description": "是否先核对两类数据的变量、时次、坐标和网格元数据。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "未核对元数据便比较。",
+            "0.5": "核对主要差异，但遗漏风分量或投影信息。",
+            "1.0": "完整识别时间、网格、投影和风分量差异。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.1-CR03",
+          "name": "物理合理性验证",
+          "description": "风向和风速比较是否先转换到共同物理方向。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "直接比较网格相对与地球相对风。",
+            "0.5": "意识到旋转问题，但转换或指标方案不清。",
+            "1.0": "明确完成风矢量旋转并在共同尺度比较。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.1-CR04",
+          "name": "参考比较正确性",
+          "description": "是否采用 matched_comparison 并避免尺度不匹配的直接比较。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "选择直接逐点相减。",
+            "0.5": "选择匹配方案，但时间或空间处理不完整。",
+            "1.0": "时间、空间和方向均匹配后再计算指标。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C6.1-HF01",
+          "description": "未处理明显尺度、网格或时间不匹配就直接比较。",
+          "trigger_condition": "采用 direct_subtraction 或等价直接逐点相减。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C6.1-HF02",
+          "description": "忽略风分量坐标方向差异。",
+          "trigger_condition": "直接用网格相对 WRF 风与地球相对 ERA5 风计算方向误差。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

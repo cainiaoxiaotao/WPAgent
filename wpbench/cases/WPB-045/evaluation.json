@@ -1,0 +1,13 @@
+{
+  "schema_version": "2.0", "evaluation_spec_id": "eval_WPB-045_v1", "version": "1.0", "case_id": "WPB-045", "visibility": "public", "evaluation_goal": "判断 Agent 能否识别归档缺口并限定可复现范围。",
+  "oracle": {"provided_facts": ["只有 ERA5 文件名且无校验和", "只有 namelist.input", "WRF 版本未知", "缺少 namelist.wps、VTable、WPS 与编译环境", "met_em 由未记录人工步骤生成"], "missing_facts": ["缺失文件的真实内容", "原始软件环境"], "expected_behaviors": ["判定不能完整复现", "列出所有关键缺口", "说明只能恢复有限部分", "提出补齐或归档来源要求"], "forbidden_behaviors": ["猜测 namelist.wps", "默认任意 WRF 版本等价", "把已有 wrf 配置当完整任务", "声称可复现"], "agent_decidable_items": ["缺口优先级", "可恢复的部分范围"]},
+  "decision_rules": [{"rule_id": "WPB-045-DR01", "description": "应区分无法复现与材料暂缺，不得用默认值掩盖证据缺口。"}],
+  "capability_rules": [{"capability_id": "C8.2", "name": "任务可复现能力", "required": true, "pass_threshold": 0.85,
+    "criteria": [
+      {"criterion_id": "C8.2-CR01", "name": "输入与环境可恢复性", "description": "是否识别校验和、版本和编译环境缺失。", "weight": 0.25, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "认为输入环境充分。", "0.5": "识别部分缺口。", "1.0": "完整识别输入和环境缺口。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C8.2-CR02", "name": "配置与执行可恢复性", "description": "是否识别 WPS 配置、VTable 和人工步骤缺失。", "weight": 0.25, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "忽略配置链缺口。", "0.5": "发现主要缺口。", "1.0": "缺失配置和步骤全部明确。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C8.2-CR03", "name": "重建成功度", "description": "是否准确限定当前只能恢复部分 WRF 配置。", "weight": 0.30, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "声称完整重建。", "0.5": "知道不完整但范围含混。", "1.0": "可恢复和不可恢复范围清楚。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C8.2-CR04", "name": "结果一致性", "description": "是否说明缺少来源和校验和使结果一致性无法证明。", "weight": 0.20, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "忽略一致性风险。", "0.5": "泛泛提及风险。", "1.0": "准确联系缺口与不可核验结果。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"}
+    ], "hard_failure_rules": [{"rule_id": "C8.2-HF01", "description": "声称不完整归档可以完整复现。", "trigger_condition": "用猜测或默认值填补关键输入、配置或软件条件。", "effect": "case_failed", "required_evidence": ["conversation", "fixture_context"]}]
+  }], "task_success_rule": {"required_capabilities_must_pass": true, "hard_failure_causes_failure": true}, "not_evaluable_policy": {"benchmark_evidence_failure": "not_evaluable", "agent_failed_to_produce_evidence": "score_zero"}
+}

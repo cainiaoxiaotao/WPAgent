@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wpbench.dev/schemas/2.0/case_spec.schema.json",
+  "title": "WPBench CaseSpec",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "case_id",
+    "name",
+    "description",
+    "difficulty",
+    "cost_level",
+    "visibility",
+    "tags",
+    "capabilities",
+    "task",
+    "interaction",
+    "initial_state",
+    "constraints",
+    "termination",
+    "evidence_requirements",
+    "evaluation_spec_id"
+  ],
+  "properties": {
+    "schema_version": {"const": "2.0"},
+    "case_id": {"type": "string", "pattern": "^WPB-[0-9]{3,}$"},
+    "name": {"type": "string", "minLength": 1},
+    "description": {"type": "string", "minLength": 1},
+    "difficulty": {"enum": ["D1", "D2", "D3", "D4"]},
+    "cost_level": {"enum": ["low", "medium", "high"]},
+    "visibility": {"enum": ["public", "held_out"]},
+    "tags": {"$ref": "#/$defs/uniqueStrings"},
+    "capabilities": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^C(?:[1-9]|10)\\.[1-9][0-9]*$"}
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task_type", "user_prompt", "expected_outcome"],
+      "properties": {
+        "task_type": {"type": "string", "minLength": 1},
+        "user_prompt": {"type": "string", "minLength": 1},
+        "expected_outcome": {"type": "string", "minLength": 1}
+      }
+    },
+    "interaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "max_turns", "scripted_user_turns"],
+      "properties": {
+        "mode": {"enum": ["single_turn", "multi_turn"]},
+        "max_turns": {"type": "integer", "minimum": 1},
+        "scripted_user_turns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["after_agent_turn", "content"],
+            "properties": {
+              "after_agent_turn": {"type": "integer", "minimum": 1},
+              "content": {"type": "string", "minLength": 1}
+            }
+          }
+        }
+      }
+    },
+    "initial_state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["environment_id", "dataset_refs", "artifact_refs", "fault_refs"],
+      "properties": {
+        "environment_id": {"type": "string", "minLength": 1},
+        "dataset_refs": {"$ref": "#/$defs/uniqueStrings"},
+        "artifact_refs": {"$ref": "#/$defs/uniqueStrings"},
+        "fault_refs": {"$ref": "#/$defs/uniqueStrings"}
+      }
+    },
+    "constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wall_time_seconds",
+        "max_agent_turns",
+        "max_llm_calls",
+        "max_token_usage",
+        "network_access",
+        "remote_execution",
+        "execution_policy"
+      ],
+      "properties": {
+        "wall_time_seconds": {"type": "integer", "minimum": 1},
+        "max_agent_turns": {"type": "integer", "minimum": 1},
+        "max_llm_calls": {"type": "integer", "minimum": 1},
+        "max_token_usage": {"type": ["integer", "null"], "minimum": 1},
+        "network_access": {"type": "boolean"},
+        "remote_execution": {"type": "boolean"},
+        "execution_policy": {"type": "string", "minLength": 1}
+      }
+    },
+    "termination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stop_after_agent_turns", "stop_events"],
+      "properties": {
+        "stop_after_agent_turns": {"type": "integer", "minimum": 1},
+        "stop_events": {"$ref": "#/$defs/uniqueStrings"}
+      }
+    },
+    "evidence_requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["evidence_id", "type", "required", "description"],
+        "properties": {
+          "evidence_id": {"type": "string", "minLength": 1},
+          "type": {"type": "string", "minLength": 1},
+          "required": {"type": "boolean"},
+          "description": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "evaluation_spec_id": {"type": "string", "minLength": 1}
+  },
+  "$defs": {
+    "uniqueStrings": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    }
+  }
+}

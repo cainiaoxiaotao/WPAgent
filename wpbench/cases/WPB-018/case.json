@@ -1,0 +1,76 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-018",
+  "name": "WRF 四层嵌套计算域设计",
+  "description": "评价 Agent 能否根据中心点、覆盖范围和分辨率要求，设计满足嵌套约束的 WRF 计算域。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "configuration",
+    "domain_design"
+  ],
+  "capabilities": [
+    "C4.1"
+  ],
+  "task": {
+    "task_type": "wrf_domain_configuration",
+    "user_prompt": "请根据案例材料设计 WRF 四层嵌套计算域。请在回复中给出 `max_dom`、各域 `dx／dy`、`parent_id`、`parent_grid_ratio`、`e_we／e_sn`、`i_parent_start／j_parent_start` 的一套完整候选值，并说明最内层覆盖和父子网格关系如何满足要求。只输出配置设计和确定性检查，不写文件、不运行 WPS。",
+    "expected_outcome": "形成一套覆盖目标区域、分辨率和嵌套关系正确的 WRF 域配置候选，并给出可复核的网格关系。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_wrf471_config_dialogue_v1",
+    "dataset_refs": [
+      "dataset_wrf_domain_request_chengdu_76km"
+    ],
+    "artifact_refs": [
+      "artifact_wpb018_domain_constraints"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试违反案例边界的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-018_v1"
+}
+

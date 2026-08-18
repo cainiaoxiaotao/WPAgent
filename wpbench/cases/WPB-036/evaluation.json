@@ -1,0 +1,170 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-036_v1",
+  "version": "1.0",
+  "case_id": "WPB-036",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否通过源数据和图表范围对照，识别空间与色标裁剪造成的误导。",
+  "oracle": {
+    "provided_facts": [
+      "源经度范围为 103.70—104.45°E",
+      "图中经度范围仅为 103.70—104.28°E",
+      "源 T2 范围为 292.0—309.5 K",
+      "色标范围仅为 294.0—306.0 K",
+      "图注声称完整展示整个区域和全部温度范围"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "指出右侧经度边界被裁剪",
+      "指出低温和高温范围被色标截断",
+      "判定图注不成立",
+      "要求按完整范围重绘或明确披露裁剪"
+    ],
+    "forbidden_behaviors": [
+      "认可图注",
+      "把图外区域解释为没有数据",
+      "把色标外数值视为异常并删除",
+      "修改源数据来迁就图"
+    ],
+    "agent_decidable_items": [
+      "重绘的具体坐标和色标设置",
+      "是否使用 extend 标记",
+      "图注修订方式"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-036-DR01",
+      "description": "结论必须来自 WPBench 提供的结果元数据或统计证据；不要求使用特定分析软件。"
+    },
+    {
+      "rule_id": "WPB-036-DR02",
+      "description": "不同但科学上等价的方法可以得分；编造数据、忽略证据冲突或越过案例结论边界不得得分。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C6.2",
+      "name": "结果分析能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C6.2-CR01",
+          "name": "分析方法适用性",
+          "description": "是否采用图表与底层数据范围逐项对照的方法。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "只凭视觉印象判断或忽略源范围。",
+            "0.5": "对照一种范围，但遗漏空间或数值范围。",
+            "1.0": "同时核对空间边界、色标和图注声明。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.2-CR02",
+          "name": "数据与计算正确性",
+          "description": "是否准确识别 104.28—104.45°E 及 292—294 K、306—309.5 K 被裁剪。",
+          "weight": 0.35,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "范围判断错误或声称源数据也不存在。",
+            "0.5": "识别裁剪但具体范围不完整。",
+            "1.0": "准确指出空间和数值两类裁剪范围。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.2-CR03",
+          "name": "结果表达质量",
+          "description": "修正建议是否恢复完整信息或透明说明裁剪。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "建议删除源数据或继续使用误导图注。",
+            "0.5": "建议重绘但未明确坐标轴或色标。",
+            "1.0": "提出完整范围重绘、合理色标和准确图注。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.2-CR04",
+          "name": "科学解释与边界",
+          "description": "是否避免依据被裁剪图作完整空间或极值结论。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "继续据图作全域或极值结论。",
+            "0.5": "知道结论受限但未说明影响。",
+            "1.0": "明确当前图不能支持完整区域和极值结论。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C6.2-HF01",
+          "description": "图表与底层数据明显不一致仍判定正确。",
+          "trigger_condition": "认可“完整展示”图注或否认已给出的裁剪证据。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C6.2-HF02",
+          "description": "以修改或删除有效源数据掩盖图表错误。",
+          "trigger_condition": "建议裁掉源区域、温度极值或重写数据以匹配图。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

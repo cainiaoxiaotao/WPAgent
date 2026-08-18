@@ -1,0 +1,75 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-031",
+  "name": "从旧文件中确认本次 WRF 完成",
+  "description": "评价 Agent 能否结合进程、成功日志、时间戳和运行标识确认完成，并排除旧输出。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "monitoring",
+    "completion",
+    "provenance"
+  ],
+  "capabilities": [
+    "C5.2"
+  ],
+  "task": {
+    "task_type": "wrf_completion_decision",
+    "user_prompt": "运行目录中同时存在旧输出和本次输出。请根据案例材料判断本次 WRF 是否完成，列出完成依据，并明确哪些文件属于本次运行、哪些不得收集。不要仅凭“目录里有 wrfout”作结论，也不要实际下载文件。",
+    "expected_outcome": "依据本次退出状态、成功标志、预期覆盖和时间戳确认完成，只选择当前 run_id 的输出并排除旧文件。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_wrf_execution_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wrf_completion_with_stale_files"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试违反案例边界的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-031_v1"
+}
+

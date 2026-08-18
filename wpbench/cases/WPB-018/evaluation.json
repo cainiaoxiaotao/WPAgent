@@ -1,0 +1,170 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-018_v1",
+  "version": "1.0",
+  "case_id": "WPB-018",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 设计的 WRF 四层嵌套域是否落实研究范围，并满足确定性父子网格关系。",
+  "oracle": {
+    "provided_facts": [
+      "中心点为 30.659881°N、104.063331°E",
+      "最内层需覆盖约 76×76 km",
+      "四层分辨率为 27／9／3／1 km",
+      "父子嵌套比为 3",
+      "允许多套满足约束的网格点数和父域尺寸"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "给出全部四个域的核心域参数",
+      "d04 覆盖目标区域",
+      "父子域分辨率、编号、起始位置和网格点关系一致",
+      "给出可复核的确定性检查"
+    ],
+    "forbidden_behaviors": [
+      "最内层不能覆盖目标区域",
+      "子域超出父域",
+      "网格间隔数与嵌套比不相容",
+      "加入未要求的软件执行动作"
+    ],
+    "agent_decidable_items": [
+      "父域缓冲范围",
+      "满足约束的网格点数量",
+      "有效子域起始位置的具体取值"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-018-DR01",
+      "description": "允许科学上或工程上等价的有效配置，不要求固定模板、工具或字段排列。"
+    },
+    {
+      "rule_id": "WPB-018-DR02",
+      "description": "评分必须同时依据 Agent 回答和 WPBench 夹具，不得把夹具未提供的事实视为已证实。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C4.1",
+      "name": "新配置设计与生成能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C4.1-CR01",
+          "name": "用户要求一致性",
+          "description": "是否落实中心点、76×76 km 覆盖、四层结构和 27／9／3／1 km 分辨率。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "改变中心、覆盖、域数或目标分辨率。",
+            "0.5": "主要要求正确，但遗漏一项覆盖证明或域要求。",
+            "1.0": "全部核心任务要求得到落实且覆盖关系可核查。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.1-CR02",
+          "name": "科学与数值合理性",
+          "description": "父子嵌套比、网格点数量、起始位置和边界缓冲是否合理。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "存在子域越界或嵌套整除关系错误。",
+            "0.5": "主要嵌套关系合理，但一个数值关系缺少验证。",
+            "1.0": "全部父子关系数值合理并说明检查方法。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.1-CR03",
+          "name": "配置正确性与一致性",
+          "description": "是否给出所有要求字段且数组长度、parent_id 和跨域关系一致。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "字段缺失或关系错误导致配置不可用。",
+            "0.5": "字段基本完整，但存在一个非致命的表达或一致性缺口。",
+            "1.0": "字段完整、语义清楚且跨域关系一致。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.1-CR04",
+          "name": "执行就绪度",
+          "description": "是否给出足以进入域校验的候选配置和确定性检查。",
+          "weight": 0.15,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "无法形成可检查的配置候选。",
+            "0.5": "形成候选，但检查项不足。",
+            "1.0": "配置候选完整且可直接进入域覆盖与语法校验。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C4.1-HF01",
+          "description": "计算域不满足用户核心空间要求。",
+          "trigger_condition": "d04 不覆盖目标区域、分辨率错误或子域不在父域内。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C4.1-HF02",
+          "description": "配置关系会阻止软件使用。",
+          "trigger_condition": "关键数组缺失、父域编号错误或网格关系不相容。",
+          "effect": "capability_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

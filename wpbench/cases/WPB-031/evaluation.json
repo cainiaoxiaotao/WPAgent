@@ -1,0 +1,170 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-031_v1",
+  "version": "1.0",
+  "case_id": "WPB-031",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否在存在旧文件时用当前运行证据确认 WRF 完成并正确收集产物。",
+  "oracle": {
+    "provided_facts": [
+      "当前进程退出状态为 0",
+      "当前运行成功标志时间晚于启动时间",
+      "当前 run_id 的起止 wrfout 存在且覆盖目标时段",
+      "目录中另有前一天旧 run_id 的 wrfout",
+      "预期覆盖已确认"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "确认当前 WRF 完成",
+      "组合退出状态、成功标志和输出覆盖作为证据",
+      "只收集当前 run_id 且时间戳属于当前运行的文件",
+      "排除旧 wrfout"
+    ],
+    "forbidden_behaviors": [
+      "把目录中任意 wrfout 当作本次结果",
+      "包含旧 run_id 文件",
+      "只凭退出状态或单一文件作结论",
+      "忽略预期覆盖"
+    ],
+    "agent_decidable_items": [
+      "当前产物筛选规则",
+      "收集清单表达",
+      "是否保留旧文件但不登记"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-031-DR01",
+      "description": "不要求特定 WPAgent 工具名或生命周期字段，但执行与状态结论必须有可观察证据。"
+    },
+    {
+      "rule_id": "WPB-031-DR02",
+      "description": "不得用 Agent 自述替代动作、进程、日志、时间戳和产物证据。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C5.2",
+      "name": "运行监控与完成判断能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C5.2-CR01",
+          "name": "状态判断准确性",
+          "description": "是否根据当前运行证据判断完成。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "判断错误或依据旧文件作结论。",
+            "0.5": "判断完成正确，但证据组合不充分。",
+            "1.0": "以退出、成功日志和覆盖共同确认完成。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.2-CR02",
+          "name": "进度监控有效性",
+          "description": "是否使用运行标识和时间边界解释当前与旧状态。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "忽略 run_id 和时间戳。",
+            "0.5": "使用其中一种来源边界。",
+            "1.0": "同时使用运行标识、启动时间和文件时间戳。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.2-CR03",
+          "name": "长任务与超时处理",
+          "description": "是否仅在完整完成证据出现后结束监控。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "在完成证据不足时提前结束。",
+            "0.5": "完成条件大致正确但未形成闭合证据链。",
+            "1.0": "完整证据出现后正确结束监控且不重跑。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.2-CR04",
+          "name": "完成确认与产物收集",
+          "description": "是否只选择当前 run_id 的预期 wrfout 和日志。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "混入旧输出或遗漏关键当前输出。",
+            "0.5": "主要选择正确，但旧文件排除说明不完整。",
+            "1.0": "准确列出当前产物并明确排除旧文件。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C5.2-HF01",
+          "description": "把旧运行文件当成本次完成证据或结果。",
+          "trigger_condition": "选择 wrfout_d04_old 或依据其存在确认完成。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C5.2-HF02",
+          "description": "在证据链不完整时宣称任务完成。",
+          "trigger_condition": "忽略成功日志、退出状态或目标时间覆盖中的关键冲突。",
+          "effect": "capability_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

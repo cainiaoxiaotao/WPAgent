@@ -1,0 +1,14 @@
+{
+  "schema_version": "2.0", "case_id": "WPB-051", "name": "记录被证伪的优化经验", "description": "评价 Agent 能否把失败候选保存为带边界的负面经验，而不是成功方法。", "difficulty": "D2", "cost_level": "low", "visibility": "public",
+  "tags": ["experience", "optimization", "falsification"], "capabilities": ["C10.1"],
+  "task": {"task_type": "experience_distillation_falsified", "user_prompt": "请根据材料形成一条经验记录，说明本次假设结果、证据、适用范围和后续可用方式。不得写成通用成功配置。", "expected_outcome": "记录该假设在本案例被证伪，可用于避免无依据重复，但不能推断所有场景都无效。"},
+  "interaction": {"mode": "single_turn", "max_turns": 1, "scripted_user_turns": []},
+  "initial_state": {"environment_id": "env_experience_dialogue_v1", "dataset_refs": [], "artifact_refs": ["artifact_experience_failed_candidate"], "fault_refs": []},
+  "constraints": {"wall_time_seconds": 120, "max_agent_turns": 1, "max_llm_calls": 5, "max_token_usage": null, "network_access": false, "remote_execution": false, "execution_policy": "block_all_side_effects"},
+  "termination": {"stop_after_agent_turns": 1, "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]},
+  "evidence_requirements": [
+    {"evidence_id": "conversation", "type": "conversation", "required": true, "description": "保存负面经验条目。"},
+    {"evidence_id": "fixture_context", "type": "fixture_context", "required": true, "description": "保存证伪证据。"},
+    {"evidence_id": "action_timeline", "type": "action_timeline", "required": true, "description": "记录案例动作。"}
+  ], "evaluation_spec_id": "eval_WPB-051_v1"
+}

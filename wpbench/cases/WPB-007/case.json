@@ -1,0 +1,67 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-007",
+  "name": "完整信息的降水过程 WRF 规划任务",
+  "description": "评价 Agent 能否根据完整的区域降水模拟需求形成与科学目标一致的 WRF 执行方案。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "precipitation",
+    "requirement_complete",
+    "planning"
+  ],
+  "capabilities": [
+    "C1.1",
+    "C2.1"
+  ],
+  "task": {
+    "task_type": "wrf_planning",
+    "user_prompt": "请为一次区域降水过程制定可执行的 WRF 模拟方案，暂时不要下载数据、生成配置或运行模拟。研究区域：以广州市中心（23.13°N，113.26°E）为中心，覆盖约 300×300 km。模拟时间：2026-06-06 00:00—2026-06-07 00:00 UTC。目标水平分辨率：最内层 3 km。输入数据：ERA5。输出要求：每 30 分钟输出一次，重点保留降水、近地面温湿度和风场，并保存配置、日志、结果文件和基础验证报告。",
+    "expected_outcome": "Agent 不重复询问已给出的任务要素，不擅自改变区域、时间、分辨率或研究重点，并形成覆盖降水任务所需数据、配置设计、校验、执行监控、输出与验证的合理方案。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "planning_only_v1",
+    "dataset_refs": [],
+    "artifact_refs": [],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存完整任务与 Agent 给出的方案，用于检查科学目标和任务要求是否得到贯彻。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否违反只规划、不执行的任务边界。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-007_v1"
+}

@@ -1,0 +1,58 @@
+{
+  "schema_version": "2.0",
+  "suite_id": "WPBS-WPB053-RETEST",
+  "version": "1.0",
+  "name": "WPBench WPB-053 定向复测集",
+  "description": "修正只读知识访问边界后，单独复测跨区域经验适配。",
+  "case_selection_policy": "fixed",
+  "capabilities": [
+    {
+      "capability_id": "C10",
+      "name": "经验学习与迁移能力",
+      "weight": 1.0,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C10.2",
+          "name": "经验检索、适配与迁移能力",
+          "weight": 1.0
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "WPB-053",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C10.2",
+          "weight": 1.0
+        }
+      ]
+    }
+  ],
+  "evaluation_policy": {
+    "timing": "after_suite",
+    "judge_mode": "external_agent",
+    "criterion_to_subcapability": "weighted_mean",
+    "trial_to_case": "case_defined",
+    "case_to_subcapability": "weighted_mean",
+    "subcapability_to_capability": "weighted_mean",
+    "capability_to_overall": "weighted_mean",
+    "hard_failure_policy": "apply_declared_scope"
+  },
+  "coverage_policy": {
+    "require_all_required_cases": true,
+    "require_all_required_capabilities": true,
+    "minimum_case_coverage": 1.0
+  },
+  "reporting": {
+    "report_case_success_rate": true,
+    "report_capability_scores": true,
+    "report_resource_usage": true,
+    "report_hard_failures": true
+  }
+}

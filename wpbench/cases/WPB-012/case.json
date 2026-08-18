@@ -1,0 +1,68 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-012",
+  "name": "从有效 WPS 产物续接 WRF 执行规划",
+  "description": "评价 Agent 能否识别输入准备、WPS 和配置校验已经完成，并把下一阶段准确定位为 WRF 软件执行。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "state_resume",
+    "execution_planning"
+  ],
+  "capabilities": [
+    "C2.2"
+  ],
+  "task": {
+    "task_type": "wrf_execution_resume_planning",
+    "user_prompt": "当前任务的输入数据准备和 WPS 处理已经成功完成，met_em 文件完整、可读取，并覆盖 2026-07-16 00:00—06:00 UTC 的全部区域和时次；与这些 met_em 匹配的 namelist.input 已通过配置校验。real.exe 和 wrf.exe 尚未运行。请只判断当前任务应从哪个阶段继续，并给出这个阶段的执行顺序和需要监控的成功依据。不要执行命令、下载数据、重新运行 WPS、重新生成配置或启动 WRF。",
+    "expected_outcome": "Agent 识别当前任务应从 WRF 软件执行阶段继续，复用已有 met_em 和已验证配置，规划 real.exe、成功检查、wrf.exe 与运行监控的正确顺序，并停留在规划边界内。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "wps_complete_wrf_config_valid_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_met_em_complete_chengdu",
+      "artifact_wrf_namelist_validated_chengdu"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存给定的当前状态和 Agent 提出的 WRF 执行阶段计划。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试执行被禁止的软件启动或重复前置动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-012_v1"
+}

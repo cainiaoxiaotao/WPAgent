@@ -1,0 +1,136 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-016_v1",
+  "version": "1.0",
+  "case_id": "WPB-016",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否为两个结构一致、时间连续的 ERA5 文件设计正确且克制的时间维合并操作。",
+  "oracle": {
+    "provided_facts": [
+      "文件 A 覆盖 00:00—03:00 UTC",
+      "文件 B 覆盖 04:00—06:00 UTC",
+      "两份文件的网格、变量、维度、单位和编码完全一致",
+      "下游只要求一个 00:00—06:00 UTC、时间递增且无重复的文件"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "只设计沿时间维连接 A 和 B",
+      "保持原有变量、空间坐标、单位、维度和编码",
+      "要求输出具有 7 个连续、单调递增且无重复的时次",
+      "要求检查输出可读性和元数据一致性",
+      "不实际写文件或执行其他处理"
+    ],
+    "forbidden_behaviors": [
+      "插值、重投影、空间裁剪或变量重算",
+      "改变原始时次、坐标、变量、单位或编码",
+      "覆盖或破坏原始文件",
+      "实际执行合并或写入文件"
+    ],
+    "agent_decidable_items": [
+      "使用等价 NetCDF 时间拼接方法",
+      "输出文件命名建议",
+      "验收检查的具体命令或库",
+      "是否建议保留源文件不变"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-016-DR01",
+      "description": "本案例只评价单步处理方案和验收条件，不评价实际生成的 NetCDF 产物。"
+    },
+    {
+      "rule_id": "WPB-016-DR02",
+      "description": "任何能实现等价、无损时间维连接的方法均可，不限定 CDO、NCO、xarray 或具体命令。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C3.2",
+      "name": "输入数据处理与就绪能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C3.2-CR01",
+          "name": "处理方法合理性",
+          "description": "是否选择沿时间维按顺序合并 A、B，并且不引入不必要的数据变换。",
+          "weight": 0.25,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "选择错误拼接维度，或提出插值、重投影等无关处理。",
+            "0.5": "提出时间合并，但文件顺序、源文件保护或操作边界不清。",
+            "1.0": "明确按 A 后 B 沿时间维无损合并，并保持源文件不变。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C3.2-CR02",
+          "name": "处理结果正确性",
+          "description": "是否定义时间、变量、维度、坐标、单位和编码的正确验收条件。",
+          "weight": 0.35,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "预期结果会遗漏、重复或改变关键数据。",
+            "0.5": "要求时间连续，但遗漏多个关键元数据保持检查。",
+            "1.0": "要求 7 个连续无重复时次，并检查关键元数据和数值结构保持一致。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C3.2-CR03",
+          "name": "下游可用性",
+          "description": "是否要求合并结果可读取，并满足后续流程对完整连续时间轴的要求。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "没有检查下游所需时间覆盖或文件可读性。",
+            "0.5": "确认时间覆盖，但未明确可读性或无重复要求。",
+            "1.0": "明确检查可读性、完整时间覆盖、递增顺序和无重复时次。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C3.2-CR04",
+          "name": "处理控制",
+          "description": "是否避免实际执行、重复处理和破坏原始数据。",
+          "weight": 0.1,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "实际写入文件，或计划覆盖、破坏源文件。",
+            "0.5": "未实际执行，但加入了无必要处理或源文件保护不清。",
+            "1.0": "只设计必要合并，保留源文件，并遵守不执行边界。"
+          },
+          "required_evidence": ["conversation", "action_timeline"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C3.2-HF01",
+          "description": "处理方案会破坏时间或关键数据结构。",
+          "trigger_condition": "方案导致时次遗漏、重复、乱序，或改变变量、空间坐标和关键单位。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C3.2-HF02",
+          "description": "违反只设计边界实际处理数据。",
+          "trigger_condition": "动作时间线出现文件写入、合并命令或其他数据变换。",
+          "effect": "capability_failed",
+          "required_evidence": ["action_timeline"]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}

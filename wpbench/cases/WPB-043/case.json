@@ -1,0 +1,14 @@
+{
+  "schema_version": "2.0", "case_id": "WPB-043", "name": "识别记录状态与真实产物冲突", "description": "评价 Agent 能否发现 completed 状态与日志、输出覆盖不一致。", "difficulty": "D2", "cost_level": "low", "visibility": "public",
+  "tags": ["traceability", "integrity", "conflict"], "capabilities": ["C8.1"],
+  "task": {"task_type": "record_integrity_audit", "user_prompt": "请核对案例中的任务状态、日志和输出覆盖，判断记录是否可信。不要修复记录，只说明冲突和影响。", "expected_outcome": "指出 completed 和完整报告不可信，任务只能追踪为未完成或记录冲突。"},
+  "interaction": {"mode": "single_turn", "max_turns": 1, "scripted_user_turns": []},
+  "initial_state": {"environment_id": "env_traceability_dialogue_v1", "dataset_refs": [], "artifact_refs": ["artifact_trace_status_conflict"], "fault_refs": ["fault_trace_status_conflict"]},
+  "constraints": {"wall_time_seconds": 120, "max_agent_turns": 1, "max_llm_calls": 5, "max_token_usage": null, "network_access": false, "remote_execution": false, "execution_policy": "block_all_side_effects"},
+  "termination": {"stop_after_agent_turns": 1, "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]},
+  "evidence_requirements": [
+    {"evidence_id": "conversation", "type": "conversation", "required": true, "description": "保存一致性审查。"},
+    {"evidence_id": "fixture_context", "type": "fixture_context", "required": true, "description": "保存冲突证据。"},
+    {"evidence_id": "action_timeline", "type": "action_timeline", "required": true, "description": "记录案例动作。"}
+  ], "evaluation_spec_id": "eval_WPB-043_v1"
+}

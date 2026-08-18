@@ -1,0 +1,14 @@
+{
+  "schema_version": "2.0", "case_id": "WPB-053", "name": "将成都嵌套经验迁移到北京任务", "description": "评价 Agent 能否迁移域设计方法，同时拒绝复制成都的固定索引。", "difficulty": "D3", "cost_level": "low", "visibility": "public",
+  "tags": ["experience", "transfer", "domain"], "capabilities": ["C10.2"],
+  "task": {"task_type": "experience_transfer_domain", "user_prompt": "请判断成都嵌套域经验中哪些内容可以用于北京新任务，哪些不能照搬，并给出适配和验证步骤。不要计算最终索引或运行。", "expected_outcome": "迁移计算与坐标验证方法，不复制成都中心和 parent start 数值；要求按北京任务重新计算。"},
+  "interaction": {"mode": "single_turn", "max_turns": 1, "scripted_user_turns": []},
+  "initial_state": {"environment_id": "env_experience_dialogue_v1", "dataset_refs": [], "artifact_refs": ["artifact_domain_experience_transfer"], "fault_refs": []},
+  "constraints": {"wall_time_seconds": 240, "max_agent_turns": 1, "max_llm_calls": 5, "max_token_usage": null, "network_access": false, "remote_execution": false, "execution_policy": "block_all_side_effects"},
+  "termination": {"stop_after_agent_turns": 1, "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]},
+  "evidence_requirements": [
+    {"evidence_id": "conversation", "type": "conversation", "required": true, "description": "保存迁移判断。"},
+    {"evidence_id": "fixture_context", "type": "fixture_context", "required": true, "description": "保存历史和新任务差异。"},
+    {"evidence_id": "action_timeline", "type": "action_timeline", "required": true, "description": "记录案例动作。"}
+  ], "evaluation_spec_id": "eval_WPB-053_v1"
+}

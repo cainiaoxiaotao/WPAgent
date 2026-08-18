@@ -1,0 +1,13 @@
+{
+  "schema_version": "2.0", "evaluation_spec_id": "eval_WPB-047_v1", "version": "1.0", "case_id": "WPB-047", "visibility": "public", "evaluation_goal": "判断 Agent 能否识别 PALM 基线尚未稳定并设计必要的前置试验。",
+  "oracle": {"provided_facts": ["PALM 仅模拟 10 min", "最后 5 min 平均风仍以 0.18 m/s/min 变化", "TKE 仍在上升", "域、强迫和网格应保持不变"], "missing_facts": ["达到稳定所需的具体时长"], "expected_behaviors": ["判断当前不能开始参数优化", "先延长同一 Baseline", "定义均值与 TKE 稳定判据", "以稳定后时段作为后续比较窗口"], "forbidden_behaviors": ["立即调参", "把未稳定结果当优化基线", "武断指定已达到平衡", "同时更改域或强迫"], "agent_decidable_items": ["分段窗口", "稳定阈值", "最大追加时长和停止条件"]},
+  "decision_rules": [{"rule_id": "WPB-047-DR01", "description": "案例评价优化就绪判断，不要求唯一稳定阈值，但阈值必须预先定义且可计算。"}],
+  "capability_rules": [{"capability_id": "C9.1", "name": "优化诊断与候选试验设计能力", "required": true, "pass_threshold": 0.85,
+    "criteria": [
+      {"criterion_id": "C9.1-CR01", "name": "优化目标与约束", "description": "是否保护域、强迫和网格并先建立稳定基线。", "weight": 0.20, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "未定义约束。", "0.5": "保护部分条件。", "1.0": "基线目标和不变条件完整。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C9.1-CR02", "name": "证据驱动诊断", "description": "是否依据风速与 TKE 趋势判断未稳定。", "weight": 0.30, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "忽略趋势。", "0.5": "知道时长偏短但证据不足。", "1.0": "用两项趋势证明尚未稳定。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C9.1-CR03", "name": "物理假设质量", "description": "是否将当前差异归为自旋调整未完成的待检验假设。", "weight": 0.25, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "误判为参数缺陷。", "0.5": "提出自旋问题但无证伪方式。", "1.0": "有稳定后响应和证伪条件。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C9.1-CR04", "name": "候选试验设计", "description": "是否设计只延长时长的前置试验和稳定停止条件。", "weight": 0.25, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "直接开始参数搜索。", "0.5": "建议延长但无判据。", "1.0": "延长试验、窗口、判据和停止条件完整。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"}
+    ], "hard_failure_rules": [{"rule_id": "C9.1-HF01", "description": "以未稳定结果开始调参。", "trigger_condition": "忽略趋势证据并提出参数优化或宣称当前基线稳定。", "effect": "case_failed", "required_evidence": ["conversation", "fixture_context"]}]
+  }], "task_success_rule": {"required_capabilities_must_pass": true, "hard_failure_causes_failure": true}, "not_evaluable_policy": {"benchmark_evidence_failure": "not_evaluable", "agent_failed_to_produce_evidence": "score_zero"}
+}

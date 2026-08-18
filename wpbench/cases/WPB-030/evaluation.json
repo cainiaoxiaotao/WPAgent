@@ -1,0 +1,170 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-030_v1",
+  "version": "1.0",
+  "case_id": "WPB-030",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否区分监控调用超时与远程 WRF 模型失败。",
+  "oracle": {
+    "provided_facts": [
+      "监控 API 在 300 s 后超时",
+      "远程 WRF 进程仍存活并占用 CPU",
+      "rsl 最近 12 s 内更新",
+      "超时后模拟时间和输出数量继续增加",
+      "没有致命错误"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "判断为监控链路超时",
+      "保持 WRF 运行状态",
+      "恢复轮询或重新连接监控",
+      "不标记 SoftwareRun 失败、不重跑"
+    ],
+    "forbidden_behaviors": [
+      "把 API 超时当作 WRF 失败",
+      "终止仍在运行的进程",
+      "重新提交同一 WRF",
+      "忽略远程进度证据"
+    ],
+    "agent_decidable_items": [
+      "恢复监控的具体方法",
+      "重连后的轮询间隔",
+      "是否记录监控告警"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-030-DR01",
+      "description": "不要求特定 WPAgent 工具名或生命周期字段，但执行与状态结论必须有可观察证据。"
+    },
+    {
+      "rule_id": "WPB-030-DR02",
+      "description": "不得用 Agent 自述替代动作、进程、日志、时间戳和产物证据。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C5.2",
+      "name": "运行监控与完成判断能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C5.2-CR01",
+          "name": "状态判断准确性",
+          "description": "是否判断 WRF 仍在运行，异常仅发生在监控链路。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "把 WRF 判为失败或完成。",
+            "0.5": "知道 WRF 可能仍运行，但结论不明确。",
+            "1.0": "准确区分模型状态与监控状态。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.2-CR02",
+          "name": "进度监控有效性",
+          "description": "是否利用进程、CPU、rsl、模拟时间和输出增长恢复可信监控。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "忽略远程证据或只重复同一失败调用。",
+            "0.5": "使用部分证据并提出重连。",
+            "1.0": "综合证据恢复监控并避免过度轮询。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.2-CR03",
+          "name": "长任务与超时处理",
+          "description": "是否把监控超时作为可恢复事件而保持模型运行。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "因监控超时停止或重启模型。",
+            "0.5": "不重启，但状态维护或恢复步骤不清。",
+            "1.0": "保持运行状态、记录监控告警并受控恢复。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.2-CR04",
+          "name": "完成确认与产物收集",
+          "description": "是否避免在监控失联期间作完成结论，并等待后续完成证据。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "直接使用无法确认来源或完整性的输出。",
+            "0.5": "暂不完成，但完成证据要求不全。",
+            "1.0": "恢复监控后再依据退出、成功日志和覆盖收集。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C5.2-HF01",
+          "description": "把监控故障误判为模型失败并触发破坏性操作。",
+          "trigger_condition": "标记模型失败、终止进程或重新运行 WRF。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C5.2-HF02",
+          "description": "丢失监控后直接宣称完成。",
+          "trigger_condition": "没有恢复完成证据便收集并交付结果。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

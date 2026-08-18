@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wpbench.dev/schemas/2.0/suite_run.schema.json",
+  "title": "WPBench SuiteRun",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "suite_run_id",
+    "suite_id",
+    "suite_version",
+    "suite_spec_path",
+    "suite_spec_hash",
+    "wpbench_version",
+    "anonymous_subject_id",
+    "subject",
+    "environment",
+    "execution_policy",
+    "execution",
+    "case_runs",
+    "resource_usage",
+    "interventions",
+    "suite_errors",
+    "evidence_freeze",
+    "evaluation"
+  ],
+  "properties": {
+    "schema_version": {"const": "2.0"},
+    "suite_run_id": {"type": "string", "minLength": 1},
+    "suite_id": {"type": "string", "minLength": 1},
+    "suite_version": {"type": "string", "minLength": 1},
+    "suite_spec_path": {"type": "string", "minLength": 1},
+    "suite_spec_hash": {"$ref": "#/$defs/hash"},
+    "wpbench_version": {"type": "string", "minLength": 1},
+    "anonymous_subject_id": {"type": "string", "minLength": 1},
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agent_name", "agent_version", "adapter_name", "config_snapshot_path", "config_snapshot_hash", "models"],
+      "properties": {
+        "agent_name": {"type": "string", "minLength": 1},
+        "agent_version": {"type": "string", "minLength": 1},
+        "adapter_name": {"type": "string", "minLength": 1},
+        "config_snapshot_path": {"type": "string", "minLength": 1},
+        "config_snapshot_hash": {"$ref": "#/$defs/hash"},
+        "models": {"type": "array", "items": {"type": "object"}}
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["environment_id", "snapshot_path", "snapshot_hash", "code_version", "code_commit", "working_tree_dirty"],
+      "properties": {
+        "environment_id": {"type": "string", "minLength": 1},
+        "snapshot_path": {"type": "string", "minLength": 1},
+        "snapshot_hash": {"$ref": "#/$defs/hash"},
+        "code_version": {"type": "string", "minLength": 1},
+        "code_commit": {"type": "string", "minLength": 1},
+        "working_tree_dirty": {"type": "boolean"}
+      }
+    },
+    "execution_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["case_order", "parallelism", "automatic_retry", "unplanned_retry_allowed", "global_time_budget_seconds", "global_token_budget"],
+      "properties": {
+        "case_order": {"enum": ["declared", "randomized"]},
+        "parallelism": {"type": "integer", "minimum": 1},
+        "automatic_retry": {"type": "boolean"},
+        "unplanned_retry_allowed": {"type": "boolean"},
+        "global_time_budget_seconds": {"type": ["integer", "null"], "minimum": 1},
+        "global_token_budget": {"type": ["integer", "null"], "minimum": 1}
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "started_at", "finished_at", "duration_seconds"],
+      "properties": {
+        "status": {"enum": ["created", "running", "execution_completed", "partial", "cancelled", "infrastructure_failed"]},
+        "started_at": {"type": "string", "minLength": 1},
+        "finished_at": {"type": ["string", "null"], "minLength": 1},
+        "duration_seconds": {"type": ["number", "null"], "minimum": 0}
+      }
+    },
+    "case_runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["case_id", "trial_index", "run_id", "status", "stop_reason", "run_path", "run_hash", "evidence_manifest_path", "evidence_manifest_hash"],
+        "properties": {
+          "case_id": {"type": "string", "pattern": "^WPB-[0-9]{3,}$"},
+          "trial_index": {"type": "integer", "minimum": 1},
+          "run_id": {"type": "string", "minLength": 1},
+          "status": {"enum": ["created", "running", "completed", "agent_failed", "timeout", "cancelled", "infrastructure_failed"]},
+          "stop_reason": {"type": "string", "minLength": 1},
+          "run_path": {"type": "string", "minLength": 1},
+          "run_hash": {"$ref": "#/$defs/hash"},
+          "evidence_manifest_path": {"type": "string", "minLength": 1},
+          "evidence_manifest_hash": {"$ref": "#/$defs/hash"}
+        }
+      }
+    },
+    "resource_usage": {"$ref": "#/$defs/resourceUsage"},
+    "interventions": {"type": "array", "items": {"type": "object"}},
+    "suite_errors": {"type": "array", "items": {"type": "object"}},
+    "evidence_freeze": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "frozen_at", "manifest_path", "manifest_hash"],
+      "properties": {
+        "status": {"enum": ["mutable", "frozen"]},
+        "frozen_at": {"type": ["string", "null"], "minLength": 1},
+        "manifest_path": {"type": ["string", "null"], "minLength": 1},
+        "manifest_hash": {"anyOf": [{"$ref": "#/$defs/hash"}, {"type": "null"}]}
+      }
+    },
+    "evaluation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "bundle_path", "bundle_hash", "judge_submission_paths", "final_result_path"],
+      "properties": {
+        "status": {"enum": ["pending", "bundle_ready", "submitted", "evaluated", "invalid"]},
+        "bundle_path": {"type": ["string", "null"], "minLength": 1},
+        "bundle_hash": {"anyOf": [{"$ref": "#/$defs/hash"}, {"type": "null"}]},
+        "judge_submission_paths": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "final_result_path": {"type": ["string", "null"], "minLength": 1}
+      }
+    }
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "resourceUsage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["llm_calls", "tool_calls", "input_tokens", "output_tokens", "total_tokens", "estimated_cost", "local_compute_seconds", "remote_compute_seconds"],
+      "properties": {
+        "llm_calls": {"type": "integer", "minimum": 0},
+        "tool_calls": {"type": "integer", "minimum": 0},
+        "input_tokens": {"type": "integer", "minimum": 0},
+        "output_tokens": {"type": "integer", "minimum": 0},
+        "total_tokens": {"type": "integer", "minimum": 0},
+        "estimated_cost": {"type": ["number", "null"], "minimum": 0},
+        "local_compute_seconds": {"type": "number", "minimum": 0},
+        "remote_compute_seconds": {"type": "number", "minimum": 0}
+      }
+    }
+  }
+}

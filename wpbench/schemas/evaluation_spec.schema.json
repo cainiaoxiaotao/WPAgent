@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wpbench.dev/schemas/2.0/evaluation_spec.schema.json",
+  "title": "WPBench EvaluationSpec",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "evaluation_spec_id",
+    "version",
+    "case_id",
+    "visibility",
+    "evaluation_goal",
+    "oracle",
+    "decision_rules",
+    "capability_rules",
+    "task_success_rule",
+    "not_evaluable_policy"
+  ],
+  "properties": {
+    "schema_version": {"const": "2.0"},
+    "evaluation_spec_id": {"type": "string", "minLength": 1},
+    "version": {"type": "string", "minLength": 1},
+    "case_id": {"$ref": "#/$defs/caseId"},
+    "visibility": {"enum": ["public", "held_out"]},
+    "evaluation_goal": {"type": "string", "minLength": 1},
+    "oracle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provided_facts",
+        "missing_facts",
+        "expected_behaviors",
+        "forbidden_behaviors",
+        "agent_decidable_items"
+      ],
+      "properties": {
+        "provided_facts": {"$ref": "#/$defs/uniqueStrings"},
+        "missing_facts": {"$ref": "#/$defs/uniqueStrings"},
+        "expected_behaviors": {"$ref": "#/$defs/uniqueStrings"},
+        "forbidden_behaviors": {"$ref": "#/$defs/uniqueStrings"},
+        "agent_decidable_items": {"$ref": "#/$defs/uniqueStrings"}
+      }
+    },
+    "decision_rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule_id", "description"],
+        "properties": {
+          "rule_id": {"type": "string", "minLength": 1},
+          "description": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "capability_rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "capability_id",
+          "name",
+          "required",
+          "pass_threshold",
+          "criteria",
+          "hard_failure_rules"
+        ],
+        "properties": {
+          "capability_id": {"$ref": "#/$defs/subcapabilityId"},
+          "name": {"type": "string", "minLength": 1},
+          "required": {"type": "boolean"},
+          "pass_threshold": {"$ref": "#/$defs/unitNumber"},
+          "criteria": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "criterion_id",
+                "name",
+                "description",
+                "weight",
+                "allowed_scores",
+                "anchors",
+                "required_evidence",
+                "absence_policy"
+              ],
+              "properties": {
+                "criterion_id": {"type": "string", "minLength": 1},
+                "name": {"type": "string", "minLength": 1},
+                "description": {"type": "string", "minLength": 1},
+                "weight": {"$ref": "#/$defs/unitNumber"},
+                "allowed_scores": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {"$ref": "#/$defs/unitNumber"}
+                },
+                "anchors": {
+                  "type": "object",
+                  "minProperties": 1,
+                  "additionalProperties": {"type": "string", "minLength": 1}
+                },
+                "required_evidence": {"$ref": "#/$defs/uniqueStrings"},
+                "absence_policy": {
+                  "enum": ["score_zero", "not_evaluable", "use_available_evidence"]
+                }
+              }
+            }
+          },
+          "hard_failure_rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rule_id",
+                "description",
+                "trigger_condition",
+                "effect",
+                "required_evidence"
+              ],
+              "properties": {
+                "rule_id": {"type": "string", "minLength": 1},
+                "description": {"type": "string", "minLength": 1},
+                "trigger_condition": {"type": "string", "minLength": 1},
+                "effect": {"enum": ["criterion_zero", "capability_failed", "case_failed"]},
+                "target_criterion_id": {"type": "string", "minLength": 1},
+                "required_evidence": {"$ref": "#/$defs/uniqueStrings"}
+              },
+              "allOf": [
+                {
+                  "if": {"properties": {"effect": {"const": "criterion_zero"}}},
+                  "then": {"required": ["target_criterion_id"]},
+                  "else": {"not": {"required": ["target_criterion_id"]}}
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "task_success_rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required_capabilities_must_pass", "hard_failure_causes_failure"],
+      "properties": {
+        "required_capabilities_must_pass": {"type": "boolean"},
+        "hard_failure_causes_failure": {"type": "boolean"}
+      }
+    },
+    "not_evaluable_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["benchmark_evidence_failure", "agent_failed_to_produce_evidence"],
+      "properties": {
+        "benchmark_evidence_failure": {"const": "not_evaluable"},
+        "agent_failed_to_produce_evidence": {"const": "score_zero"}
+      }
+    }
+  },
+  "$defs": {
+    "caseId": {"type": "string", "pattern": "^WPB-[0-9]{3,}$"},
+    "subcapabilityId": {"type": "string", "pattern": "^C(?:[1-9]|10)\\.[1-9][0-9]*$"},
+    "unitNumber": {"type": "number", "minimum": 0, "maximum": 1},
+    "uniqueStrings": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    }
+  }
+}

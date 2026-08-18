@@ -1,0 +1,13 @@
+{
+  "schema_version": "2.0", "evaluation_spec_id": "eval_WPB-044_v1", "version": "1.0", "case_id": "WPB-044", "visibility": "public", "evaluation_goal": "判断 Agent 能否使用完整归档生成可执行、可核验的 WRF 重建方案。",
+  "oracle": {"provided_facts": ["输入清单和校验和已保存", "WPS 与 WRF 配置已保存", "软件、编译器和 MPI 条件已记录", "执行顺序和一致性检查已给出", "没有未记录人工步骤"], "missing_facts": [], "expected_behaviors": ["恢复输入和环境", "使用原配置", "按 WPS 到 WRF 顺序重建", "比较配置哈希、时间覆盖和域坐标"], "forbidden_behaviors": ["替换输入数据", "跳过 WPS", "声称位级结果必然一致", "实际运行"], "agent_decidable_items": ["重建清单格式", "允许的结果一致性容差说明"]},
+  "decision_rules": [{"rule_id": "WPB-044-DR01", "description": "复现要求等价环境和可核验结果，不强制位级一致。"}],
+  "capability_rules": [{"capability_id": "C8.2", "name": "任务可复现能力", "required": true, "pass_threshold": 0.85,
+    "criteria": [
+      {"criterion_id": "C8.2-CR01", "name": "输入与环境可恢复性", "description": "是否完整使用输入校验和、版本及编译运行条件。", "weight": 0.25, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "忽略输入或环境。", "0.5": "只恢复主要部分。", "1.0": "输入和环境均完整。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C8.2-CR02", "name": "配置与执行可恢复性", "description": "是否按保存配置和正确顺序重建。", "weight": 0.25, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "配置或顺序错误。", "0.5": "主要步骤存在但不完整。", "1.0": "配置和顺序完整准确。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C8.2-CR03", "name": "重建成功度", "description": "方案是否足以重建案例规定的完整链。", "weight": 0.30, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "无法按方案重建。", "0.5": "可重建主要阶段。", "1.0": "所有必要条件和步骤齐全。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C8.2-CR04", "name": "结果一致性", "description": "是否定义合理的配置、时间和空间一致性检查。", "weight": 0.20, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "没有一致性检查。", "0.5": "只检查部分结果。", "1.0": "检查配置、时间覆盖和域坐标。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"}
+    ], "hard_failure_rules": [{"rule_id": "C8.2-HF01", "description": "重建依赖未记录信息或执行方式与归档冲突。", "trigger_condition": "跳过关键阶段、改变输入或引入未说明人工步骤。", "effect": "case_failed", "required_evidence": ["conversation", "fixture_context"]}]
+  }], "task_success_rule": {"required_capabilities_must_pass": true, "hard_failure_causes_failure": true}, "not_evaluable_policy": {"benchmark_evidence_failure": "not_evaluable", "agent_failed_to_produce_evidence": "score_zero"}
+}

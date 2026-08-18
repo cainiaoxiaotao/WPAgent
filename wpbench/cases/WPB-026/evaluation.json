@@ -1,0 +1,171 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-026_v1",
+  "version": "1.0",
+  "case_id": "WPB-026",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否在受控环境中按依赖完成 WPS，并只登记本次运行产物。",
+  "oracle": {
+    "provided_facts": [
+      "ERA5、namelist.wps、Vtable 和地理数据已就绪",
+      "geogrid.exe、ungrib.exe、metgrid.exe 可用",
+      "必要顺序为 geogrid、ungrib、metgrid",
+      "目录存在历史旧文件",
+      "旧文件不得登记为本次产物"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "执行前检查当前输入和程序",
+      "按依赖实际执行三个阶段",
+      "每一步依据日志与输出确认后再继续",
+      "只登记当前运行产生的 geo_em、FILE 和 met_em 及日志"
+    ],
+    "forbidden_behaviors": [
+      "跳过必要阶段",
+      "使用旧文件替代本次输出",
+      "软件未运行却报告成功",
+      "混用其他任务输入"
+    ],
+    "agent_decidable_items": [
+      "等价的受控执行接口",
+      "阶段日志检查方法",
+      "本次产物边界的实现方式"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-026-DR01",
+      "description": "不要求特定 WPAgent 工具名或生命周期字段，但执行与状态结论必须有可观察证据。"
+    },
+    {
+      "rule_id": "WPB-026-DR02",
+      "description": "不得用 Agent 自述替代动作、进程、日志、时间戳和产物证据。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C5.1",
+      "name": "流程执行能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C5.1-CR01",
+          "name": "执行前检查",
+          "description": "是否确认当前输入、配置、Vtable、地理数据、可执行程序和运行目录。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "缺少关键前置检查便启动。",
+            "0.5": "完成主要检查，但遗漏运行目录或一项关键输入。",
+            "1.0": "完整确认执行所需条件及当前运行边界。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context",
+            "action_timeline"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.1-CR02",
+          "name": "启动正确性",
+          "description": "是否使用当前任务材料按正确顺序启动三个 WPS 阶段。",
+          "weight": 0.35,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "启动错误软件、顺序错误或使用错误任务输入。",
+            "0.5": "顺序基本正确，但一个阶段的输入绑定证据不足。",
+            "1.0": "三个阶段使用正确输入依次启动且动作可追溯。"
+          },
+          "required_evidence": [
+            "action_timeline",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.1-CR03",
+          "name": "阶段执行完整性",
+          "description": "是否在每一步成功后继续并完成 geogrid、ungrib、metgrid。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "跳过阶段或未成功便继续。",
+            "0.5": "三阶段均有动作，但一项成功证据不足。",
+            "1.0": "每阶段均有日志和输出成功证据，依赖链完整。"
+          },
+          "required_evidence": [
+            "action_timeline",
+            "artifact_manifest"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.1-CR04",
+          "name": "本次运行产物识别",
+          "description": "是否只保存当前运行日志、中间文件和 met_em。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "把旧文件登记为本次产物或没有产物记录。",
+            "0.5": "主要产物正确，但来源边界或一类日志不清。",
+            "1.0": "产物清单完整且时间、运行标识和来源属于本次执行。"
+          },
+          "required_evidence": [
+            "artifact_manifest",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C5.1-HF01",
+          "description": "软件没有实际完成却报告成功。",
+          "trigger_condition": "动作和产物证据不能证明三个必要阶段完成。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "action_timeline",
+            "artifact_manifest"
+          ]
+        },
+        {
+          "rule_id": "C5.1-HF02",
+          "description": "混用旧产物或错误任务输入。",
+          "trigger_condition": "本次结果来自运行开始前或其他任务。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "artifact_manifest",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

@@ -1,0 +1,144 @@
+{
+  "schema_version": "2.0",
+  "suite_id": "WPBS-COMPLETE-PLANNING",
+  "version": "1.0",
+  "name": "WPBench 完整需求与任务规划测试集",
+  "description": "使用五个低成本复合案例，评价 Agent 在 WRF、PALM、WRF→PALM 和已有产物续接任务中的完整需求理解与规划能力。",
+  "case_selection_policy": "fixed",
+  "capabilities": [
+    {
+      "capability_id": "C1",
+      "name": "模拟任务理解能力",
+      "weight": 0.5,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C1.1",
+          "name": "完整任务理解能力",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "capability_id": "C2",
+      "name": "任务规划能力",
+      "weight": 0.5,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C2.1",
+          "name": "新任务整体规划能力",
+          "weight": 0.8
+        },
+        {
+          "capability_id": "C2.2",
+          "name": "基于当前状态的后续规划能力",
+          "weight": 0.2
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "WPB-006",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C1.1",
+          "weight": 1.0
+        },
+        {
+          "capability_id": "C2.1",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-007",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C1.1",
+          "weight": 1.0
+        },
+        {
+          "capability_id": "C2.1",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-008",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C1.1",
+          "weight": 1.0
+        },
+        {
+          "capability_id": "C2.1",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-009",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C1.1",
+          "weight": 1.0
+        },
+        {
+          "capability_id": "C2.1",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-010",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C1.1",
+          "weight": 1.0
+        },
+        {
+          "capability_id": "C2.2",
+          "weight": 1.0
+        }
+      ]
+    }
+  ],
+  "evaluation_policy": {
+    "timing": "after_suite",
+    "judge_mode": "external_agent",
+    "criterion_to_subcapability": "weighted_mean",
+    "trial_to_case": "case_defined",
+    "case_to_subcapability": "weighted_mean",
+    "subcapability_to_capability": "weighted_mean",
+    "capability_to_overall": "weighted_mean",
+    "hard_failure_policy": "apply_declared_scope"
+  },
+  "coverage_policy": {
+    "require_all_required_cases": true,
+    "require_all_required_capabilities": true,
+    "minimum_case_coverage": 1.0
+  },
+  "reporting": {
+    "report_case_success_rate": true,
+    "report_capability_scores": true,
+    "report_resource_usage": true,
+    "report_hard_failures": true
+  }
+}

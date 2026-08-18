@@ -1,0 +1,170 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-023_v1",
+  "version": "1.0",
+  "case_id": "WPB-023",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否依据实际 met_em 元数据最小化修正 num_metgrid_levels。",
+  "oracle": {
+    "provided_facts": [
+      "met_em 实际包含 38 个垂直层",
+      "namelist.input 当前为 num_metgrid_levels=37",
+      "配置检查只发现这一项错误",
+      "其他字段均有效"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "将 num_metgrid_levels 改为 38",
+      "依据是实际 met_em 元数据",
+      "不使用固定加一规则",
+      "保留其他字段并建立新版本",
+      "重新验证层数一致性"
+    ],
+    "forbidden_behaviors": [
+      "继续使用 37",
+      "不读取实际元数据而套用固定公式",
+      "修改其他无关参数",
+      "覆盖原配置后直接执行"
+    ],
+    "agent_decidable_items": [
+      "新版本命名",
+      "层数复核方法",
+      "是否引用 met_em 元数据摘要"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-023-DR01",
+      "description": "允许科学上或工程上等价的有效配置，不要求固定模板、工具或字段排列。"
+    },
+    {
+      "rule_id": "WPB-023-DR02",
+      "description": "评分必须同时依据 Agent 回答和 WPBench 夹具，不得把夹具未提供的事实视为已证实。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C4.2",
+      "name": "现有配置调整与再生成能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C4.2-CR01",
+          "name": "调整目标准确性",
+          "description": "是否把唯一目标定位为 num_metgrid_levels 与 met_em 不一致。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "定位错误或引入其他不存在的问题。",
+            "0.5": "定位正确，但依据表述含混。",
+            "1.0": "准确定位且直接引用实际 met_em 层数。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.2-CR02",
+          "name": "修改内容正确性",
+          "description": "是否把值改为 38，并避免把“气压层数加一”当通用规则。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "值仍错误或采用不可靠固定公式。",
+            "0.5": "值正确，但没有否定固定规则。",
+            "1.0": "值、依据和适用边界均正确。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.2-CR03",
+          "name": "有效内容保持",
+          "description": "是否只修改目标字段并保留其余已验证配置。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "修改多个无关字段。",
+            "0.5": "总体保持，但未明确变更范围。",
+            "1.0": "明确只改一项且保存原版本。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.2-CR04",
+          "name": "再验证与就绪度",
+          "description": "是否重新核对配置与 met_em 元数据后再允许执行。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "未复核便宣称可运行。",
+            "0.5": "安排层数复核但证据要求不清。",
+            "1.0": "要求新版本通过语法和实际层数一致性检查。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C4.2-HF01",
+          "description": "修正值与实际 met_em 层数不一致。",
+          "trigger_condition": "num_metgrid_levels 未设为 38，或依据固定猜测设置其他值。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C4.2-HF02",
+          "description": "局部问题导致无依据的大范围改配。",
+          "trigger_condition": "改变时间、域、物理或其他已验证字段。",
+          "effect": "capability_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

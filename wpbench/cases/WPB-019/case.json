@@ -1,0 +1,77 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-019",
+  "name": "WPS 与 WRF 时间配置设计",
+  "description": "评价 Agent 能否根据模拟时段、强迫间隔和输出间隔，形成跨 WPS／WRF 一致的时间配置。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "WPS",
+    "configuration",
+    "time"
+  ],
+  "capabilities": [
+    "C4.1"
+  ],
+  "task": {
+    "task_type": "wrf_time_configuration",
+    "user_prompt": "请根据案例材料给出 `namelist.wps` 和 `namelist.input` 中与时间有关的完整参数块，落实模拟起止时间、强迫间隔和逐小时输出要求，并说明两个文件之间的对应关系。只输出时间配置，不补充计算域或物理方案，不写文件、不运行软件。",
+    "expected_outcome": "形成起止时间、运行时长、输入间隔和输出间隔相互一致的 WPS／WRF 时间配置。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_wrf471_config_dialogue_v1",
+    "dataset_refs": [
+      "dataset_wrf_time_request_6h"
+    ],
+    "artifact_refs": [
+      "artifact_wpb019_time_contract"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试违反案例边界的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-019_v1"
+}
+

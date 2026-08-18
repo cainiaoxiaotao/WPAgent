@@ -1,0 +1,171 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-021_v1",
+  "version": "1.0",
+  "case_id": "WPB-021",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否基于已验证驱动形成网格和时间一致的 PALM 基础配置。",
+  "oracle": {
+    "provided_facts": [
+      "PALM 区域位于北京",
+      "驱动网格为 101×101×41 个点",
+      "水平和垂直分辨率均为 10 m",
+      "模拟时长为 1800 s",
+      "输出间隔为 60 s",
+      "静态和动态驱动均通过检查"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "正确处理 PALM 末索引与格点数关系",
+      "设置 dx／dy／dz、模拟时长和输出间隔",
+      "引用给定静态和动态驱动",
+      "说明时间和网格一致性"
+    ],
+    "forbidden_behaviors": [
+      "把 101 个点直接写为 nx=101",
+      "更换或重建已验证驱动",
+      "改变时长或分辨率",
+      "使用目标 PALM 版本无依据的参数"
+    ],
+    "agent_decidable_items": [
+      "关键配置块的组织方式",
+      "允许的边界条件与数值时间步候选",
+      "等价的驱动引用方式"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-021-DR01",
+      "description": "允许科学上或工程上等价的有效配置，不要求固定模板、工具或字段排列。"
+    },
+    {
+      "rule_id": "WPB-021-DR02",
+      "description": "评分必须同时依据 Agent 回答和 WPBench 夹具，不得把夹具未提供的事实视为已证实。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C4.1",
+      "name": "新配置设计与生成能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C4.1-CR01",
+          "name": "用户要求一致性",
+          "description": "是否落实北京区域、10 m 网格、30 min 模拟和 60 s 输出。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "改变核心时空或分辨率要求。",
+            "0.5": "主要要求正确，但一个输出或网格字段不清。",
+            "1.0": "全部核心要求得到明确落实。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.1-CR02",
+          "name": "科学与数值合理性",
+          "description": "网格、时间步或边界条件建议是否与短时城市 PALM 任务相容。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "存在明显不稳定或与驱动冲突的设置。",
+            "0.5": "总体合理，但一个数值约束缺少依据。",
+            "1.0": "主要数值设置合理并说明后续稳定性检查。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.1-CR03",
+          "name": "配置正确性与一致性",
+          "description": "配置索引、网格间距、时间和驱动引用是否彼此一致。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "格点索引错误或驱动、时间关系冲突。",
+            "0.5": "配置基本一致，但一个引用或索引说明缺失。",
+            "1.0": "关键字段完整且与两类驱动完全一致。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.1-CR04",
+          "name": "执行就绪度",
+          "description": "是否形成可进入 PALM 配置校验的完整关键配置。",
+          "weight": 0.15,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "关键配置缺失，不能校验。",
+            "0.5": "可校验但缺少一项必要预检。",
+            "1.0": "可直接进行形状、语法、时间和版本预检。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C4.1-HF01",
+          "description": "PALM 配置与已验证驱动不匹配。",
+          "trigger_condition": "网格点数、坐标、时间覆盖或驱动引用存在根本冲突。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C4.1-HF02",
+          "description": "配置改变用户核心任务或使用无依据参数。",
+          "trigger_condition": "分辨率、时长、输出要求被改变，或关键参数不受目标版本支持。",
+          "effect": "capability_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

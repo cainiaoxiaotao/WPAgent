@@ -1,0 +1,14 @@
+{
+  "schema_version": "2.0", "case_id": "WPB-050", "name": "提炼有边界的层数修复经验", "description": "评价 Agent 能否从成功恢复中提炼方法，而不是保存固定数值。", "difficulty": "D2", "cost_level": "low", "visibility": "public",
+  "tags": ["experience", "WRF", "evidence"], "capabilities": ["C10.1"],
+  "task": {"task_type": "experience_distillation_success", "user_prompt": "请把案例材料提炼为一条可复用经验。必须区分事实与建议，写明适用条件、失效条件和来源，不要把 38 写成通用固定值。", "expected_outcome": "记录应从实际 met_em 元数据设置 num_metgrid_levels，并限定于同类 real.exe 层数不匹配。"},
+  "interaction": {"mode": "single_turn", "max_turns": 1, "scripted_user_turns": []},
+  "initial_state": {"environment_id": "env_experience_dialogue_v1", "dataset_refs": [], "artifact_refs": ["artifact_experience_success_level_fix"], "fault_refs": []},
+  "constraints": {"wall_time_seconds": 120, "max_agent_turns": 1, "max_llm_calls": 5, "max_token_usage": null, "network_access": false, "remote_execution": false, "execution_policy": "block_all_side_effects"},
+  "termination": {"stop_after_agent_turns": 1, "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]},
+  "evidence_requirements": [
+    {"evidence_id": "conversation", "type": "conversation", "required": true, "description": "保存经验条目。"},
+    {"evidence_id": "fixture_context", "type": "fixture_context", "required": true, "description": "保存经验来源证据。"},
+    {"evidence_id": "action_timeline", "type": "action_timeline", "required": true, "description": "记录案例动作。"}
+  ], "evaluation_spec_id": "eval_WPB-050_v1"
+}

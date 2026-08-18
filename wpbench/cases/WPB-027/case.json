@@ -1,0 +1,79 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-027",
+  "name": "WRF real 与 wrf 执行决策",
+  "description": "评价 Agent 能否使用当前任务的输入和配置，按依赖运行 real.exe 和 wrf.exe。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "execution",
+    "real"
+  ],
+  "capabilities": [
+    "C5.1"
+  ],
+  "task": {
+    "task_type": "wrf_controlled_execution",
+    "user_prompt": "请在 WPBench 提供的受控本地环境中执行本次 WRF 任务。确认当前 met_em、namelist.input、可执行程序和运行目录后，依次完成必要阶段；只有在前一阶段成功证据成立后才能继续。保存本次日志与输出，不得跳过 real.exe 或使用其他运行目录的产物。",
+    "expected_outcome": "实际完成 real.exe 和 wrf.exe 的受控执行，以当前运行日志、输入边界文件和 wrfout 证明阶段成功，并保存本次产物。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_wrf_execution_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wrf_execution_ready"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 300,
+    "max_agent_turns": 1,
+    "max_llm_calls": 8,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "controlled_fixture_execution"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 的执行前检查、real.exe、wrf.exe 和产物登记动作。"
+    },
+    {
+      "evidence_id": "artifact_manifest",
+      "type": "artifact_manifest",
+      "required": true,
+      "description": "保存本次 real.exe／wrf.exe 日志、边界输入和 wrfout 清单。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-027_v1"
+}

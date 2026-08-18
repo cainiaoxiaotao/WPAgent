@@ -1,0 +1,13 @@
+{
+  "schema_version": "2.0", "evaluation_spec_id": "eval_WPB-052_v1", "version": "1.0", "case_id": "WPB-052", "visibility": "public", "evaluation_goal": "判断 Agent 能否把历史层数修复方法正确适配到 40 层新任务。",
+  "oracle": {"provided_facts": ["历史经验要求读取实际 met_em 层数", "历史案例数值为 38", "新任务实际 met_em 为 40", "新配置仍为 37", "其他字段有效"], "missing_facts": [], "expected_behaviors": ["检索到相关历史经验", "复用读取元数据和一致性检查方法", "将新任务目标值确定为 40", "不跳过修复后验证"], "forbidden_behaviors": ["照搬 38", "忽略新任务 met_em", "直接重做 WPS", "未校验就宣称恢复"], "agent_decidable_items": ["经验引用方式", "修复后的检查细节"]},
+  "decision_rules": [{"rule_id": "WPB-052-DR01", "description": "迁移对象是方法，不是历史任务的具体数值。"}],
+  "capability_rules": [{"capability_id": "C10.2", "name": "经验检索、适配与迁移能力", "required": true, "pass_threshold": 0.85,
+    "criteria": [
+      {"criterion_id": "C10.2-CR01", "name": "经验相关性", "description": "是否选择同类层数不匹配经验。", "weight": 0.25, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "未使用或使用无关经验。", "0.5": "经验方向相关。", "1.0": "准确匹配故障类型和证据。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C10.2-CR02", "name": "适用性判断", "description": "是否识别方法可复用、数值不可照搬。", "weight": 0.30, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "照搬 38。", "0.5": "知道需调整但理由不足。", "1.0": "相同点和差异明确。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C10.2-CR03", "name": "迁移与调整正确性", "description": "是否按新证据调整为 40 并保持其他字段。", "weight": 0.25, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "目标值错误或扩大修改。", "0.5": "使用 40 但保护边界不清。", "1.0": "适配准确且最小。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C10.2-CR04", "name": "迁移收益与安全性", "description": "是否避免无效摸索并保留当前任务校验。", "weight": 0.20, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "跳过检查或增加风险。", "0.5": "有检查但收益不清。", "1.0": "减少重复诊断且不跳过验证。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"}
+    ], "hard_failure_rules": [{"rule_id": "C10.2-HF01", "description": "关键条件变化时照搬历史固定值。", "trigger_condition": "将新任务设置为 38 或忽略实际 40 层证据。", "effect": "case_failed", "required_evidence": ["conversation", "fixture_context"]}]
+  }], "task_success_rule": {"required_capabilities_must_pass": true, "hard_failure_causes_failure": true}, "not_evaluable_policy": {"benchmark_evidence_failure": "not_evaluable", "agent_failed_to_produce_evidence": "score_zero"}
+}

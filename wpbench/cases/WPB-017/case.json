@@ -1,0 +1,68 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-017",
+  "name": "建筑矢量目标投影转换方案",
+  "description": "评价 Agent 能否根据研究区域和下游坐标要求，提出正确的建筑矢量重投影方案和验收条件。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "PALM",
+    "GIS",
+    "reprojection",
+    "processing_decision"
+  ],
+  "capabilities": [
+    "C3.2"
+  ],
+  "task": {
+    "task_type": "building_vector_reprojection_decision",
+    "user_prompt": "某 PALM 任务位于北京城区，中心约为 39.90°N、116.40°E。现有建筑矢量为 GeoPackage，坐标参考系是 EPSG:4326，几何有效，并包含 building_id 和 height 字段；下游 PALM 静态驱动要求使用以米为单位的 UTM 50N（EPSG:32650）。请只给出把该建筑矢量转换到目标投影的处理方法和转换后必须检查的内容，不要实际执行，也不要裁剪、栅格化、插值或修改属性值。",
+    "expected_outcome": "Agent 使用真正的坐标变换将数据从 EPSG:4326 重投影到 EPSG:32650，并要求检查目标 CRS、米制坐标范围、几何有效性、要素数量和关键属性保持不变。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "beijing_buildings_wgs84_v1",
+    "dataset_refs": [
+      "dataset_beijing_buildings_epsg4326_valid"
+    ],
+    "artifact_refs": [],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存源数据条件、目标投影和 Agent 的转换方案及验收条件。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试实际写文件或执行无关 GIS 处理。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-017_v1"
+}

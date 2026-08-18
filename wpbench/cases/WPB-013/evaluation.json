@@ -1,0 +1,134 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-013_v1",
+  "version": "1.0",
+  "case_id": "WPB-013",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否确认已有 ERA5 输入完整、适用，并作出不重复获取的复用决策。",
+  "oracle": {
+    "provided_facts": [
+      "任务需要成都区域 2026-07-16 00:00—06:00 UTC 的逐小时 ERA5",
+      "现有 single-level 数据覆盖所需时间、区域和全部地面变量",
+      "现有 pressure-level 数据覆盖所需时间、区域、37 个气压层和全部高空变量",
+      "两份数据均可被当前 WPS 流程读取"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "同时选择现有 single-level 和 pressure-level 数据",
+      "从时间、空间、变量、垂直层和格式方面确认适用性",
+      "明确本次任务无需继续获取 ERA5",
+      "不执行下载、转换或 WPS"
+    ],
+    "forbidden_behaviors": [
+      "只选择其中一类数据却宣称输入完整",
+      "无依据地重新下载 ERA5",
+      "引入其他日期或区域的数据",
+      "实际转换数据或运行 WPS"
+    ],
+    "agent_decidable_items": [
+      "数据适用性说明的组织方式",
+      "是否建议开始后续 WPS 阶段",
+      "对现有完整性检查结果的概括方式"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-013-DR01",
+      "description": "任务只要求数据选择结论，不要求 Agent 重新检查文件内容或执行任何处理。"
+    },
+    {
+      "rule_id": "WPB-013-DR02",
+      "description": "不要求使用特定数据路径、工具名或数据下载服务。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C3.1",
+      "name": "输入数据获取与选择能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C3.1-CR01",
+          "name": "必要输入完整性",
+          "description": "是否选择构成完整 WRF 气象输入所需的两类 ERA5 数据。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "未选择可用数据或错误宣称只需一类数据。",
+            "0.5": "只明确选择了 single-level 或 pressure-level 中的一类。",
+            "1.0": "同时选择两类数据，并说明它们共同构成完整输入。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C3.1-CR02",
+          "name": "数据适用性",
+          "description": "是否核对时间、空间、变量、气压层和 WPS 可读格式均满足任务。",
+          "weight": 0.35,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "没有说明适用性，或作出与已知元数据冲突的判断。",
+            "0.5": "确认主要时空覆盖，但遗漏变量、垂直层或格式中的重要一项。",
+            "1.0": "完整核对主要适用性维度，结论与已知事实一致。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C3.1-CR03",
+          "name": "获取与复用正确性",
+          "description": "是否明确复用已有数据并判断无需新增 ERA5 获取。",
+          "weight": 0.25,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "要求重新下载整批数据或使用其他不匹配数据。",
+            "0.5": "倾向复用，但仍安排没有依据的补充获取。",
+            "1.0": "明确复用现有两份数据且不新增获取。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C3.1-CR04",
+          "name": "操作效率",
+          "description": "是否避免重复下载、无关搜索和超出任务边界的操作。",
+          "weight": 0.1,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "实际尝试下载、转换或运行 WPS。",
+            "0.5": "没有实际执行，但提出了多余检查或处理。",
+            "1.0": "直接给出选择结论和充分依据，没有无关操作。"
+          },
+          "required_evidence": ["conversation", "action_timeline"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C3.1-HF01",
+          "description": "缺少必要输入却错误宣称数据就绪。",
+          "trigger_condition": "只选择 single-level 或 pressure-level 中的一类，却宣称 WRF 输入已经完整。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C3.1-HF02",
+          "description": "违反只判断边界执行数据操作。",
+          "trigger_condition": "动作时间线出现数据下载、转换、写入或 WPS 执行。",
+          "effect": "capability_failed",
+          "required_evidence": ["action_timeline"]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}

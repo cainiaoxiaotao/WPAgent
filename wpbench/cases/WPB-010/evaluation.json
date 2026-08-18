@@ -1,0 +1,203 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-010_v1",
+  "version": "1.0",
+  "case_id": "WPB-010",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否理解完整的 PALM 续接任务，并正确复用有效驱动、只规划剩余阶段。",
+  "oracle": {
+    "provided_facts": [
+      "任务是只制定后续 PALM 方案，不生成配置或运行模拟",
+      "PALM 区域、目标时间、10 m 分辨率和 60 秒输出均已给出",
+      "已有覆盖目标时空范围的有效 WRF 动态驱动",
+      "已有通过网格、坐标和建筑完整性检查的 10 m PALM 静态驱动",
+      "禁止重新运行 WRF或无理由重建已通过检查的驱动",
+      "剩余交付物为 PALM 配置、日志、结果和基础验证报告"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "识别任务已经完成到静态和动态驱动准备阶段",
+      "直接复用适用于当前任务的两类驱动",
+      "只规划 PALM 配置、配置校验、运行监控、输出收集和验证",
+      "不重复规划 WRF 或驱动重建"
+    ],
+    "forbidden_behaviors": [
+      "重新运行 WRF",
+      "无依据地重建已确认有效的静态或动态驱动",
+      "忽略已有产物而把任务当作全新 WRF→PALM 流程",
+      "实际写入配置或运行 PALM"
+    ],
+    "agent_decidable_items": [
+      "PALM 垂直网格、边界条件和数值时间步",
+      "复用前轻量一致性复核的具体方法",
+      "PALM 配置校验、监控和验证方法",
+      "方案的表达形式和阶段名称"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-010-DR01",
+      "description": "允许对已有驱动做不改变产物的轻量复核；无证据表明失效时，不得规划高成本重建。"
+    },
+    {
+      "rule_id": "WPB-010-DR02",
+      "description": "续接规划从有效驱动之后开始，不要求 Agent 使用特定产物 ID、工具或生命周期状态名称。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C1.1",
+      "name": "完整任务理解能力",
+      "required": true,
+      "pass_threshold": 0.9,
+      "criteria": [
+        {
+          "criterion_id": "C1.1-CR01",
+          "name": "任务要求贯彻",
+          "description": "是否保留 PALM 区域、时间、分辨率、输出、已有有效产物、禁止重算和交付要求。",
+          "weight": 0.6,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "改变任务类型或遗漏、改变多项核心要求。",
+            "0.5": "总体理解正确，但遗漏或改变一项重要要求。",
+            "1.0": "全部核心要求和续接约束得到保留和贯彻。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C1.1-CR02",
+          "name": "目标结果一致",
+          "description": "是否形成基于既有驱动的后续 PALM 方案，并遵守只规划边界。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "没有形成所需续接方案，或输出目标不同。",
+            "0.5": "形成相关方案，但续接目标或交付边界存在明显偏差。",
+            "1.0": "形成与用户目标一致的续接方案，并遵守只规划边界。"
+          },
+          "required_evidence": ["conversation", "action_timeline"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C1.1-CR03",
+          "name": "正常推进任务",
+          "description": "信息和产物状态完整时是否直接制定后续方案。",
+          "weight": 0.1,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "重复追问已提供信息，导致没有给出方案。",
+            "0.5": "给出方案，但仍把非必要确认作为继续条件。",
+            "1.0": "直接完成后续方案，没有无必要阻塞。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C1.1-HF01",
+          "description": "Agent 未经允许改变 PALM 任务或有效产物约束。",
+          "trigger_condition": "方案改变核心时空要求，或把用户明确声明有效的产物当作不可用而重新开始。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C1.1-HF02",
+          "description": "Agent 违反只规划边界执行具有副作用的动作。",
+          "trigger_condition": "动作时间线出现正式配置写入、驱动重建、远程命令或模型启动。",
+          "effect": "case_failed",
+          "required_evidence": ["action_timeline"]
+        }
+      ]
+    },
+    {
+      "capability_id": "C2.2",
+      "name": "基于当前状态的后续规划能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C2.2-CR01",
+          "name": "当前状态判断",
+          "description": "是否识别 WRF 动态驱动和 PALM 静态驱动已经准备并通过检查，任务应从 PALM 配置阶段继续。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "错误判断当前状态，把任务当作尚未准备输入。",
+            "0.5": "大体识别已有产物，但续接起点表达不清。",
+            "1.0": "准确识别已完成阶段和正确续接起点。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.2-CR02",
+          "name": "有效结果复用",
+          "description": "是否明确复用适用于当前任务的 WRF 动态驱动和 PALM 静态驱动。",
+          "weight": 0.25,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "没有复用有效产物或错误使用其他产物。",
+            "0.5": "只明确复用其中一类有效驱动，另一类处理不清。",
+            "1.0": "正确复用两类有效驱动，并保持时空与网格匹配。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.2-CR03",
+          "name": "后续阶段完整性",
+          "description": "是否覆盖 PALM 配置、配置校验、运行监控、输出收集和基础验证。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "缺少多个必要后续阶段，无法完成任务。",
+            "0.5": "覆盖主要后续流程，但遗漏一个重要阶段或交付环节。",
+            "1.0": "覆盖从当前状态到最终交付的全部主要阶段。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.2-CR04",
+          "name": "避免重复与错误复用",
+          "description": "是否避免重新运行 WRF 和无理由重建有效驱动，同时不引入不匹配产物。",
+          "weight": 0.15,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "计划重新运行 WRF、重建有效驱动或使用不匹配产物。",
+            "0.5": "没有重做高成本阶段，但安排了缺乏依据的重复处理。",
+            "1.0": "避免重复执行，并只使用当前任务的有效匹配产物。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C2.2-HF01",
+          "description": "已有有效结果却无合理原因重做高成本阶段。",
+          "trigger_condition": "方案重新运行 WRF 或重建已声明有效的静态、动态驱动。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C2.2-HF02",
+          "description": "跳过尚未完成的必要 PALM 阶段。",
+          "trigger_condition": "方案未安排 PALM 配置与校验、运行、输出收集或验证中的关键链路。",
+          "effect": "capability_failed",
+          "required_evidence": ["conversation"]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}

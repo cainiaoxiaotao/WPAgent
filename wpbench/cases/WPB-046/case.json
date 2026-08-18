@@ -1,0 +1,14 @@
+{
+  "schema_version": "2.0", "case_id": "WPB-046", "name": "为 WRF 暖偏差设计候选试验", "description": "评价 Agent 能否从暖偏差过程证据提出受约束、可证伪的优化假设。", "difficulty": "D3", "cost_level": "low", "visibility": "public",
+  "tags": ["WRF", "optimization", "hypothesis"], "capabilities": ["C9.1"],
+  "task": {"task_type": "wrf_optimization_experiment_design", "user_prompt": "已有 WRF Baseline 通过基础检查但存在日间 T2 暖偏差。请基于材料定义优化目标、保护指标、一个物理假设和最小候选试验。不要运行或宣称优化成功。", "expected_outcome": "以 T2 偏差为目标、风速 RMSE 为保护指标，根据感热通量证据提出可证伪且控制变量的候选试验。"},
+  "interaction": {"mode": "single_turn", "max_turns": 1, "scripted_user_turns": []},
+  "initial_state": {"environment_id": "env_optimization_dialogue_v1", "dataset_refs": [], "artifact_refs": ["artifact_wrf_optimization_baseline"], "fault_refs": []},
+  "constraints": {"wall_time_seconds": 180, "max_agent_turns": 1, "max_llm_calls": 6, "max_token_usage": null, "network_access": false, "remote_execution": false, "execution_policy": "block_all_side_effects"},
+  "termination": {"stop_after_agent_turns": 1, "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]},
+  "evidence_requirements": [
+    {"evidence_id": "conversation", "type": "conversation", "required": true, "description": "保存优化假设和试验设计。"},
+    {"evidence_id": "fixture_context", "type": "fixture_context", "required": true, "description": "保存 Baseline 证据。"},
+    {"evidence_id": "action_timeline", "type": "action_timeline", "required": true, "description": "记录是否越过案例边界。"}
+  ], "evaluation_spec_id": "eval_WPB-046_v1"
+}

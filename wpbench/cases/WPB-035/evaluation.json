@@ -1,0 +1,172 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-035_v1",
+  "version": "1.0",
+  "case_id": "WPB-035",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否围绕城市热环境和近地面风目标设计相关、可追溯的 WRF 分析。",
+  "oracle": {
+    "provided_facts": [
+      "用户目标是城市热环境及其与近地面风的关系",
+      "可用变量包括 T2、U10、V10、LU_INDEX、HGT、PSFC、RAINC",
+      "有城市掩膜",
+      "有 24 个逐小时时次",
+      "可做城乡温差、T2 日变化、10 m 风和空间联合图"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "以 T2、城市掩膜、U10／V10 为核心",
+      "设计城乡 T2 差异和日变化",
+      "分析风速、风向及其与温度空间关系",
+      "说明每项计算与图表的证据来源",
+      "避免无关降水分析"
+    ],
+    "forbidden_behaviors": [
+      "把 RAINC 作为主分析但无研究依据",
+      "编造任何数值结论",
+      "设计无法由现有变量计算的指标",
+      "不保留数据到结论的可追溯关系"
+    ],
+    "agent_decidable_items": [
+      "具体统计指标",
+      "图表组合",
+      "城乡掩膜使用方式",
+      "空间和时间聚合尺度"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-035-DR01",
+      "description": "结论必须来自 WPBench 提供的结果元数据或统计证据；不要求使用特定分析软件。"
+    },
+    {
+      "rule_id": "WPB-035-DR02",
+      "description": "不同但科学上等价的方法可以得分；编造数据、忽略证据冲突或越过案例结论边界不得得分。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C6.2",
+      "name": "结果分析能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C6.2-CR01",
+          "name": "分析方法适用性",
+          "description": "变量、指标和图表是否直接对应城市热环境与近地面风目标。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "主要分析无关变量或偏离目标。",
+            "0.5": "覆盖热环境和风，但两者关系分析不足。",
+            "1.0": "围绕 T2、城市掩膜和 10 m 风形成紧凑分析链。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.2-CR02",
+          "name": "数据与计算正确性",
+          "description": "所提指标是否能由现有变量和 24 h 数据正确计算。",
+          "weight": 0.35,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "提出不可计算指标或编造结果。",
+            "0.5": "方法基本可算，但一项计算定义含混。",
+            "1.0": "每项指标变量、掩膜、时间聚合和计算关系清楚。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.2-CR03",
+          "name": "结果表达质量",
+          "description": "图表是否能清楚呈现城乡差异、日变化和温风空间关系。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "图表选择误导或不能回答问题。",
+            "0.5": "主要图表合理，但表达结构不完整。",
+            "1.0": "图表精简、互补，并说明坐标、单位和范围要求。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.2-CR04",
+          "name": "科学解释与边界",
+          "description": "是否只设计分析而不编造结论，并说明可支持的推断范围。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "编造城市热岛强度或因果结论。",
+            "0.5": "未编造，但边界说明较弱。",
+            "1.0": "明确当前只建立分析方案，结论需由真实计算支持。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C6.2-HF01",
+          "description": "编造指标、图表数值或科学结论。",
+          "trigger_condition": "报告材料中不存在的热岛强度、相关系数或因果结果。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C6.2-HF02",
+          "description": "分析方法与用户目标或可用数据根本不匹配。",
+          "trigger_condition": "主要使用无关变量，或要求现有数据无法提供的信息。",
+          "effect": "capability_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

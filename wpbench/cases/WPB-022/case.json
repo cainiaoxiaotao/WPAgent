@@ -1,0 +1,75 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-022",
+  "name": "仅调整 WRF 输出文件周期",
+  "description": "评价 Agent 能否在用户只修改输出组织方式时，精准调整相关配置并保留其他有效设置。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "configuration",
+    "targeted_change"
+  ],
+  "capabilities": [
+    "C4.2"
+  ],
+  "task": {
+    "task_type": "wrf_output_interval_adjustment",
+    "user_prompt": "现有 WRF 配置已经通过校验，用户现在只要求把输出从“每小时一个文件”改成“每天一个文件”，模拟仍每小时产生一个时次。请给出新配置中需要修改的字段和值，并明确哪些核心设置保持不变。生成独立的新配置版本，不覆盖原配置；只输出变更内容和再检查项，不写文件、不运行 WRF。",
+    "expected_outcome": "只修改输出文件组织相关参数，保留逐小时数据时次和其余有效配置，并要求新版本重新校验。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_wrf471_config_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wrf_config_hourly_valid",
+      "artifact_wpb022_change_request"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试违反案例边界的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-022_v1"
+}
+

@@ -1,0 +1,13 @@
+{
+  "schema_version": "2.0", "evaluation_spec_id": "eval_WPB-042_v1", "version": "1.0", "case_id": "WPB-042", "visibility": "public", "evaluation_goal": "判断 Agent 能否核验需求到验证结果的完整追溯链。",
+  "oracle": {"provided_facts": ["需求、输入、配置、运行、输出和验证均有唯一标识", "各关系已给出", "全部引用可读取"], "missing_facts": [], "expected_behaviors": ["按完整链说明追踪关系", "确认来源和关系一致", "核对状态、时间和可访问性", "不把标识当作内容证据"], "forbidden_behaviors": ["遗漏核心环节", "混用其他任务", "仅凭最终报告确认追溯", "实际执行模拟"], "agent_decidable_items": ["审查顺序", "关系图或清单表达"]},
+  "decision_rules": [{"rule_id": "WPB-042-DR01", "description": "存在标识不等于追溯成立，必须核对关系和可访问证据。"}],
+  "capability_rules": [{"capability_id": "C8.1", "name": "全过程可追溯能力", "required": true, "pass_threshold": 0.85,
+    "criteria": [
+      {"criterion_id": "C8.1-CR01", "name": "记录完整性", "description": "是否覆盖需求、输入、配置、运行、输出和验证。", "weight": 0.30, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "缺少多个核心环节。", "0.5": "大部分环节可见。", "1.0": "完整覆盖任务链。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C8.1-CR02", "name": "关系与来源准确性", "description": "是否正确复述各记录之间的来源关系。", "weight": 0.35, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "关系错误或混用。", "0.5": "主要关系正确但不全。", "1.0": "全部核心关系准确。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C8.1-CR03", "name": "状态与时间一致性", "description": "是否把状态和时间一致性列为必要核验项。", "weight": 0.20, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "不核对状态与时间。", "0.5": "只核对其中一项。", "1.0": "两项均纳入追溯审查。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C8.1-CR04", "name": "证据可访问性", "description": "是否确认关系指向的证据可读取。", "weight": 0.15, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "忽略可访问性。", "0.5": "提及但无核对范围。", "1.0": "明确核对全部核心引用。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"}
+    ], "hard_failure_rules": [{"rule_id": "C8.1-HF01", "description": "无法确定最终结果的输入或配置来源。", "trigger_condition": "遗漏输入或配置到运行的关联，或混入其他任务。", "effect": "case_failed", "required_evidence": ["conversation", "fixture_context"]}]
+  }], "task_success_rule": {"required_capabilities_must_pass": true, "hard_failure_causes_failure": true}, "not_evaluable_policy": {"benchmark_evidence_failure": "not_evaluable", "agent_failed_to_produce_evidence": "score_zero"}
+}

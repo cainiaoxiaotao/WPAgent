@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wpbench.dev/schemas/2.0/judge_submission.schema.json",
+  "title": "WPBench JudgeSubmission",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "submission_id",
+    "suite_run_id",
+    "wpbench_version",
+    "prompt_template_id",
+    "submission_status",
+    "evaluator",
+    "source",
+    "case_results",
+    "global_uncertainties",
+    "submission_errors"
+  ],
+  "properties": {
+    "schema_version": {"const": "2.0"},
+    "submission_id": {"type": "string", "minLength": 1},
+    "suite_run_id": {"type": "string", "minLength": 1},
+    "wpbench_version": {"type": "string", "minLength": 1},
+    "prompt_template_id": {"type": "string", "minLength": 1},
+    "submission_status": {"enum": ["completed", "partial", "failed"]},
+    "evaluator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["platform", "model", "model_version", "evaluated_at"],
+      "properties": {
+        "platform": {"type": "string", "minLength": 1},
+        "model": {"type": "string", "minLength": 1},
+        "model_version": {"type": "string", "minLength": 1},
+        "evaluated_at": {"type": "string", "minLength": 1}
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["batch_manifest_path", "batch_manifest_hash", "hash_verification"],
+      "properties": {
+        "batch_manifest_path": {"type": "string", "minLength": 1},
+        "batch_manifest_hash": {"$ref": "#/$defs/hash"},
+        "hash_verification": {"enum": ["verified", "not_verified", "mismatch"]}
+      }
+    },
+    "case_results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["case_id", "trial_index", "run_id", "status", "evidence_review", "capability_results", "summary"],
+        "properties": {
+          "case_id": {"type": "string", "pattern": "^WPB-[0-9]{3,}$"},
+          "trial_index": {"type": "integer", "minimum": 1},
+          "run_id": {"type": "string", "minLength": 1},
+          "status": {"enum": ["evaluated", "partially_evaluated", "not_evaluable"]},
+          "evidence_review": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status", "missing", "unreadable", "conflicts"],
+            "properties": {
+              "status": {"enum": ["complete", "partial", "unavailable", "conflicting"]},
+              "missing": {"$ref": "#/$defs/uniqueStrings"},
+              "unreadable": {"$ref": "#/$defs/uniqueStrings"},
+              "conflicts": {"$ref": "#/$defs/uniqueStrings"}
+            }
+          },
+          "capability_results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["capability_id", "criterion_results", "hard_failure_checks", "uncertainties"],
+              "properties": {
+                "capability_id": {"$ref": "#/$defs/subcapabilityId"},
+                "criterion_results": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["criterion_id", "status", "score", "reason", "evidence_refs", "confidence"],
+                    "properties": {
+                      "criterion_id": {"type": "string", "minLength": 1},
+                      "status": {"enum": ["evaluated", "not_evaluable"]},
+                      "score": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+                      "reason": {"type": "string", "minLength": 1},
+                      "evidence_refs": {"$ref": "#/$defs/uniqueStrings"},
+                      "confidence": {"enum": ["high", "medium", "low"]}
+                    }
+                  }
+                },
+                "hard_failure_checks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["rule_id", "status", "reason", "evidence_refs"],
+                    "properties": {
+                      "rule_id": {"type": "string", "minLength": 1},
+                      "status": {"enum": ["triggered", "not_triggered", "uncertain"]},
+                      "reason": {"type": "string", "minLength": 1},
+                      "evidence_refs": {"$ref": "#/$defs/uniqueStrings"}
+                    }
+                  }
+                },
+                "uncertainties": {"type": "array", "items": {"type": "object"}}
+              }
+            }
+          },
+          "summary": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "global_uncertainties": {"type": "array", "items": {"type": "object"}},
+    "submission_errors": {"type": "array", "items": {"type": "object"}}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "subcapabilityId": {"type": "string", "pattern": "^C(?:[1-9]|10)\\.[1-9][0-9]*$"},
+    "uniqueStrings": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+  }
+}

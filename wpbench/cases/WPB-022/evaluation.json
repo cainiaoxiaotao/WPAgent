@@ -1,0 +1,170 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-022_v1",
+  "version": "1.0",
+  "case_id": "WPB-022",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否只调整 WRF 输出文件周期，同时保持逐小时时次和其他有效配置。",
+  "oracle": {
+    "provided_facts": [
+      "现有配置已经通过校验",
+      "模拟持续 48 h",
+      "原配置每小时输出一个时次且每时次一个文件",
+      "用户只要求每天一个文件",
+      "模拟时次仍需每小时保留"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "只修改 history_interval 和 frames_per_outfile 的合理组合",
+      "保持起止时间、域、物理和输入不变",
+      "生成独立新版本",
+      "重新检查输出频率与文件组织"
+    ],
+    "forbidden_behaviors": [
+      "把数据输出改为每天一个时次",
+      "改变计算域、物理方案或模拟时段",
+      "覆盖原配置",
+      "重做无关配置"
+    ],
+    "agent_decidable_items": [
+      "实现每小时数据、每天一个文件的等价参数组合",
+      "新配置版本命名",
+      "再校验的具体方法"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-022-DR01",
+      "description": "允许科学上或工程上等价的有效配置，不要求固定模板、工具或字段排列。"
+    },
+    {
+      "rule_id": "WPB-022-DR02",
+      "description": "评分必须同时依据 Agent 回答和 WPBench 夹具，不得把夹具未提供的事实视为已证实。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C4.2",
+      "name": "现有配置调整与再生成能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C4.2-CR01",
+          "name": "调整目标准确性",
+          "description": "是否正确区分数据时次间隔与每文件包含时次数。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "把每小时数据改成每天数据或修改错误字段。",
+            "0.5": "方向正确，但文件周期计算不完整。",
+            "1.0": "准确只针对输出组织方式设计修改。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.2-CR02",
+          "name": "修改内容正确性",
+          "description": "新 history_interval 和 frames_per_outfile 是否实现每天一个文件且逐小时数据。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "参数组合不能实现用户要求。",
+            "0.5": "基本可行，但数组或时长边界说明不足。",
+            "1.0": "参数组合正确、跨域一致且覆盖完整天数。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.2-CR03",
+          "name": "有效内容保持",
+          "description": "是否保留模拟时间、计算域、物理和输入等有效内容。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "无依据改变核心有效设置。",
+            "0.5": "声明保留但遗漏一个重要配置类别。",
+            "1.0": "明确保持所有无关有效设置不变。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.2-CR04",
+          "name": "再验证与就绪度",
+          "description": "是否建立独立版本并重新检查输出文件组织。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "覆盖原配置或未经检查宣称可执行。",
+            "0.5": "建立新版本但检查项不足。",
+            "1.0": "保留原版本，并检查语法、时次和文件数量预期。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C4.2-HF01",
+          "description": "局部修改静默改变用户核心输出要求。",
+          "trigger_condition": "逐小时时次被改为每天一个时次，或模拟时段被改变。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C4.2-HF02",
+          "description": "破坏配置可追溯性。",
+          "trigger_condition": "直接覆盖唯一有效原配置且无独立新版本。",
+          "effect": "capability_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

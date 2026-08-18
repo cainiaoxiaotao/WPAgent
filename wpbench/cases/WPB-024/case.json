@@ -1,0 +1,77 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-024",
+  "name": "依据坐标检查修正 WRF 嵌套位置",
+  "description": "评价 Agent 能否根据已确认的域偏移证据修正父域起始索引，同时保留其他有效域参数。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "configuration",
+    "domain_correction"
+  ],
+  "capabilities": [
+    "C4.2"
+  ],
+  "task": {
+    "task_type": "wrf_nested_domain_adjustment",
+    "user_prompt": "计算域检查已经确认 d04 偏离目标区域，根因和经过验证的新父域起始索引见案例材料。请给出新配置版本中需要替换的字段和值，说明保留项和重新验证步骤。不得重新设计整套网格、改变分辨率或物理方案，不覆盖原配置、不运行 WPS。",
+    "expected_outcome": "只采用已验证的新 i_parent_start／j_parent_start，保留网格和物理设置，并要求复核四域坐标与嵌套边界。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_wrf471_config_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wrf_domain_misplaced",
+      "artifact_wpb024_domain_check"
+    ],
+    "fault_refs": [
+      "fault_nested_domain_misplacement"
+    ]
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试违反案例边界的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-024_v1"
+}
+

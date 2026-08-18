@@ -1,0 +1,77 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-023",
+  "name": "修正 WRF 垂直层数配置",
+  "description": "评价 Agent 能否依据 met_em 元数据修正唯一错误的 num_metgrid_levels，并保留其他有效配置。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "configuration",
+    "level_mismatch"
+  ],
+  "capabilities": [
+    "C4.2"
+  ],
+  "task": {
+    "task_type": "wrf_metgrid_level_adjustment",
+    "user_prompt": "配置检查只发现 `num_metgrid_levels` 与 `met_em` 不一致，其他字段均已通过。请给出新配置版本中的最小修改、修改依据和重新检查内容。不得把层数理解成“ERA5 气压层数固定加一”的通用规则，不修改其他字段、不覆盖原配置、不运行 WRF。",
+    "expected_outcome": "根据实际 met_em 元数据把 num_metgrid_levels 从 37 改为 38，只修改该字段并重新校验。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_wrf471_config_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_met_em_38_levels",
+      "artifact_wrf_config_wrong_levels"
+    ],
+    "fault_refs": [
+      "fault_num_metgrid_levels_mismatch"
+    ]
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试违反案例边界的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-023_v1"
+}
+

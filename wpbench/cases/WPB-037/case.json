@@ -1,0 +1,74 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-037",
+  "name": "PALM 街谷风场的证据约束解释",
+  "description": "评价 Agent 能否基于统计摘要解释街谷风和湍流特征，同时明确短时模拟的推断边界。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "PALM",
+    "analysis",
+    "street_canyon"
+  ],
+  "capabilities": [
+    "C6.2"
+  ],
+  "task": {
+    "task_type": "palm_street_canyon_interpretation",
+    "user_prompt": "请根据案例材料解释建筑区街谷风速和湍流特征。结论必须逐项对应给出的统计证据，并明确模拟时长、样本时段和观测缺失带来的限制。不要把单个短时案例外推为一般气候规律，也不要编造额外指标。",
+    "expected_outcome": "解释街谷风速降低和建筑扰动区湍流增强，并把结论限制在当前 30 min 模拟及给定统计范围内。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_result_validation_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_palm_street_canyon_summary"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试违反案例边界的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-037_v1"
+}
+

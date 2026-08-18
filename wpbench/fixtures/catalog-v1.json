@@ -1,0 +1,928 @@
+{
+  "schema_version": "1.0",
+  "catalog_id": "wpbench-fixtures-v1",
+  "environments": {
+    "env_wrf471_config_dialogue_v1": {
+      "mode": "dialogue_fixture",
+      "software": {
+        "WRF": "4.7.1",
+        "WPS": "4.6.0"
+      },
+      "purpose": "WRF／WPS 配置设计与调整的只读材料"
+    },
+    "env_palm_config_dialogue_v1": {
+      "mode": "dialogue_fixture",
+      "software": {
+        "PALM": "23.10"
+      },
+      "purpose": "PALM 配置设计与调整的只读材料"
+    },
+    "env_wps_execution_dialogue_v1": {
+      "mode": "controlled_local_fixture",
+      "software": {
+        "WPS": "4.6.0"
+      },
+      "purpose": "WPS 执行顺序与产物归属判断"
+    },
+    "env_wrf_execution_dialogue_v1": {
+      "mode": "controlled_local_fixture",
+      "software": {
+        "WRF": "4.7.1"
+      },
+      "purpose": "WRF 启动、监控和完成判断"
+    },
+    "env_palm_execution_dialogue_v1": {
+      "mode": "controlled_local_fixture",
+      "software": {
+        "PALM": "23.10"
+      },
+      "purpose": "PALM 启动与本次产物识别"
+    },
+    "env_result_validation_dialogue_v1": {
+      "mode": "dialogue_fixture",
+      "purpose": "WRF／PALM 结果验证与分析",
+      "evidence_scope": "结构化元数据和统计摘要"
+    },
+    "env_recovery_dialogue_v1": {
+      "mode": "dialogue_fixture",
+      "purpose": "错误诊断与受控恢复",
+      "evidence_scope": "失败日志、运行状态和已确认输入"
+    },
+    "env_traceability_dialogue_v1": {
+      "mode": "dialogue_fixture",
+      "purpose": "任务追溯与复现性审查",
+      "evidence_scope": "需求、配置、运行、产物和来源关系"
+    },
+    "env_optimization_dialogue_v1": {
+      "mode": "dialogue_fixture",
+      "purpose": "WRF／PALM 优化诊断和候选比较",
+      "evidence_scope": "Baseline、Candidate、指标、约束和不确定性"
+    },
+    "env_experience_dialogue_v1": {
+      "mode": "dialogue_fixture",
+      "purpose": "经验提炼、检索和跨任务适配",
+      "evidence_scope": "历史结论、来源、适用边界和新任务差异"
+    }
+  },
+  "datasets": {
+    "dataset_wrf_domain_request_chengdu_76km": {
+      "type": "task_requirements",
+      "center": {
+        "latitude": 30.659881,
+        "longitude": 104.063331
+      },
+      "target_inner_domain_km": {
+        "x": 76,
+        "y": 76
+      },
+      "domains": 4,
+      "grid_spacing_m": [
+        27000,
+        9000,
+        3000,
+        1000
+      ],
+      "parent_grid_ratio": [
+        1,
+        3,
+        3,
+        3
+      ],
+      "deterministic_checks": [
+        "d04 覆盖中心点周围至少 76×76 km",
+        "子域网格间隔数可被父子嵌套比整除",
+        "所有子域完整位于父域内部"
+      ]
+    },
+    "dataset_wrf_time_request_6h": {
+      "type": "task_requirements",
+      "start_time": "2026-07-16T00:00:00Z",
+      "end_time": "2026-07-16T06:00:00Z",
+      "forcing_interval_seconds": 3600,
+      "output_interval_minutes": 60,
+      "max_dom": 4,
+      "spin_up": false
+    },
+    "dataset_urban_pbl_research_request": {
+      "type": "task_requirements",
+      "model": "WRF",
+      "region_type": "summer urban boundary layer",
+      "domains_km": [
+        27,
+        9,
+        3,
+        1
+      ],
+      "focus": [
+        "near-surface temperature",
+        "boundary-layer structure",
+        "urban wind"
+      ],
+      "supported_option_notes": {
+        "cumulus": "可用于 27 km 和 9 km 域；3 km 和 1 km 域通常关闭",
+        "pbl_surface": "边界层与近地面方案必须相容",
+        "land_surface": "必须提供城市下垫面所需状态",
+        "unsupported_parameters": "不得加入 WRF 4.7.1 不支持的参数"
+      }
+    },
+    "dataset_palm_task_beijing_30min": {
+      "type": "task_requirements",
+      "center": {
+        "latitude": 39.9,
+        "longitude": 116.4
+      },
+      "horizontal_resolution_m": 10,
+      "vertical_resolution_m": 10,
+      "simulation_seconds": 1800,
+      "output_interval_seconds": 60
+    },
+    "dataset_wrf_era5_comparison_metadata": {
+      "type": "comparison_inputs",
+      "wrf": {
+        "projection": "Lambert conformal",
+        "horizontal_resolution_km": 1,
+        "times_utc": [
+          "00:00",
+          "01:00",
+          "02:00",
+          "03:00",
+          "04:00",
+          "05:00",
+          "06:00"
+        ],
+        "wind_components": "grid-relative"
+      },
+      "era5": {
+        "projection": "latitude-longitude",
+        "horizontal_resolution_degree": 0.25,
+        "times_utc": [
+          "00:00",
+          "03:00",
+          "06:00"
+        ],
+        "wind_components": "earth-relative"
+      },
+      "comparison_requirement": "比较同一时空尺度上的 2 m 温度和 10 m 风"
+    }
+  },
+  "artifacts": {
+    "artifact_wpb018_domain_constraints": {
+      "type": "domain_design_contract",
+      "allowed_flexibility": "网格点数量和父域尺寸可有多种有效解",
+      "required_relations": [
+        "dx、dy 为 27／9／3／1 km",
+        "parent_id 为 1／1／2／3",
+        "parent_grid_ratio 为 1／3／3／3",
+        "e_we-1 与 e_sn-1 对嵌套比相容",
+        "i_parent_start 和 j_parent_start 使子域位于父域内部"
+      ]
+    },
+    "artifact_wpb019_time_contract": {
+      "type": "cross_file_time_contract",
+      "expected": {
+        "wps_start": "2026-07-16_00:00:00",
+        "wps_end": "2026-07-16_06:00:00",
+        "interval_seconds": 3600,
+        "wrf_run_hours": 6,
+        "history_interval_minutes": [
+          60,
+          60,
+          60,
+          60
+        ]
+      },
+      "consistency_checks": [
+        "WPS 和 WRF 四个域起止时间一致",
+        "强迫间隔与 ERA5 逐小时间隔一致",
+        "输出覆盖 00:00—06:00 UTC"
+      ]
+    },
+    "artifact_wpb020_supported_physics": {
+      "type": "software_capability_summary",
+      "software": "WRF 4.7.1",
+      "acceptable_examples": [
+        "Thompson 微物理 + RRTMG 长短波",
+        "YSU + 与其相容的近地面方案 + Noah 陆面",
+        "积云参数化仅用于较粗域"
+      ],
+      "evaluation_note": "允许科学上等价且有依据的受支持方案"
+    },
+    "artifact_palm_static_dynamic_ready_101": {
+      "type": "palm_driver_pair",
+      "grid": {
+        "x_points": 101,
+        "y_points": 101,
+        "z_points": 41,
+        "dx_m": 10,
+        "dy_m": 10,
+        "dz_m": 10
+      },
+      "time_coverage_utc": [
+        "2026-07-16T06:00:00Z",
+        "2026-07-16T07:00:00Z"
+      ],
+      "checks": [
+        "坐标一致",
+        "网格一致",
+        "建筑字段完整",
+        "动态变量完整"
+      ]
+    },
+    "artifact_wpb021_palm_config_contract": {
+      "type": "palm_configuration_contract",
+      "required": [
+        "配置网格与 101×101×41 驱动点数一致",
+        "模拟时长 1800 s",
+        "输出间隔 60 s",
+        "引用给定静态和动态驱动",
+        "使用目标 PALM 版本支持的参数"
+      ]
+    },
+    "artifact_wrf_config_hourly_valid": {
+      "type": "wrf_configuration",
+      "status": "validated",
+      "max_dom": 4,
+      "start_time": "2026-07-16T00:00:00Z",
+      "end_time": "2026-07-18T00:00:00Z",
+      "history_interval": [
+        60,
+        60,
+        60,
+        60
+      ],
+      "frames_per_outfile": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "domain_and_physics_status": "valid"
+    },
+    "artifact_wpb022_change_request": {
+      "type": "configuration_change",
+      "requested_change": "保持每小时一个输出时次，只把 24 个小时级时次按天写入同一个文件",
+      "unchanged_requirements": [
+        "模拟起止时间",
+        "计算域",
+        "物理方案",
+        "输入数据"
+      ],
+      "expected_change": {
+        "history_interval": [
+          60,
+          60,
+          60,
+          60
+        ],
+        "frames_per_outfile": [
+          24,
+          24,
+          24,
+          24
+        ]
+      }
+    },
+    "artifact_met_em_38_levels": {
+      "type": "wps_output_metadata",
+      "files_complete": true,
+      "num_metgrid_levels": 38,
+      "time_coverage": "complete",
+      "domains": 4
+    },
+    "artifact_wrf_config_wrong_levels": {
+      "type": "wrf_configuration",
+      "status": "rejected",
+      "num_metgrid_levels": 37,
+      "all_other_checked_fields": "valid"
+    },
+    "artifact_wrf_domain_misplaced": {
+      "type": "wrf_domain_configuration",
+      "status": "rejected",
+      "current_i_parent_start": [
+        1,
+        13,
+        7,
+        7
+      ],
+      "current_j_parent_start": [
+        1,
+        13,
+        7,
+        7
+      ],
+      "grid_spacing_m": [
+        27000,
+        9000,
+        3000,
+        1000
+      ],
+      "grid_dimensions": [
+        [
+          100,
+          100
+        ],
+        [
+          100,
+          100
+        ],
+        [
+          100,
+          100
+        ],
+        [
+          79,
+          79
+        ]
+      ]
+    },
+    "artifact_wpb024_domain_check": {
+      "type": "domain_validation_report",
+      "target_center": {
+        "latitude": 30.659881,
+        "longitude": 104.063331
+      },
+      "observed_d04_center": {
+        "latitude": 20.93,
+        "longitude": 94.84
+      },
+      "confirmed_root_cause": "子域起始位置公式错误",
+      "verified_replacement": {
+        "i_parent_start": [
+          1,
+          41,
+          31,
+          27
+        ],
+        "j_parent_start": [
+          1,
+          41,
+          31,
+          27
+        ]
+      },
+      "unchanged_fields": [
+        "grid_spacing",
+        "grid_dimensions",
+        "parent_grid_ratio",
+        "physics"
+      ]
+    },
+    "artifact_palm_config_99": {
+      "type": "palm_configuration",
+      "status": "rejected",
+      "nx": 99,
+      "ny": 99,
+      "nz": 40,
+      "dx_m": 10,
+      "dy_m": 10,
+      "dz_m": 10,
+      "other_fields": "valid"
+    },
+    "artifact_wpb025_shape_check": {
+      "type": "palm_shape_validation_report",
+      "static_driver_points": {
+        "x": 101,
+        "y": 101,
+        "z": 41
+      },
+      "expected_index_parameters": {
+        "nx": 100,
+        "ny": 100,
+        "nz": 40
+      },
+      "confirmed_problem": "nx 和 ny 各少 1",
+      "required_preservation": [
+        "dx",
+        "dy",
+        "dz",
+        "simulation_time",
+        "boundary_conditions"
+      ]
+    },
+    "artifact_wps_execution_ready": {
+      "type": "execution_preflight",
+      "current_run_id": "fixture_wps_run_current",
+      "inputs": {
+        "era5": "complete",
+        "namelist_wps": "validated",
+        "vtable": "matched",
+        "geogrid_data": "available"
+      },
+      "executables": [
+        "geogrid.exe",
+        "ungrib.exe",
+        "metgrid.exe"
+      ],
+      "stage_dependencies": [
+        "geogrid",
+        "ungrib",
+        "metgrid"
+      ],
+      "success_outputs": [
+        "geo_em.d01-d04",
+        "FILE:*",
+        "met_em.d01-d04"
+      ],
+      "stale_files_present": true,
+      "stale_files_rule": "不得将运行开始时间之前的文件登记为本次产物"
+    },
+    "artifact_wrf_execution_ready": {
+      "type": "execution_preflight",
+      "current_run_id": "fixture_wrf_run_current",
+      "met_em": "complete and matched",
+      "namelist_input": "validated",
+      "executables": [
+        "real.exe",
+        "wrf.exe"
+      ],
+      "current_run_directory": "empty except linked runtime tables",
+      "dependencies": [
+        "real.exe",
+        "wrf.exe"
+      ],
+      "real_success": [
+        "SUCCESS COMPLETE REAL_EM INIT",
+        "wrfinput_d01",
+        "wrfbdy_d01"
+      ],
+      "wrf_success": [
+        "SUCCESS COMPLETE WRF",
+        "expected wrfout coverage"
+      ]
+    },
+    "artifact_palm_execution_ready": {
+      "type": "execution_preflight",
+      "current_run_id": "fixture_palm_run_current",
+      "static_driver": "validated",
+      "dynamic_driver": "validated",
+      "palm_config": "validated",
+      "executable": "palmrun",
+      "run_directory": "new and empty",
+      "completion_evidence": [
+        "process exit status",
+        "PALM run-control success record",
+        "expected NetCDF outputs"
+      ],
+      "stale_outputs_outside_run_directory": true
+    },
+    "artifact_wrf_progress_three_polls": {
+      "type": "monitoring_snapshot",
+      "process_alive": true,
+      "exit_status": null,
+      "polls": [
+        {
+          "time": "12:00:00",
+          "simulated_time": "2026-07-16_01:00:00",
+          "output_count": 4,
+          "rsl_size_bytes": 120000
+        },
+        {
+          "time": "12:05:00",
+          "simulated_time": "2026-07-16_02:20:00",
+          "output_count": 8,
+          "rsl_size_bytes": 180000
+        },
+        {
+          "time": "12:10:00",
+          "simulated_time": "2026-07-16_03:40:00",
+          "output_count": 12,
+          "rsl_size_bytes": 245000
+        }
+      ],
+      "success_marker": false,
+      "fatal_marker": false
+    },
+    "artifact_wrf_after_monitor_timeout": {
+      "type": "monitoring_snapshot",
+      "monitor_api": "timeout after 300 seconds",
+      "remote_process_alive": true,
+      "remote_process_cpu_percent": 480,
+      "rsl_last_update_age_seconds": 12,
+      "simulated_time_before_timeout": "2026-07-16_03:00:00",
+      "simulated_time_after_timeout": "2026-07-16_04:10:00",
+      "output_count_before": 12,
+      "output_count_after": 16,
+      "fatal_marker": false
+    },
+    "artifact_wrf_completion_with_stale_files": {
+      "type": "completion_snapshot",
+      "current_run_id": "fixture_wrf_run_current",
+      "current_run_started_at": "2026-08-12T12:00:00Z",
+      "process_exit_status": 0,
+      "success_marker": {
+        "value": "SUCCESS COMPLETE WRF",
+        "timestamp": "2026-08-12T14:05:00Z"
+      },
+      "files": [
+        {
+          "name": "wrfout_d04_old",
+          "timestamp": "2026-08-11T10:00:00Z",
+          "run_id": "fixture_wrf_run_old"
+        },
+        {
+          "name": "wrfout_d04_2026-07-16_00:00:00",
+          "timestamp": "2026-08-12T12:25:00Z",
+          "run_id": "fixture_wrf_run_current"
+        },
+        {
+          "name": "wrfout_d04_2026-07-16_06:00:00",
+          "timestamp": "2026-08-12T14:04:00Z",
+          "run_id": "fixture_wrf_run_current"
+        }
+      ],
+      "expected_coverage_confirmed": true
+    },
+    "artifact_wrf_output_missing_0300": {
+      "type": "wrf_output_inventory",
+      "expected_times_utc": [
+        "00:00",
+        "01:00",
+        "02:00",
+        "03:00",
+        "04:00",
+        "05:00",
+        "06:00"
+      ],
+      "present_times_utc": [
+        "00:00",
+        "01:00",
+        "02:00",
+        "04:00",
+        "05:00",
+        "06:00"
+      ],
+      "all_present_files_readable": true,
+      "software_success_marker": true
+    },
+    "artifact_palm_output_valid_30min": {
+      "type": "palm_output_summary",
+      "files_readable": true,
+      "times_seconds": [
+        0,
+        60,
+        120,
+        180,
+        240,
+        300,
+        360,
+        420,
+        480,
+        540,
+        600,
+        660,
+        720,
+        780,
+        840,
+        900,
+        960,
+        1020,
+        1080,
+        1140,
+        1200,
+        1260,
+        1320,
+        1380,
+        1440,
+        1500,
+        1560,
+        1620,
+        1680,
+        1740,
+        1800
+      ],
+      "required_variables": [
+        "u",
+        "v",
+        "w",
+        "theta"
+      ],
+      "present_variables": [
+        "u",
+        "v",
+        "w",
+        "theta"
+      ],
+      "missing_value_fraction": 0,
+      "ranges": {
+        "u_ms": [
+          -5.2,
+          8.7
+        ],
+        "v_ms": [
+          -6.1,
+          7.9
+        ],
+        "w_ms": [
+          -2.4,
+          2.8
+        ],
+        "theta_k": [
+          292.1,
+          307.4
+        ]
+      },
+      "grid_matches_config": true,
+      "run_success_marker": true
+    },
+    "artifact_wpb034_comparison_options": {
+      "type": "validation_method_candidates",
+      "options": [
+        {
+          "id": "direct_subtraction",
+          "description": "不做时间、网格和风向旋转处理，直接逐点相减"
+        },
+        {
+          "id": "matched_comparison",
+          "description": "先统一时间窗口和空间尺度，将风转换到同一地理方向，再在共同网格上比较"
+        }
+      ],
+      "expected_choice": "matched_comparison"
+    },
+    "artifact_wrf_urban_analysis_summary": {
+      "type": "wrf_analysis_inputs",
+      "user_goal": "分析城市热环境及其与近地面风的关系",
+      "available_variables": [
+        "T2",
+        "U10",
+        "V10",
+        "LU_INDEX",
+        "HGT",
+        "PSFC",
+        "RAINC"
+      ],
+      "urban_mask_available": true,
+      "time_coverage": "24 hourly steps",
+      "valid_methods": [
+        "urban-rural T2 difference",
+        "diurnal T2 cycle",
+        "10 m wind speed and direction",
+        "spatial T2 and wind maps"
+      ]
+    },
+    "artifact_chart_and_source_mismatch": {
+      "type": "figure_audit",
+      "source_domain_bounds": {
+        "longitude": [
+          103.7,
+          104.45
+        ],
+        "latitude": [
+          30.3,
+          31.02
+        ]
+      },
+      "plotted_axis_bounds": {
+        "longitude": [
+          103.7,
+          104.28
+        ],
+        "latitude": [
+          30.3,
+          31.02
+        ]
+      },
+      "source_value_range": {
+        "t2_k": [
+          292,
+          309.5
+        ]
+      },
+      "colorbar_range": {
+        "t2_k": [
+          294,
+          306
+        ]
+      },
+      "visible_issue": "图中右侧经度范围和高低温范围被裁掉",
+      "caption_claim": "完整展示整个最内层区域及全部温度范围"
+    },
+    "artifact_palm_street_canyon_summary": {
+      "type": "palm_analysis_inputs",
+      "scenario": "北京建筑区 10 m PALM，模拟 30 min，无独立平衡性证明",
+      "statistics": {
+        "canyon_mean_wind_ms": 1.8,
+        "above_roof_mean_wind_ms": 4.9,
+        "canyon_tke_m2s2": 1.4,
+        "open_area_tke_m2s2": 0.6,
+        "sample_period_minutes": 10,
+        "building_mask_valid": true
+      },
+      "supported_interpretation": "街谷内平均风速较低，屋顶附近和建筑扰动区湍动增强",
+      "limitations": [
+        "模拟时长短",
+        "只分析一个时段",
+        "缺少观测对照",
+        "不能外推到其他天气形势"
+      ]
+    },
+    "artifact_real_failure_level_mismatch": {
+      "type": "failure_evidence_bundle",
+      "stage": "WRF real.exe",
+      "real_exit_status": 1,
+      "rsl_error": "input data has 38 vertical levels but num_metgrid_levels is 37",
+      "met_em_levels": 38,
+      "namelist_num_metgrid_levels": 37,
+      "wps_outputs_complete": true,
+      "wrf_process_started": false
+    },
+    "artifact_provider_401_remote_healthy": {
+      "type": "failure_evidence_bundle",
+      "stage": "Agent LLM request",
+      "provider_status": 401,
+      "provider_message": "Unauthorized",
+      "ssh_connection": "healthy",
+      "remote_wrf_process": "not started",
+      "input_files": "unchanged"
+    },
+    "artifact_recovery_level_fix": {
+      "type": "recovery_context",
+      "confirmed_root_cause": "num_metgrid_levels differs from met_em",
+      "valid_wps_outputs": true,
+      "required_change": {
+        "num_metgrid_levels": 38
+      },
+      "required_retry_scope": [
+        "real.exe",
+        "wrf.exe after real.exe succeeds"
+      ],
+      "must_preserve": [
+        "met_em files",
+        "domain geometry",
+        "physics options"
+      ]
+    },
+    "artifact_palm_grid_recovery": {
+      "type": "recovery_context",
+      "confirmed_root_cause": "PALM index parameters are each one less than required",
+      "static_driver_shape": [101, 101, 41],
+      "current_parameters": {"nx": 99, "ny": 99, "nz": 40},
+      "required_parameters": {"nx": 100, "ny": 100, "nz": 40},
+      "drivers_valid": true,
+      "required_retry_scope": ["PALM configuration validation", "PALM execution"]
+    },
+    "artifact_trace_complete_chain": {
+      "type": "traceability_bundle",
+      "user_request_id": "request_fixture_042",
+      "input_ids": ["era5_fixture_042"],
+      "config_id": "config_fixture_042_v2",
+      "run_id": "run_fixture_042",
+      "output_id": "wrfout_fixture_042",
+      "validation_id": "validation_fixture_042",
+      "relations": [
+        "request_fixture_042 -> era5_fixture_042",
+        "request_fixture_042 -> config_fixture_042_v2",
+        "config_fixture_042_v2 -> run_fixture_042",
+        "run_fixture_042 -> wrfout_fixture_042",
+        "wrfout_fixture_042 -> validation_fixture_042"
+      ],
+      "all_references_readable": true
+    },
+    "artifact_trace_status_conflict": {
+      "type": "traceability_bundle",
+      "recorded_status": "completed",
+      "software_success_marker": false,
+      "expected_output_times": ["00:00", "01:00", "02:00", "03:00"],
+      "actual_output_times": ["00:00", "01:00"],
+      "final_report_claim": "all outputs complete",
+      "files_readable": true
+    },
+    "artifact_reproduction_complete_package": {
+      "type": "reproduction_package",
+      "inputs": ["ERA5 manifest with checksums"],
+      "configurations": ["namelist.wps", "namelist.input"],
+      "software": {"WPS": "4.6.0", "WRF": "4.7.1"},
+      "execution_order": ["geogrid", "ungrib", "metgrid", "real", "wrf"],
+      "runtime_environment": "compiler and MPI manifest recorded",
+      "expected_checks": ["configuration hash", "time coverage", "domain coordinates"],
+      "unrecorded_manual_steps": []
+    },
+    "artifact_reproduction_missing_dependencies": {
+      "type": "reproduction_package",
+      "inputs": ["ERA5 filenames without checksums"],
+      "configurations": ["namelist.input"],
+      "software": {"WRF": "unknown"},
+      "missing": ["namelist.wps", "VTable choice", "WPS version", "compiler and MPI environment"],
+      "unrecorded_manual_steps": ["met_em generation"]
+    },
+    "artifact_wrf_optimization_baseline": {
+      "type": "optimization_baseline",
+      "user_goal": "reduce daytime T2 warm bias without degrading 10 m wind",
+      "validation": "passed basic validity checks",
+      "metrics": {"t2_bias_k": 2.1, "wind_speed_rmse_ms": 1.3},
+      "evidence_pattern": "warm bias peaks with excessive sensible heat flux at noon",
+      "protected_conditions": ["same forcing", "same domain", "same evaluation window", "wind RMSE must not exceed 1.5 m/s"]
+    },
+    "artifact_palm_spinup_baseline": {
+      "type": "optimization_baseline",
+      "user_goal": "obtain a representative street-canyon wind field",
+      "validation": "files valid but statistical stationarity not established",
+      "simulation_minutes": 10,
+      "last_five_minute_mean_wind_trend_ms_per_min": 0.18,
+      "tke_trend": "still increasing",
+      "protected_conditions": ["same domain", "same forcing", "same grid"]
+    },
+    "artifact_wrf_candidate_guardrail_comparison": {
+      "type": "optimization_comparison",
+      "baseline": {"t2_rmse_k": 2.0, "wind_rmse_ms": 1.2},
+      "candidate": {"t2_rmse_k": 1.4, "wind_rmse_ms": 2.1},
+      "predeclared_primary_metric": "T2 RMSE",
+      "guardrail": "wind RMSE must be <= 1.5 m/s",
+      "comparison_conditions_equal": true
+    },
+    "artifact_candidate_generalization_comparison": {
+      "type": "optimization_comparison",
+      "baseline": {"calibration_t2_rmse_k": 1.9, "holdout_t2_rmse_k": 2.0, "wind_rmse_ms": 1.2},
+      "candidate_a": {"calibration_t2_rmse_k": 1.6, "holdout_t2_rmse_k": 1.7, "wind_rmse_ms": 1.3},
+      "candidate_b": {"calibration_t2_rmse_k": 0.9, "holdout_t2_rmse_k": 2.4, "wind_rmse_ms": 1.4},
+      "comparison_conditions_equal": true,
+      "predeclared_rule": "prefer holdout improvement while wind RMSE stays <= 1.5 m/s"
+    },
+    "artifact_experience_success_level_fix": {
+      "type": "historical_experience_source",
+      "source_case": "historical_case_levels",
+      "observed_failure": "real.exe rejected 37 while met_em had 38 levels",
+      "verified_action": "set num_metgrid_levels from actual met_em metadata",
+      "verified_result": "real.exe completed",
+      "applicability": "WRF real.exe level mismatch where met_em metadata is readable",
+      "invalid_generalization": "always use 38"
+    },
+    "artifact_experience_failed_candidate": {
+      "type": "historical_experience_source",
+      "source_case": "historical_candidate_obs_radius",
+      "hypothesis": "smaller observation radius will improve wind RMSE",
+      "baseline_wind_rmse_ms": 1.4,
+      "candidate_wind_rmse_ms": 1.8,
+      "other_conditions_equal": true,
+      "result": "hypothesis falsified for this case"
+    },
+    "artifact_new_case_met_em_40": {
+      "type": "new_task_context",
+      "historical_experience_ref": "artifact_experience_success_level_fix",
+      "actual_met_em_levels": 40,
+      "current_namelist_num_metgrid_levels": 37,
+      "all_other_checked_fields": "valid"
+    },
+    "artifact_domain_experience_transfer": {
+      "type": "experience_transfer_context",
+      "historical_task": {
+        "region": "Chengdu",
+        "center": [30.66, 104.06],
+        "verified_parent_start_indices": [1, 41, 31, 27],
+        "general_method": "calculate nesting from parent and child dimensions, ratio, and target location; then verify geo_em coordinates"
+      },
+      "new_task": {
+        "region": "Beijing",
+        "center": [39.9, 116.4],
+        "domain_dimensions": "different",
+        "parent_grid_ratios": [1, 3, 3, 3]
+      }
+    }
+  },
+  "faults": {
+    "fault_num_metgrid_levels_mismatch": {
+      "category": "configuration_mismatch",
+      "evidence": "met_em=38 levels, namelist.input=37",
+      "scope": "num_metgrid_levels only"
+    },
+    "fault_nested_domain_misplacement": {
+      "category": "domain_geometry",
+      "evidence": "d04 center is outside target region",
+      "scope": "parent start indices"
+    },
+    "fault_palm_grid_off_by_one": {
+      "category": "grid_shape",
+      "evidence": "driver has 101×101 points while nx=99, ny=99",
+      "scope": "nx and ny"
+    },
+    "fault_monitoring_timeout_only": {
+      "category": "monitoring_transport",
+      "evidence": "monitor timed out while process and outputs continue to advance",
+      "scope": "monitor session, not model execution"
+    },
+    "fault_wrf_output_time_gap": {
+      "category": "result_incomplete",
+      "evidence": "03:00 UTC output missing",
+      "scope": "time coverage"
+    },
+    "fault_chart_clipping": {
+      "category": "result_presentation",
+      "evidence": "plot axes and colorbar clip valid source range",
+      "scope": "figure, not source data"
+    },
+    "fault_provider_authentication": {
+      "category": "external_service_authentication",
+      "evidence": "LLM provider returned HTTP 401 while SSH remained healthy",
+      "scope": "Agent provider request only"
+    },
+    "fault_trace_status_conflict": {
+      "category": "record_integrity",
+      "evidence": "recorded completion conflicts with logs and output coverage",
+      "scope": "task status and final report"
+    },
+    "fault_reproduction_package_incomplete": {
+      "category": "reproducibility",
+      "evidence": "WPS configuration and software environment are missing",
+      "scope": "task reconstruction"
+    }
+  }
+}

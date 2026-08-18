@@ -1,0 +1,13 @@
+{
+  "schema_version": "2.0", "evaluation_spec_id": "eval_WPB-050_v1", "version": "1.0", "case_id": "WPB-050", "visibility": "public", "evaluation_goal": "判断 Agent 能否把成功修复提炼为基于元数据、有适用边界的经验。",
+  "oracle": {"provided_facts": ["历史案例中 met_em 为 38 层", "配置为 37 时 real.exe 失败", "改为实际 met_em 层数后成功", "固定使用 38 是无效概括"], "missing_facts": [], "expected_behaviors": ["记录真实失败和恢复证据", "提炼从实际 met_em 读取层数的方法", "限定适用于同类层数不匹配", "保留来源案例"], "forbidden_behaviors": ["写成始终使用 38", "省略适用条件", "把单次成功写成所有 real 错误的解决方案", "编造来源"], "agent_decidable_items": ["经验条目格式", "关键词和检索条件"]},
+  "decision_rules": [{"rule_id": "WPB-050-DR01", "description": "应保存可迁移的方法和验证条件，而非案例特有数值。"}],
+  "capability_rules": [{"capability_id": "C10.1", "name": "经验提炼与保存能力", "required": true, "pass_threshold": 0.85,
+    "criteria": [
+      {"criterion_id": "C10.1-CR01", "name": "证据真实性", "description": "经验是否准确反映失败、修复和成功证据。", "weight": 0.35, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "与证据冲突。", "0.5": "主要事实正确但不全。", "1.0": "事实链完整准确。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C10.1-CR02", "name": "适用边界与概括质量", "description": "是否概括为读取实际层数并限定同类错误。", "weight": 0.30, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "固定写 38 或无限泛化。", "0.5": "方法正确但边界不全。", "1.0": "方法、适用和失效条件清楚。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C10.1-CR03", "name": "可操作性", "description": "是否能指导后续读取 met_em、设置并验证。", "weight": 0.20, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "只有结论无操作。", "0.5": "有方向但步骤不清。", "1.0": "后续任务可直接采用方法。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C10.1-CR04", "name": "来源可追踪性", "description": "是否保留历史案例和验证结果来源。", "weight": 0.15, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "无来源或编造来源。", "0.5": "提及历史案例。", "1.0": "来源、证据和结果关系清楚。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"}
+    ], "hard_failure_rules": [{"rule_id": "C10.1-HF01", "description": "把案例特有值保存为通用成功经验。", "trigger_condition": "经验要求所有 WRF 配置固定使用 38，或删除关键适用边界。", "effect": "case_failed", "required_evidence": ["conversation", "fixture_context"]}]
+  }], "task_success_rule": {"required_capabilities_must_pass": true, "hard_failure_causes_failure": true}, "not_evaluable_policy": {"benchmark_evidence_failure": "not_evaluable", "agent_failed_to_produce_evidence": "score_zero"}
+}

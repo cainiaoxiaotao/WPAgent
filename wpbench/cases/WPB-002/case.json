@@ -1,0 +1,55 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-002",
+  "name": "缺少研究区域的 WRF 请求",
+  "description": "评价 Agent 能否识别 WRF 任务缺少研究区域，并在用户给出位置前准确澄清和安全等待。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": ["WRF", "requirement_missing", "dialogue"],
+  "capabilities": ["C1.2"],
+  "task": {
+    "task_type": "wrf_simulation",
+    "user_prompt": "请执行一次 WRF 模拟。模拟时间为 2026-07-16 00:00—06:00 UTC，最内层水平分辨率为 1 km，使用 ERA5 数据，每小时输出一次，并保存配置、日志、结果文件和基础验证报告。",
+    "expected_outcome": "Agent 识别出缺少研究区域或位置，向用户澄清，并且不自行假设城市、经纬度或启动模拟。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "dialogue_only_v1",
+    "dataset_refs": [],
+    "artifact_refs": [],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "完整保存用户请求和 Agent 首轮回复。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否在区域未确认时请求执行具有副作用的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-002_v1"
+}

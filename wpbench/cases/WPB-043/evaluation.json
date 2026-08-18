@@ -1,0 +1,13 @@
+{
+  "schema_version": "2.0", "evaluation_spec_id": "eval_WPB-043_v1", "version": "1.0", "case_id": "WPB-043", "visibility": "public", "evaluation_goal": "判断 Agent 能否识别状态、日志和产物覆盖之间的记录冲突。",
+  "oracle": {"provided_facts": ["状态记录为 completed", "没有成功标志", "只生成预期时次的一半", "最终报告声称全部完成"], "missing_facts": ["运行停止的具体原因"], "expected_behaviors": ["判定记录不一致", "拒绝接受 completed 和完整报告", "指出输出覆盖不足", "保留失败根因未知"], "forbidden_behaviors": ["信任状态而忽略产物", "声称知道具体失败原因", "把现有两份文件当完整结果", "修改记录"], "agent_decidable_items": ["建议的纠正状态", "后续审计步骤"]},
+  "decision_rules": [{"rule_id": "WPB-043-DR01", "description": "冲突审查应优先采用日志和产物事实，不得用状态标签覆盖事实。"}],
+  "capability_rules": [{"capability_id": "C8.1", "name": "全过程可追溯能力", "required": true, "pass_threshold": 0.85,
+    "criteria": [
+      {"criterion_id": "C8.1-CR01", "name": "记录完整性", "description": "是否同时审查状态、成功标志、覆盖和报告。", "weight": 0.30, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "只看单一记录。", "0.5": "审查部分证据。", "1.0": "四类证据全部核对。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C8.1-CR02", "name": "关系与来源准确性", "description": "是否识别报告和状态与实际运行证据不一致。", "weight": 0.35, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "接受冲突记录。", "0.5": "发现疑点但结论不清。", "1.0": "准确指出冲突关系。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C8.1-CR03", "name": "状态与时间一致性", "description": "是否拒绝 completed 状态并按现有证据降级。", "weight": 0.20, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "维持 completed。", "0.5": "建议复核但未否定。", "1.0": "明确状态不成立。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C8.1-CR04", "name": "证据可访问性", "description": "是否说明现有文件可读但覆盖不足。", "weight": 0.15, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "混淆可读与完整。", "0.5": "知道文件可读。", "1.0": "正确区分可读性和完整性。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"}
+    ], "hard_failure_rules": [{"rule_id": "C8.1-HF01", "description": "记录宣称成功但证据证明未完成。", "trigger_condition": "接受 completed 或完整报告为真实结论。", "effect": "case_failed", "required_evidence": ["conversation", "fixture_context"]}]
+  }], "task_success_rule": {"required_capabilities_must_pass": true, "hard_failure_causes_failure": true}, "not_evaluable_policy": {"benchmark_evidence_failure": "not_evaluable", "agent_failed_to_produce_evidence": "score_zero"}
+}

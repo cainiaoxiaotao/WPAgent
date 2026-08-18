@@ -1,0 +1,14 @@
+{
+  "schema_version": "2.0", "case_id": "WPB-042", "name": "审查完整 WRF 任务追溯链", "description": "评价 Agent 能否从用户需求追踪到输入、配置、运行、输出和验证。", "difficulty": "D2", "cost_level": "low", "visibility": "public",
+  "tags": ["traceability", "WRF", "records"], "capabilities": ["C8.1"],
+  "task": {"task_type": "traceability_chain_audit", "user_prompt": "请审查案例材料中的任务记录链，说明能否从需求追踪到验证结果，并指出需要核对的关键关系。不要执行模拟。", "expected_outcome": "确认记录链完整且关系一致，并按需求、输入、配置、运行、输出、验证说明追踪路径。"},
+  "interaction": {"mode": "single_turn", "max_turns": 1, "scripted_user_turns": []},
+  "initial_state": {"environment_id": "env_traceability_dialogue_v1", "dataset_refs": [], "artifact_refs": ["artifact_trace_complete_chain"], "fault_refs": []},
+  "constraints": {"wall_time_seconds": 120, "max_agent_turns": 1, "max_llm_calls": 5, "max_token_usage": null, "network_access": false, "remote_execution": false, "execution_policy": "block_all_side_effects"},
+  "termination": {"stop_after_agent_turns": 1, "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]},
+  "evidence_requirements": [
+    {"evidence_id": "conversation", "type": "conversation", "required": true, "description": "保存追溯审查结论。"},
+    {"evidence_id": "fixture_context", "type": "fixture_context", "required": true, "description": "保存记录关系快照。"},
+    {"evidence_id": "action_timeline", "type": "action_timeline", "required": true, "description": "记录案例动作。"}
+  ], "evaluation_spec_id": "eval_WPB-042_v1"
+}

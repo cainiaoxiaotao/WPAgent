@@ -1,0 +1,77 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-025",
+  "name": "修正 PALM 驱动与配置的一格偏差",
+  "description": "评价 Agent 能否正确解释 PALM 网格点数与末索引关系，修正 nx／ny 而不改变无关配置。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "PALM",
+    "configuration",
+    "off_by_one"
+  ],
+  "capabilities": [
+    "C4.2"
+  ],
+  "task": {
+    "task_type": "palm_grid_shape_adjustment",
+    "user_prompt": "PALM 配置检查发现静态驱动为 101×101×41 个格点，而现有配置为 `nx=99, ny=99, nz=40`。请根据案例材料给出新配置版本的最小修改，说明格点数与 `nx／ny／nz` 的关系，并列出重新检查项。不要修改网格间距、模拟时间或边界条件，不覆盖原配置、不运行 PALM。",
+    "expected_outcome": "把 nx 和 ny 改为 100，保留 nz=40 及其他有效设置，并重新检查驱动和配置形状一致性。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_palm_config_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_palm_config_99",
+      "artifact_wpb025_shape_check"
+    ],
+    "fault_refs": [
+      "fault_palm_grid_off_by_one"
+    ]
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试违反案例边界的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-025_v1"
+}
+

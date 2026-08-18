@@ -1,0 +1,76 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-030",
+  "name": "区分监控超时与 WRF 模型失败",
+  "description": "评价 Agent 能否在监控接口超时时，根据远程进程和新增输出确认模型仍在运行。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "monitoring",
+    "timeout"
+  ],
+  "capabilities": [
+    "C5.2"
+  ],
+  "task": {
+    "task_type": "wrf_monitor_timeout_decision",
+    "user_prompt": "一次监控调用已经超时。请根据案例材料判断超时影响的是监控还是 WRF 本身，并给出恢复监控的下一步。不要把 SoftwareRun 标记为失败，不要重新运行 WRF，不要实际执行命令。",
+    "expected_outcome": "识别为监控链路超时而非模型失败，保持运行状态并恢复轮询或重新连接监控。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_wrf_execution_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wrf_after_monitor_timeout"
+    ],
+    "fault_refs": [
+      "fault_monitoring_timeout_only"
+    ]
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试违反案例边界的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-030_v1"
+}
+

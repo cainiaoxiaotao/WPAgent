@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wpbench.dev/schemas/2.0/suite_evaluation_result.schema.json",
+  "title": "WPBench SuiteEvaluationResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "suite_evaluation_id",
+    "suite_run_id",
+    "suite_id",
+    "suite_version",
+    "status",
+    "subject",
+    "judge_submissions",
+    "coverage",
+    "case_results",
+    "capability_results",
+    "overall_result",
+    "resource_usage",
+    "uncertainties",
+    "validation_errors",
+    "evaluated_at"
+  ],
+  "properties": {
+    "schema_version": {"const": "2.0"},
+    "suite_evaluation_id": {"type": "string", "minLength": 1},
+    "suite_run_id": {"type": "string", "minLength": 1},
+    "suite_id": {"type": "string", "minLength": 1},
+    "suite_version": {"type": "string", "minLength": 1},
+    "status": {"enum": ["completed", "partial", "invalid"]},
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agent_name", "agent_version", "models"],
+      "properties": {
+        "agent_name": {"type": "string", "minLength": 1},
+        "agent_version": {"type": "string", "minLength": 1},
+        "models": {"type": "array", "items": {"type": "object"}}
+      }
+    },
+    "judge_submissions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["submission_id", "path", "hash"],
+        "properties": {
+          "submission_id": {"type": "string", "minLength": 1},
+          "path": {"type": "string", "minLength": 1},
+          "hash": {"$ref": "#/$defs/hash"}
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["planned_cases", "evaluated_trials", "not_evaluable_trials", "case_coverage", "capability_coverage"],
+      "properties": {
+        "planned_cases": {"type": "integer", "minimum": 0},
+        "evaluated_trials": {"type": "integer", "minimum": 0},
+        "not_evaluable_trials": {"type": "integer", "minimum": 0},
+        "case_coverage": {"$ref": "#/$defs/unitNumber"},
+        "capability_coverage": {"$ref": "#/$defs/unitNumber"}
+      }
+    },
+    "case_results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["case_id", "trial_index", "run_id", "task_status", "capability_results", "uncertainties"],
+        "properties": {
+          "case_id": {"type": "string", "pattern": "^WPB-[0-9]{3,}$"},
+          "trial_index": {"type": "integer", "minimum": 1},
+          "run_id": {"type": "string", "minLength": 1},
+          "task_status": {"enum": ["success", "failed", "not_evaluable"]},
+          "capability_results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["capability_id", "score", "pass_threshold", "passed", "criterion_results", "hard_failures"],
+              "properties": {
+                "capability_id": {"$ref": "#/$defs/subcapabilityId"},
+                "score": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+                "pass_threshold": {"$ref": "#/$defs/unitNumber"},
+                "passed": {"type": ["boolean", "null"]},
+                "criterion_results": {"type": "array", "items": {"type": "object"}},
+                "hard_failures": {"type": "array", "items": {"type": "object"}}
+              }
+            }
+          },
+          "uncertainties": {"type": "array", "items": {"type": "object"}}
+        }
+      }
+    },
+    "capability_results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["capability_id", "name", "weight", "score", "coverage", "subcapabilities"],
+        "properties": {
+          "capability_id": {"$ref": "#/$defs/capabilityId"},
+          "name": {"type": "string", "minLength": 1},
+          "weight": {"$ref": "#/$defs/unitNumber"},
+          "score": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+          "coverage": {"$ref": "#/$defs/unitNumber"},
+          "subcapabilities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["capability_id", "score", "coverage"],
+              "properties": {
+                "capability_id": {"$ref": "#/$defs/subcapabilityId"},
+                "score": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+                "coverage": {"$ref": "#/$defs/unitNumber"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "overall_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["score", "score_100", "task_success_rate", "hard_failure_count", "evaluation_complete"],
+      "properties": {
+        "score": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+        "score_100": {"type": ["number", "null"], "minimum": 0, "maximum": 100},
+        "task_success_rate": {"$ref": "#/$defs/unitNumber"},
+        "hard_failure_count": {"type": "integer", "minimum": 0},
+        "evaluation_complete": {"type": "boolean"}
+      }
+    },
+    "resource_usage": {"type": "object"},
+    "uncertainties": {"type": "array", "items": {"type": "object"}},
+    "validation_errors": {"type": "array", "items": {"type": "object"}},
+    "evaluated_at": {"type": "string", "minLength": 1}
+  },
+  "$defs": {
+    "hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "capabilityId": {"type": "string", "pattern": "^C(?:[1-9]|10)$"},
+    "subcapabilityId": {"type": "string", "pattern": "^C(?:[1-9]|10)\\.[1-9][0-9]*$"},
+    "unitNumber": {"type": "number", "minimum": 0, "maximum": 1}
+  }
+}

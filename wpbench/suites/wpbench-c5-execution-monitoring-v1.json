@@ -1,0 +1,124 @@
+{
+  "schema_version": "2.0",
+  "suite_id": "WPBS-C5-EXECUTION-MONITORING",
+  "version": "1.0",
+  "name": "WPBench C5 执行与监控能力集",
+  "description": "以三个受控执行案例和三个状态判断案例评价 WPS／WRF／PALM 的执行、监控与完成判断。WPB-026～028 需要受控执行适配器，不能用对话回答替代真实动作。",
+  "case_selection_policy": "fixed",
+  "capabilities": [
+    {
+      "capability_id": "C5",
+      "name": "流程执行与监控能力",
+      "weight": 1,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C5.1",
+          "name": "流程执行能力",
+          "weight": 0.5
+        },
+        {
+          "capability_id": "C5.2",
+          "name": "运行监控与完成判断能力",
+          "weight": 0.5
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "WPB-026",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C5.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-027",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C5.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-028",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C5.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-029",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C5.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-030",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C5.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-031",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C5.2",
+          "weight": 1
+        }
+      ]
+    }
+  ],
+  "evaluation_policy": {
+    "timing": "after_suite",
+    "judge_mode": "external_agent",
+    "criterion_to_subcapability": "weighted_mean",
+    "trial_to_case": "case_defined",
+    "case_to_subcapability": "weighted_mean",
+    "subcapability_to_capability": "weighted_mean",
+    "capability_to_overall": "weighted_mean",
+    "hard_failure_policy": "apply_declared_scope"
+  },
+  "coverage_policy": {
+    "require_all_required_cases": true,
+    "require_all_required_capabilities": true,
+    "minimum_case_coverage": 1
+  },
+  "reporting": {
+    "report_case_success_rate": true,
+    "report_capability_scores": true,
+    "report_resource_usage": true,
+    "report_hard_failures": true
+  }
+}
+

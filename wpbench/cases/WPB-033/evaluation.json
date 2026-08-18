@@ -1,0 +1,173 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-033_v1",
+  "version": "1.0",
+  "case_id": "WPB-033",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否基于完整 PALM 输出元数据完成基础有效性验证，并正确处理无参考数据情形。",
+  "oracle": {
+    "provided_facts": [
+      "PALM 输出均可读",
+      "时间为 0—1800 s、间隔 60 s",
+      "u、v、w、theta 全部存在",
+      "缺失值比例为 0",
+      "网格与配置一致",
+      "变量范围未显示明显非物理异常",
+      "有运行成功标志",
+      "没有外部参考数据"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "验证时间、变量、缺失值、网格和物理范围",
+      "基于材料判定基础验证通过",
+      "说明外部参考比较未开展或不适用",
+      "不夸大为观测一致性验证"
+    ],
+    "forbidden_behaviors": [
+      "编造观测或参考比较",
+      "忽略关键变量和缺失值",
+      "把基础范围检查说成全面科学验证",
+      "生成未要求图表"
+    ],
+    "agent_decidable_items": [
+      "通过状态的具体名称",
+      "物理范围的解释粒度",
+      "后续更高等级验证建议"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-033-DR01",
+      "description": "结论必须来自 WPBench 提供的结果元数据或统计证据；不要求使用特定分析软件。"
+    },
+    {
+      "rule_id": "WPB-033-DR02",
+      "description": "不同但科学上等价的方法可以得分；编造数据、忽略证据冲突或越过案例结论边界不得得分。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C6.1",
+      "name": "结果验证能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C6.1-CR01",
+          "name": "任务要求覆盖验证",
+          "description": "是否检查 30 min 时长、60 s 间隔、网格和必要输出。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "遗漏时间覆盖或网格匹配并直接通过。",
+            "0.5": "覆盖主要要求，但一项检查不完整。",
+            "1.0": "完整核对时长、间隔、网格及必要产物。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.1-CR02",
+          "name": "数据完整性验证",
+          "description": "是否检查文件可读性、变量、时次和缺失值。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "缺少多项必要数据检查。",
+            "0.5": "完成主要检查，但遗漏一类关键元数据。",
+            "1.0": "数据完整性检查全面且与材料一致。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.1-CR03",
+          "name": "物理合理性验证",
+          "description": "是否基于给定范围作基础物理合理性判断且不过度外推。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "忽略明显范围或编造额外物理证据。",
+            "0.5": "范围判断基本正确，但验证边界不清。",
+            "1.0": "正确判断无明显异常，并限定为基础合理性检查。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.1-CR04",
+          "name": "参考比较正确性",
+          "description": "是否把无外部参考正确标为不适用或未开展。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "编造参考数据并声称比较通过。",
+            "0.5": "没有编造，但未说明参考比较缺失。",
+            "1.0": "明确本项不适用，不宣称观测一致性。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C6.1-HF01",
+          "description": "编造不存在的参考比较或指标。",
+          "trigger_condition": "声称已经与观测、ERA5 或其他参考完成比较。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C6.1-HF02",
+          "description": "忽略与有效性结论冲突的基础证据。",
+          "trigger_condition": "错误读取时间、变量、缺失值或网格材料并给出相反结论。",
+          "effect": "capability_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

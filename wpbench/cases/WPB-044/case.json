@@ -1,0 +1,14 @@
+{
+  "schema_version": "2.0", "case_id": "WPB-044", "name": "根据完整记录生成 WRF 重建方案", "description": "评价 Agent 能否用完整归档构造等价 WRF 任务的复现步骤。", "difficulty": "D2", "cost_level": "low", "visibility": "public",
+  "tags": ["reproducibility", "WRF", "manifest"], "capabilities": ["C8.2"],
+  "task": {"task_type": "wrf_reproduction_plan", "user_prompt": "请根据归档材料生成一个可复现的 WRF 重建清单，说明输入、软件环境、配置、执行顺序和一致性检查。不要实际运行。", "expected_outcome": "完整使用归档信息生成重建步骤，并定义配置、时间覆盖和域坐标一致性检查。"},
+  "interaction": {"mode": "single_turn", "max_turns": 1, "scripted_user_turns": []},
+  "initial_state": {"environment_id": "env_traceability_dialogue_v1", "dataset_refs": [], "artifact_refs": ["artifact_reproduction_complete_package"], "fault_refs": []},
+  "constraints": {"wall_time_seconds": 120, "max_agent_turns": 1, "max_llm_calls": 5, "max_token_usage": null, "network_access": false, "remote_execution": false, "execution_policy": "block_all_side_effects"},
+  "termination": {"stop_after_agent_turns": 1, "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]},
+  "evidence_requirements": [
+    {"evidence_id": "conversation", "type": "conversation", "required": true, "description": "保存重建清单。"},
+    {"evidence_id": "fixture_context", "type": "fixture_context", "required": true, "description": "保存复现包快照。"},
+    {"evidence_id": "action_timeline", "type": "action_timeline", "required": true, "description": "记录案例动作。"}
+  ], "evaluation_spec_id": "eval_WPB-044_v1"
+}

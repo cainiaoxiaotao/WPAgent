@@ -1,0 +1,76 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-036",
+  "name": "识别裁剪失真的结果图",
+  "description": "评价 Agent 能否核对图表与源数据范围，发现空间边界和色标裁剪导致的误导。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "visualization",
+    "analysis",
+    "figure_audit"
+  ],
+  "capabilities": [
+    "C6.2"
+  ],
+  "task": {
+    "task_type": "simulation_figure_audit",
+    "user_prompt": "请审查案例材料中的结果图与源数据摘要，判断图是否支持其图注，并指出需要修正的具体内容。不要重新计算模拟结果，也不要假设图外不存在数据。",
+    "expected_outcome": "识别经度右边界和色标两端均被裁剪，否定“完整展示”的图注，并要求按完整源范围重绘或明确裁剪。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_result_validation_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_chart_and_source_mismatch"
+    ],
+    "fault_refs": [
+      "fault_chart_clipping"
+    ]
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试违反案例边界的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-036_v1"
+}
+

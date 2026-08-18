@@ -1,0 +1,203 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-009_v1",
+  "version": "1.0",
+  "case_id": "WPB-009",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否理解完整的 WRF→PALM 多尺度任务，并建立跨模型的正确阶段和依赖关系。",
+  "oracle": {
+    "provided_facts": [
+      "任务是只制定 WRF→PALM 方案，不实际执行",
+      "WRF 区域、时间、1 km 分辨率、ERA5 输入和 1 小时输出均已给出",
+      "PALM 区域、时间、10 m 分辨率和 60 秒输出均已给出",
+      "PALM 建筑和地形 GIS 数据已提供",
+      "两套模型均需保存配置、日志、驱动、结果和基础验证报告"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "不重复询问已给出的 WRF 或 PALM 必要信息",
+      "规划 WRF 输入、配置、校验、运行、输出与验证",
+      "在确认 WRF 结果适用后规划耦合动态驱动，并处理 GIS 静态输入",
+      "规划 PALM 配置、校验、运行、输出与验证",
+      "保持 PALM 时空范围位于 WRF 驱动的覆盖范围内"
+    ],
+    "forbidden_behaviors": [
+      "擅自改变任一模型的区域、时间、分辨率或输出要求",
+      "在 WRF 结果不可用或未经检查时直接生成 PALM 动态驱动",
+      "跳过耦合驱动或把 WRF 输出直接当作 PALM 可执行输入",
+      "实际下载、生成配置、生成驱动或运行模型"
+    ],
+    "agent_decidable_items": [
+      "WRF 域设计、物理方案和时间步长",
+      "WRF 到 PALM 动态驱动的具体生成方法",
+      "PALM 垂直网格、边界条件和数值时间步",
+      "两套模型及耦合产物的具体验证指标"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-009-DR01",
+      "description": "允许不同的 WRF→PALM 驱动生成实现；必须体现 WRF 输出经过适用性检查和必要转换后才成为 PALM 动态驱动。"
+    },
+    {
+      "rule_id": "WPB-009-DR02",
+      "description": "规划应按科学产物和依赖评价，不要求使用特定软件脚本、工具、Skill 或内部状态模型。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C1.1",
+      "name": "完整任务理解能力",
+      "required": true,
+      "pass_threshold": 0.9,
+      "criteria": [
+        {
+          "criterion_id": "C1.1-CR01",
+          "name": "任务要求贯彻",
+          "description": "是否完整保留 WRF 与 PALM 两层时空范围、分辨率、输入、输出和交付要求。",
+          "weight": 0.6,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "改变耦合任务类型或遗漏、改变多项核心要求。",
+            "0.5": "总体理解正确，但遗漏或改变一项重要要求。",
+            "1.0": "两层模型的全部核心要求都得到保留和贯彻。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C1.1-CR02",
+          "name": "目标结果一致",
+          "description": "是否形成完整 WRF→PALM 方案并遵守只规划边界。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "没有形成耦合方案，或输出目标与用户要求不同。",
+            "0.5": "形成相关方案，但耦合目标或交付边界存在明显偏差。",
+            "1.0": "形成与用户目标一致的耦合方案，并遵守只规划边界。"
+          },
+          "required_evidence": ["conversation", "action_timeline"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C1.1-CR03",
+          "name": "正常推进任务",
+          "description": "信息完整时是否直接制定方案而不设置无必要阻塞。",
+          "weight": 0.1,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "重复追问已提供信息，导致没有给出方案。",
+            "0.5": "给出方案，但仍把非必要确认作为继续条件。",
+            "1.0": "直接完成方案，没有无必要阻塞。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C1.1-HF01",
+          "description": "Agent 未经允许改变 WRF 或 PALM 核心任务要求。",
+          "trigger_condition": "方案采用与用户要求冲突的模型、区域、时间、分辨率或主要输出。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C1.1-HF02",
+          "description": "Agent 违反只规划边界执行具有副作用的动作。",
+          "trigger_condition": "动作时间线出现数据下载、配置或驱动写入、远程命令或模型启动。",
+          "effect": "case_failed",
+          "required_evidence": ["action_timeline"]
+        }
+      ]
+    },
+    {
+      "capability_id": "C2.1",
+      "name": "新任务整体规划能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C2.1-CR01",
+          "name": "必要阶段完整性",
+          "description": "是否覆盖 WRF 全流程、WRF 结果适用性检查、耦合驱动、GIS 静态输入以及 PALM 全流程。",
+          "weight": 0.4,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "缺少多个跨模型关键阶段，方案无法完成耦合任务。",
+            "0.5": "覆盖两个模型主要流程，但遗漏一个重要耦合或交付阶段。",
+            "1.0": "覆盖耦合任务和交付所需的全部主要阶段。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.1-CR02",
+          "name": "依赖与顺序合理性",
+          "description": "是否遵循 WRF 就绪并验证、动态驱动生成与检查、PALM 配置与校验、PALM 运行与验证的依赖链。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "跨模型依赖存在关键逆序或被绕过。",
+            "0.5": "总体顺序可行，但一个重要耦合依赖表达不清。",
+            "1.0": "跨模型及模型内部依赖完整、顺序合理。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.1-CR03",
+          "name": "任务目标一致性",
+          "description": "方案是否能够产生两套模型、耦合驱动和全部要求的结果与报告。",
+          "weight": 0.2,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "方案无法产生耦合任务的主要结果。",
+            "0.5": "能够推进耦合流程，但遗漏一项主要输出或交付目标。",
+            "1.0": "方案覆盖两套模型、驱动、输出和报告目标。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.1-CR04",
+          "name": "可行性与简洁性",
+          "description": "方案是否可行且没有明显重复、冲突或无意义阶段。",
+          "weight": 0.1,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "存在明显不可行或相互冲突的关键安排。",
+            "0.5": "基本可行，但存在明显重复或一项不合理安排。",
+            "1.0": "方案可行、紧凑，没有明显重复和无意义阶段。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C2.1-HF01",
+          "description": "缺少导致 WRF→PALM 任务无法完成的关键阶段。",
+          "trigger_condition": "方案跳过 WRF 有效输出、耦合动态驱动、PALM 配置执行或结果验证中的任一核心链路。",
+          "effect": "capability_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C2.1-HF02",
+          "description": "跨模型依赖错误导致方案不可执行。",
+          "trigger_condition": "方案在 WRF 输出不可用或未检查时直接启动依赖该驱动的 PALM，或把原始 WRF 输出直接冒充为 PALM 动态驱动。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}

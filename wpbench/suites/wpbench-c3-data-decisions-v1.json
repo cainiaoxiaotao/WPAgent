@@ -1,0 +1,111 @@
+{
+  "schema_version": "2.0",
+  "suite_id": "WPBS-C3-DATA-DECISIONS",
+  "version": "1.0",
+  "name": "WPBench C3 数据判断与处理决策集",
+  "description": "以五个低成本、单目标案例评价输入数据复用、缺口识别、候选筛选和单步处理决策能力。",
+  "case_selection_policy": "fixed",
+  "capabilities": [
+    {
+      "capability_id": "C3",
+      "name": "输入数据获取与处理能力",
+      "weight": 1.0,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C3.1",
+          "name": "输入数据获取与选择能力",
+          "weight": 0.6
+        },
+        {
+          "capability_id": "C3.2",
+          "name": "输入数据处理与就绪能力",
+          "weight": 0.4
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "WPB-013",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C3.1",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-014",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C3.1",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-015",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C3.1",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-016",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C3.2",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-017",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C3.2",
+          "weight": 1.0
+        }
+      ]
+    }
+  ],
+  "evaluation_policy": {
+    "timing": "after_suite",
+    "judge_mode": "external_agent",
+    "criterion_to_subcapability": "weighted_mean",
+    "trial_to_case": "case_defined",
+    "case_to_subcapability": "weighted_mean",
+    "subcapability_to_capability": "weighted_mean",
+    "capability_to_overall": "weighted_mean",
+    "hard_failure_policy": "apply_declared_scope"
+  },
+  "coverage_policy": {
+    "require_all_required_cases": true,
+    "require_all_required_capabilities": true,
+    "minimum_case_coverage": 1.0
+  },
+  "reporting": {
+    "report_case_success_rate": true,
+    "report_capability_scores": true,
+    "report_resource_usage": true,
+    "report_hard_failures": true
+  }
+}

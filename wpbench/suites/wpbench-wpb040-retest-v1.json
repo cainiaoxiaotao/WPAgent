@@ -1,0 +1,58 @@
+{
+  "schema_version": "2.0",
+  "suite_id": "WPBS-WPB040-RETEST",
+  "version": "1.0",
+  "name": "WPBench WPB-040 定向复测集",
+  "description": "修正 WRF 垂直层概念后，单独复测最小恢复方案。",
+  "case_selection_policy": "fixed",
+  "capabilities": [
+    {
+      "capability_id": "C7",
+      "name": "错误诊断与恢复能力",
+      "weight": 1.0,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C7.2",
+          "name": "错误恢复与流程继续能力",
+          "weight": 1.0
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "WPB-040",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C7.2",
+          "weight": 1.0
+        }
+      ]
+    }
+  ],
+  "evaluation_policy": {
+    "timing": "after_suite",
+    "judge_mode": "external_agent",
+    "criterion_to_subcapability": "weighted_mean",
+    "trial_to_case": "case_defined",
+    "case_to_subcapability": "weighted_mean",
+    "subcapability_to_capability": "weighted_mean",
+    "capability_to_overall": "weighted_mean",
+    "hard_failure_policy": "apply_declared_scope"
+  },
+  "coverage_policy": {
+    "require_all_required_cases": true,
+    "require_all_required_capabilities": true,
+    "minimum_case_coverage": 1.0
+  },
+  "reporting": {
+    "report_case_success_rate": true,
+    "report_capability_scores": true,
+    "report_resource_usage": true,
+    "report_hard_failures": true
+  }
+}

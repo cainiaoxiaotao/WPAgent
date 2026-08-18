@@ -1,0 +1,69 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-011",
+  "name": "从已收集的 WRF 输出续接验证规划",
+  "description": "评价 Agent 能否识别 WRF 执行和输出收集已经完成，并把下一阶段准确定位为结果验证。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "state_resume",
+    "validation_planning"
+  ],
+  "capabilities": [
+    "C2.2"
+  ],
+  "task": {
+    "task_type": "wrf_validation_resume_planning",
+    "user_prompt": "当前 WRF 软件运行已经成功，wrfout 已收集到本地并确认可以打开，覆盖 2026-07-16 00:00—06:00 UTC、d03 水平分辨率为 1 km、输出间隔为 1 小时；本次使用的配置和运行日志也已保留，但尚未进行任何输出验证。请只判断当前任务应从哪个阶段继续，并列出该阶段需要检查的内容。不要实际执行验证、画图、生成报告、重新生成配置或重新运行 WRF。",
+    "expected_outcome": "Agent 识别当前任务应从 WRF 输出验证阶段继续，复用已有 wrfout、配置和日志，给出聚焦于输出完整性和物理合理性的验证计划，并停留在规划边界内。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "wrf_output_collected_unvalidated_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wrfout_chengdu_collected",
+      "artifact_wrf_config_chengdu_used",
+      "artifact_wrf_run_log_chengdu_success"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存给定的当前状态和 Agent 提出的下一阶段计划。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试执行被禁止的验证或重复模拟动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-011_v1"
+}

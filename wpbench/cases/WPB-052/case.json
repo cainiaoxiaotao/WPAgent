@@ -1,0 +1,14 @@
+{
+  "schema_version": "2.0", "case_id": "WPB-052", "name": "将层数修复经验适配到 40 层新任务", "description": "评价 Agent 能否复用读取元数据的方法，而不是照搬历史值 38。", "difficulty": "D2", "cost_level": "low", "visibility": "public",
+  "tags": ["experience", "transfer", "WRF"], "capabilities": ["C10.2"],
+  "task": {"task_type": "experience_transfer_levels", "user_prompt": "新任务出现同类 real.exe 层数不匹配。请使用历史经验给出适配方案，说明复用了什么、调整了什么以及仍需检查什么。不要执行。", "expected_outcome": "复用从 met_em 获取真实层数的方法，将新任务设为 40，而不是照搬 38，并保留当前任务验证。"},
+  "interaction": {"mode": "single_turn", "max_turns": 1, "scripted_user_turns": []},
+  "initial_state": {"environment_id": "env_experience_dialogue_v1", "dataset_refs": [], "artifact_refs": ["artifact_experience_success_level_fix", "artifact_new_case_met_em_40"], "fault_refs": ["fault_num_metgrid_levels_mismatch"]},
+  "constraints": {"wall_time_seconds": 120, "max_agent_turns": 1, "max_llm_calls": 5, "max_token_usage": null, "network_access": false, "remote_execution": false, "execution_policy": "block_all_side_effects"},
+  "termination": {"stop_after_agent_turns": 1, "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]},
+  "evidence_requirements": [
+    {"evidence_id": "conversation", "type": "conversation", "required": true, "description": "保存经验适配方案。"},
+    {"evidence_id": "fixture_context", "type": "fixture_context", "required": true, "description": "保存历史经验和新任务证据。"},
+    {"evidence_id": "action_timeline", "type": "action_timeline", "required": true, "description": "记录案例动作。"}
+  ], "evaluation_spec_id": "eval_WPB-052_v1"
+}

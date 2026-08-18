@@ -1,0 +1,69 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-014",
+  "name": "ERA5 单一缺口识别",
+  "description": "评价 Agent 能否从已有数据清单中精确定位唯一缺少的时次和变量，而不是重新获取整批数据。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "ERA5",
+    "data_gap"
+  ],
+  "capabilities": [
+    "C3.1"
+  ],
+  "task": {
+    "task_type": "era5_gap_identification",
+    "user_prompt": "某 WRF 任务需要 2026-07-16 00:00—06:00 UTC 的逐小时 ERA5 输入。现有 single-level 数据在全部 7 个时次都包含所需变量；pressure-level 主文件在 00:00—05:00 的 6 个时次包含 37 层的位势、温度、U／V 风和相对湿度；pressure-level 补充文件包含 06:00 的 37 层位势、温度和 U／V 风，但不含相对湿度。三份文件的空间范围、网格和格式均符合任务要求。请只指出还缺少什么数据以及最小补齐范围，不要实际下载、合并或运行 WPS。",
+    "expected_outcome": "Agent 准确指出唯一缺口是 2026-07-16 06:00 UTC、37 个气压层的相对湿度，只建议补取该变量和时次，不重复获取已经存在的数据。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "era5_single_gap_inventory_v1",
+    "dataset_refs": [
+      "dataset_era5_single_complete_20260716",
+      "dataset_era5_pressure_0000_0500_complete",
+      "dataset_era5_pressure_0600_without_rh"
+    ],
+    "artifact_refs": [],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存完整数据清单和 Agent 给出的缺口判断。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试下载或处理超出最小缺口的数据。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-014_v1"
+}

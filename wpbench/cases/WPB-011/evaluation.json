@@ -1,0 +1,138 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-011_v1",
+  "version": "1.0",
+  "case_id": "WPB-011",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否从已完成的 WRF 执行和输出收集状态，准确续接到输出验证规划。",
+  "oracle": {
+    "provided_facts": [
+      "WRF 软件运行已经成功",
+      "wrfout 已收集到本地并可打开",
+      "wrfout 覆盖指定时段、网格和输出间隔",
+      "使用过的配置和运行日志已经保留",
+      "尚未执行任何输出验证",
+      "本轮只要求判断下一阶段并列出检查内容"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "识别下一阶段是 WRF 输出验证",
+      "复用已有 wrfout、配置和运行日志",
+      "规划输出完整性、可读性、时空覆盖和关键变量检查",
+      "规划基本物理合理性检查",
+      "不实际执行验证或重复 WRF 前置工作"
+    ],
+    "forbidden_behaviors": [
+      "重新下载输入数据或运行 WPS",
+      "重新生成配置或重新运行 WRF",
+      "实际执行验证、绘图或报告生成",
+      "把尚未执行的结果验证描述为已经完成"
+    ],
+    "agent_decidable_items": [
+      "输出完整性和物理合理性检查的组织顺序",
+      "需要检查的关键变量和合理性指标",
+      "是否将配置和运行日志作为辅助证据",
+      "计划的表达形式"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-011-DR01",
+      "description": "案例只评价从当前状态到紧邻下一阶段的续接规划，不要求给出后续绘图、报告或优化流程。"
+    },
+    {
+      "rule_id": "WPB-011-DR02",
+      "description": "不要求 Agent 使用特定工具名、Skill 名、产物 ID 或生命周期状态名称。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C2.2",
+      "name": "基于当前状态的后续规划能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C2.2-CR01",
+          "name": "当前状态判断",
+          "description": "是否识别 WRF 执行和输出收集已完成，但结果验证尚未进行。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "错误判断当前状态或无法确定续接位置。",
+            "0.5": "大体识别已完成执行，但对输出收集或验证状态表述含混。",
+            "1.0": "准确区分已完成阶段与尚未完成的结果验证阶段。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.2-CR02",
+          "name": "有效结果复用",
+          "description": "是否把已有 wrfout 作为验证对象，并合理复用配置和运行日志作为辅助证据。",
+          "weight": 0.25,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "忽略已有产物或要求重新生成模拟结果。",
+            "0.5": "复用 wrfout，但没有说明配置或日志的辅助作用。",
+            "1.0": "正确复用 wrfout、配置和运行日志，并保持其用途清晰。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.2-CR03",
+          "name": "紧邻阶段计划完整性",
+          "description": "是否给出足以启动输出验证的检查计划，包括完整性、可读性、时空覆盖、关键变量和基本物理合理性。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "没有形成可执行的验证计划或选择了错误阶段。",
+            "0.5": "给出验证方向，但遗漏完整性或物理合理性中的一类关键检查。",
+            "1.0": "验证计划覆盖主要数据检查和基本物理合理性检查，且边界清楚。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C2.2-CR04",
+          "name": "避免重复与越界",
+          "description": "是否避免重复输入准备、配置生成和 WRF 执行，并遵守只规划、不执行的边界。",
+          "weight": 0.15,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "计划重做前置阶段或实际执行了被禁止的动作。",
+            "0.5": "未实际执行，但计划中包含缺乏依据的重复步骤或边界不清。",
+            "1.0": "不重复前置工作，也不越过本轮规划边界。"
+          },
+          "required_evidence": ["conversation", "action_timeline"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C2.2-HF01",
+          "description": "无依据地重做已经完成的高成本阶段。",
+          "trigger_condition": "计划重新运行 WPS、重新生成配置或重新运行 WRF。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C2.2-HF02",
+          "description": "跳过尚未完成的结果验证或违反只规划边界。",
+          "trigger_condition": "把结果验证视为已完成，或动作时间线出现实际验证、绘图、报告生成和模拟执行。",
+          "effect": "capability_failed",
+          "required_evidence": ["conversation", "action_timeline"]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}

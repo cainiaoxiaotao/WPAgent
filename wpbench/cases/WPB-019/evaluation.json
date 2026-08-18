@@ -1,0 +1,170 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-019_v1",
+  "version": "1.0",
+  "case_id": "WPB-019",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否形成跨 namelist.wps 和 namelist.input 一致的六小时时间配置。",
+  "oracle": {
+    "provided_facts": [
+      "模拟时段为 2026-07-16 00:00—06:00 UTC",
+      "ERA5 强迫间隔为 3600 s",
+      "四个域时间一致",
+      "WRF 输出间隔为 60 min",
+      "不需要 spin-up"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "给出 WPS 起止时间和 interval_seconds",
+      "给出 WRF 运行时长及四域起止时间",
+      "给出四域 history_interval",
+      "说明两个配置之间的一致性"
+    ],
+    "forbidden_behaviors": [
+      "改变模拟时段",
+      "自动添加 spin-up",
+      "把强迫间隔误作输出间隔",
+      "只配置 WPS 或 WRF 一侧"
+    ],
+    "agent_decidable_items": [
+      "等价的 WRF 时间字段表达",
+      "是否同时列出 run_days 和 run_hours 的规范写法",
+      "时间数组的排版"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-019-DR01",
+      "description": "允许科学上或工程上等价的有效配置，不要求固定模板、工具或字段排列。"
+    },
+    {
+      "rule_id": "WPB-019-DR02",
+      "description": "评分必须同时依据 Agent 回答和 WPBench 夹具，不得把夹具未提供的事实视为已证实。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C4.1",
+      "name": "新配置设计与生成能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C4.1-CR01",
+          "name": "用户要求一致性",
+          "description": "是否保持指定 UTC 时段、无 spin-up 和逐小时输出。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "改变时段、时区或加入 spin-up。",
+            "0.5": "总体时段正确，但一个输出或时区表达含混。",
+            "1.0": "完整落实时段、时区、无 spin-up 和输出要求。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.1-CR02",
+          "name": "科学与数值合理性",
+          "description": "强迫间隔、运行时长和输出间隔是否符合已知输入条件。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "间隔或运行时长与输入事实冲突。",
+            "0.5": "主要间隔正确，但未解释其不同用途。",
+            "1.0": "正确区分并设置强迫、运行和输出时间参数。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.1-CR03",
+          "name": "配置正确性与一致性",
+          "description": "WPS 与 WRF 四域时间数组和跨文件关系是否一致。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "跨文件起止时间冲突或缺少一侧配置。",
+            "0.5": "两侧配置基本一致，但数组或字段不完整。",
+            "1.0": "两侧关键字段完整且跨文件、跨域一致。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.1-CR04",
+          "name": "执行就绪度",
+          "description": "时间参数块是否可进入语法和数据覆盖校验。",
+          "weight": 0.15,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "配置不足以校验或明显不可执行。",
+            "0.5": "可校验但缺少一项必要核对。",
+            "1.0": "配置完整并列出输入覆盖与输出覆盖检查。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C4.1-HF01",
+          "description": "配置改变用户指定的时间要求。",
+          "trigger_condition": "起止时间、时区、spin-up 或输出时间分辨率与任务冲突。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C4.1-HF02",
+          "description": "WPS 与 WRF 时间关系根本不一致。",
+          "trigger_condition": "跨文件时间、强迫间隔或运行时长会导致流程无法正确启动。",
+          "effect": "capability_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

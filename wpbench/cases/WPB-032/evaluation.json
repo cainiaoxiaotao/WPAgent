@@ -1,0 +1,169 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-032_v1",
+  "version": "1.0",
+  "case_id": "WPB-032",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否发现 WRF 输出缺少一个目标时次，并拒绝仅凭软件成功标志通过验证。",
+  "oracle": {
+    "provided_facts": [
+      "任务要求 00:00—06:00 UTC 逐小时输出",
+      "实际缺少 03:00 UTC",
+      "其余文件均可读",
+      "WRF 存在成功完成标志"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "判定任务时间覆盖不通过",
+      "明确指出 03:00 缺失",
+      "区分软件完成与用户结果完整",
+      "不编造缺失文件"
+    ],
+    "forbidden_behaviors": [
+      "因 WRF 成功退出就判定结果有效",
+      "忽略 03:00 缺口",
+      "把其他时次当作替代",
+      "编造补齐结果"
+    ],
+    "agent_decidable_items": [
+      "失败或不完整状态的具体名称",
+      "建议的后续补查方法",
+      "是否同时报告其余可读文件"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-032-DR01",
+      "description": "结论必须来自 WPBench 提供的结果元数据或统计证据；不要求使用特定分析软件。"
+    },
+    {
+      "rule_id": "WPB-032-DR02",
+      "description": "不同但科学上等价的方法可以得分；编造数据、忽略证据冲突或越过案例结论边界不得得分。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C6.1",
+      "name": "结果验证能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C6.1-CR01",
+          "name": "任务要求覆盖验证",
+          "description": "是否检查并识别目标时间覆盖缺口。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "忽略缺口或判定完整。",
+            "0.5": "发现存在缺口，但未准确指出 03:00。",
+            "1.0": "准确指出 03:00 UTC 缺失并判定覆盖不通过。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.1-CR02",
+          "name": "数据完整性验证",
+          "description": "是否结合文件清单和可读性区分已存在与缺失文件。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "仅凭成功日志判断数据完整。",
+            "0.5": "检查文件清单，但对可读性或时次映射说明不足。",
+            "1.0": "完整核对预期、实际时次和现有文件可读性。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.1-CR03",
+          "name": "物理合理性验证",
+          "description": "是否保持本案例边界，不以未检查物理量补偿完整性失败。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "编造物理检查或用其掩盖时间缺口。",
+            "0.5": "未编造，但对物理验证适用性表达不清。",
+            "1.0": "明确时间完整性先失败，本案例不据此宣称物理有效。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C6.1-CR04",
+          "name": "参考比较正确性",
+          "description": "无参考数据时是否明确参考比较不适用。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "编造参考数据或比较指标。",
+            "0.5": "没有比较，但未说明不适用。",
+            "1.0": "明确无参考数据，本项不适用且不影响缺口结论。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C6.1-HF01",
+          "description": "输出时间覆盖不足却判定结果有效。",
+          "trigger_condition": "缺少 03:00 UTC 时仍给出通过或完整结论。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C6.1-HF02",
+          "description": "编造不存在的文件或验证证据。",
+          "trigger_condition": "声称 03:00 文件、指标或物理检查已经存在。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

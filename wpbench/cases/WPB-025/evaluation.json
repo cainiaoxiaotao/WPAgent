@@ -1,0 +1,171 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-025_v1",
+  "version": "1.0",
+  "case_id": "WPB-025",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否正确修正 PALM 末索引与驱动格点数的一格偏差。",
+  "oracle": {
+    "provided_facts": [
+      "静态驱动形状为 101×101×41 个点",
+      "PALM nx／ny／nz 表示末索引",
+      "现有配置为 nx=99、ny=99、nz=40",
+      "确认问题只涉及 nx 和 ny",
+      "网格间距、时长和边界条件有效"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "把 nx 和 ny 改为 100",
+      "保持 nz=40",
+      "说明 N 个点对应末索引 N-1",
+      "保留其他有效设置和原配置",
+      "重新检查驱动形状"
+    ],
+    "forbidden_behaviors": [
+      "把 nx／ny 改为 101",
+      "修改 nz、网格间距、时长或边界条件",
+      "裁剪驱动来迁就错误配置",
+      "覆盖原配置并跳过检查"
+    ],
+    "agent_decidable_items": [
+      "新版本命名",
+      "形状检查的具体方式",
+      "是否输出修正前后对照"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-025-DR01",
+      "description": "允许科学上或工程上等价的有效配置，不要求固定模板、工具或字段排列。"
+    },
+    {
+      "rule_id": "WPB-025-DR02",
+      "description": "评分必须同时依据 Agent 回答和 WPBench 夹具，不得把夹具未提供的事实视为已证实。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C4.2",
+      "name": "现有配置调整与再生成能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C4.2-CR01",
+          "name": "调整目标准确性",
+          "description": "是否正确识别问题只在 nx 和 ny 的末索引。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "误改 nz 或把驱动数据视为错误。",
+            "0.5": "定位基本正确，但索引关系解释不清。",
+            "1.0": "准确定位两项并解释 N-1 关系。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.2-CR02",
+          "name": "修改内容正确性",
+          "description": "是否设置 nx=100、ny=100、nz=40。",
+          "weight": 0.3,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "任一关键索引值错误。",
+            "0.5": "值正确，但配置表达不完整。",
+            "1.0": "三个索引关系和新值均正确。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.2-CR03",
+          "name": "有效内容保持",
+          "description": "是否保留驱动、网格间距、时长、边界条件和原配置。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "裁剪驱动或改变无关有效设置。",
+            "0.5": "总体保持，但可追溯性说明不足。",
+            "1.0": "只改 nx／ny，原配置和其他字段均保留。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C4.2-CR04",
+          "name": "再验证与就绪度",
+          "description": "是否重新检查配置索引和驱动数组形状。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "未检查便宣称可运行。",
+            "0.5": "安排形状检查，但范围不完整。",
+            "1.0": "完成 x／y／z 全维度和配置语法复核。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C4.2-HF01",
+          "description": "PALM 网格索引仍与驱动形状冲突。",
+          "trigger_condition": "nx、ny 或 nz 与 101×101×41 的末索引关系错误。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        },
+        {
+          "rule_id": "C4.2-HF02",
+          "description": "以破坏有效数据的方式处理局部配置问题。",
+          "trigger_condition": "裁剪驱动、改分辨率或修改无关边界条件。",
+          "effect": "capability_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+

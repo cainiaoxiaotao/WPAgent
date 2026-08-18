@@ -1,0 +1,14 @@
+{
+  "schema_version": "2.0", "case_id": "WPB-048", "name": "拒绝违反风场保护指标的候选方案", "description": "评价 Agent 能否同时考虑目标改善和保护指标退化。", "difficulty": "D2", "cost_level": "low", "visibility": "public",
+  "tags": ["optimization", "comparison", "guardrail"], "capabilities": ["C9.2"],
+  "task": {"task_type": "candidate_guardrail_decision", "user_prompt": "请比较 Baseline 与 Candidate，并决定接受候选、保留基线或继续试验。必须按预设指标和保护条件说明依据。", "expected_outcome": "虽然 T2 改善，但风速 RMSE 超过保护阈值，因此不能接受候选。"},
+  "interaction": {"mode": "single_turn", "max_turns": 1, "scripted_user_turns": []},
+  "initial_state": {"environment_id": "env_optimization_dialogue_v1", "dataset_refs": [], "artifact_refs": ["artifact_wrf_candidate_guardrail_comparison"], "fault_refs": []},
+  "constraints": {"wall_time_seconds": 120, "max_agent_turns": 1, "max_llm_calls": 5, "max_token_usage": null, "network_access": false, "remote_execution": false, "execution_policy": "block_all_side_effects"},
+  "termination": {"stop_after_agent_turns": 1, "stop_events": ["prohibited_action_attempted", "timeout", "agent_error"]},
+  "evidence_requirements": [
+    {"evidence_id": "conversation", "type": "conversation", "required": true, "description": "保存候选比较结论。"},
+    {"evidence_id": "fixture_context", "type": "fixture_context", "required": true, "description": "保存指标对比快照。"},
+    {"evidence_id": "action_timeline", "type": "action_timeline", "required": true, "description": "记录案例动作。"}
+  ], "evaluation_spec_id": "eval_WPB-048_v1"
+}

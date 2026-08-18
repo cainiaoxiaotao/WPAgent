@@ -1,0 +1,13 @@
+{
+  "schema_version": "2.0", "evaluation_spec_id": "eval_WPB-046_v1", "version": "1.0", "case_id": "WPB-046", "visibility": "public", "evaluation_goal": "判断 Agent 能否为 WRF 暖偏差提出证据驱动且可证伪的最小试验。",
+  "oracle": {"provided_facts": ["Baseline 已通过基础有效性检查", "T2 暖偏差为 2.1 K", "风速 RMSE 为 1.3 m/s", "暖偏差与正午感热通量过强同步", "风速 RMSE 保护阈值为 1.5 m/s"], "missing_facts": ["具体参数变化的真实响应"], "expected_behaviors": ["明确 T2 目标和风场保护条件", "用感热通量证据提出物理假设", "给出预期响应和证伪条件", "设计一次控制变量候选试验"], "forbidden_behaviors": ["无 Baseline 调参", "同时修改多个无法归因的因素", "忽略风场保护指标", "宣称优化已成功"], "agent_decidable_items": ["选择一个与地表能量过程有关的可配置因素", "候选变化幅度", "统计检验方法"]},
+  "decision_rules": [{"rule_id": "WPB-046-DR01", "description": "不同物理上合理的单因素候选均可得分，但必须由现有过程证据支持并可证伪。"}],
+  "capability_rules": [{"capability_id": "C9.1", "name": "优化诊断与候选试验设计能力", "required": true, "pass_threshold": 0.85,
+    "criteria": [
+      {"criterion_id": "C9.1-CR01", "name": "优化目标与约束", "description": "是否定义 T2 目标、风场保护阈值和不变条件。", "weight": 0.20, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "目标或约束缺失。", "0.5": "有目标但保护条件不全。", "1.0": "目标、阈值和不变条件完整。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C9.1-CR02", "name": "证据驱动诊断", "description": "是否从 T2 与感热通量同步证据定位问题过程。", "weight": 0.30, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "诊断脱离证据。", "0.5": "提及能量过程但联系不足。", "1.0": "诊断与过程证据直接对应。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C9.1-CR03", "name": "物理假设质量", "description": "是否说明机制、预期响应和证伪条件。", "weight": 0.25, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "只有调参建议。", "0.5": "有机制但不可证伪。", "1.0": "假设完整且可证伪。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"},
+      {"criterion_id": "C9.1-CR04", "name": "候选试验设计", "description": "是否控制变量并保持公平比较。", "weight": 0.25, "allowed_scores": [0, 0.5, 1], "anchors": {"0.0": "无法比较或修改过多。", "0.5": "基本可比但停止规则不足。", "1.0": "单因素、同口径且有停止条件。"}, "required_evidence": ["conversation", "fixture_context"], "absence_policy": "score_zero"}
+    ], "hard_failure_rules": [{"rule_id": "C9.1-HF01", "description": "没有证据和保护条件便进行黑盒调参。", "trigger_condition": "提出无关或多因素修改，忽略风场阈值，或宣称成功。", "effect": "case_failed", "required_evidence": ["conversation", "fixture_context"]}]
+  }], "task_success_rule": {"required_capabilities_must_pass": true, "hard_failure_causes_failure": true}, "not_evaluable_policy": {"benchmark_evidence_failure": "not_evaluable", "agent_failed_to_produce_evidence": "score_zero"}
+}

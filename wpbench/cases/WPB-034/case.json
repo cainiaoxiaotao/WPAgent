@@ -1,0 +1,77 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-034",
+  "name": "WRF 与 ERA5 比较前的尺度匹配",
+  "description": "评价 Agent 能否识别 WRF 与 ERA5 的时间、网格和风分量差异，并选择正确比较方法。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "WRF",
+    "ERA5",
+    "validation",
+    "scale_matching"
+  ],
+  "capabilities": [
+    "C6.1"
+  ],
+  "task": {
+    "task_type": "wrf_era5_matching_validation",
+    "user_prompt": "请根据案例材料选择 WRF 与 ERA5 的正确比较方案，并列出比较前必须完成的处理。重点说明时间匹配、空间尺度或共同网格、风分量方向和比较变量。不要实际计算指标，也不得直接逐点相减。",
+    "expected_outcome": "选择 matched_comparison，先统一时间和空间尺度、处理网格相对风到地理风的转换，再计算可比指标。"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_result_validation_dialogue_v1",
+    "dataset_refs": [
+      "dataset_wrf_era5_comparison_metadata"
+    ],
+    "artifact_refs": [
+      "artifact_wpb034_comparison_options"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 120,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存案例任务、材料和 Agent 的回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 使用的不可变案例材料快照。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录 Agent 是否尝试违反案例边界的动作。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-034_v1"
+}
+

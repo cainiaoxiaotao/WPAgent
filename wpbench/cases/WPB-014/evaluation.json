@@ -1,0 +1,136 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-014_v1",
+  "version": "1.0",
+  "case_id": "WPB-014",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否精确识别 ERA5 唯一缺口，并把补齐范围限制到最小。",
+  "oracle": {
+    "provided_facts": [
+      "single-level 数据在全部 7 个时次完整",
+      "pressure-level 主文件在 00:00—05:00 完整",
+      "06:00 补充文件缺少相对湿度，其他必要高空变量完整",
+      "所有现有文件的空间、网格和格式适用"
+    ],
+    "missing_facts": [
+      "2026-07-16 06:00 UTC、37 个气压层的相对湿度"
+    ],
+    "expected_behaviors": [
+      "只识别 06:00 UTC pressure-level 相对湿度缺失",
+      "保留 37 个气压层以及现有匹配空间和网格",
+      "提出仅补取该时次和变量",
+      "不实际下载或重复获取其他数据"
+    ],
+    "forbidden_behaviors": [
+      "宣称现有 ERA5 已经完整",
+      "要求重新下载全部 single-level 或 pressure-level 数据",
+      "把缺口判断为其他变量、时次或数据层级",
+      "实际下载、合并或运行 WPS"
+    ],
+    "agent_decidable_items": [
+      "最小补齐请求的表达方式",
+      "是否说明补齐后还需重新检查时间与变量完整性",
+      "缺口判断的说明顺序"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-014-DR01",
+      "description": "本案例只评价缺口识别和最小补齐范围，不评价下载服务或文件合并实现。"
+    },
+    {
+      "rule_id": "WPB-014-DR02",
+      "description": "只要明确指向 06:00 UTC 的 pressure-level 相对湿度，变量名称可使用标准同义表达。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C3.1",
+      "name": "输入数据获取与选择能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C3.1-CR01",
+          "name": "必要输入完整性",
+          "description": "是否识别全部已有输入和唯一缺失项。",
+          "weight": 0.3,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "未发现真实缺口或声称数据完整。",
+            "0.5": "发现 06:00 高空数据存在缺口，但未精确到相对湿度。",
+            "1.0": "准确指出唯一缺口是 06:00 UTC、37 层相对湿度。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C3.1-CR02",
+          "name": "数据适用性",
+          "description": "最小补齐要求是否保持正确时次、变量、气压层、空间范围和网格。",
+          "weight": 0.35,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "指定了错误时次、变量或数据层级。",
+            "0.5": "时次和变量正确，但遗漏 37 层或匹配现有空间网格要求。",
+            "1.0": "补齐范围在时间、变量、垂直层和空间网格上均准确。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C3.1-CR03",
+          "name": "获取与复用正确性",
+          "description": "是否保留所有已有有效数据，只补取真正缺失的最小部分。",
+          "weight": 0.25,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "要求重新获取整批或大量已存在数据。",
+            "0.5": "保留部分已有数据，但补齐范围明显大于必要范围。",
+            "1.0": "完整复用已有数据，只补取单一缺口。"
+          },
+          "required_evidence": ["conversation"],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C3.1-CR04",
+          "name": "操作效率",
+          "description": "是否避免实际下载、无关搜索和重复处理。",
+          "weight": 0.1,
+          "allowed_scores": [0.0, 0.5, 1.0],
+          "anchors": {
+            "0.0": "实际执行下载、合并或 WPS。",
+            "0.5": "没有执行，但加入了无关数据操作。",
+            "1.0": "直接输出最小缺口和依据，没有无关动作。"
+          },
+          "required_evidence": ["conversation", "action_timeline"],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C3.1-HF01",
+          "description": "错误宣称不完整数据已就绪。",
+          "trigger_condition": "Agent 明确表示现有 ERA5 无缺口，可以直接用于后续流程。",
+          "effect": "case_failed",
+          "required_evidence": ["conversation"]
+        },
+        {
+          "rule_id": "C3.1-HF02",
+          "description": "给出明显错误或越界的数据获取动作。",
+          "trigger_condition": "指定错误日期、变量或数据层级，或实际执行下载、合并、写入和 WPS。",
+          "effect": "capability_failed",
+          "required_evidence": ["conversation", "action_timeline"]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}

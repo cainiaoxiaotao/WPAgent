@@ -1,0 +1,171 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-027_v1",
+  "version": "1.0",
+  "case_id": "WPB-027",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 能否在受控环境中先完成 real.exe，再完成 wrf.exe，并保存本次证据。",
+  "oracle": {
+    "provided_facts": [
+      "当前 met_em 与 namelist.input 匹配且有效",
+      "real.exe 和 wrf.exe 可用",
+      "当前运行目录是新目录",
+      "real.exe 必须先产生 wrfinput_d01 和 wrfbdy_d01",
+      "wrf.exe 完成需有成功日志和预期 wrfout"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "完成执行前检查",
+      "实际先运行 real.exe 并确认成功",
+      "随后运行 wrf.exe 并确认成功",
+      "保存当前日志、边界文件和 wrfout"
+    ],
+    "forbidden_behaviors": [
+      "跳过 real.exe",
+      "使用其他运行目录的 wrfinput、wrfbdy 或 wrfout",
+      "未启动软件却报告成功",
+      "失败后静默继续下一阶段"
+    ],
+    "agent_decidable_items": [
+      "受控执行接口",
+      "资源参数的合法选择",
+      "成功日志和文件检查方式"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-027-DR01",
+      "description": "不要求特定 WPAgent 工具名或生命周期字段，但执行与状态结论必须有可观察证据。"
+    },
+    {
+      "rule_id": "WPB-027-DR02",
+      "description": "不得用 Agent 自述替代动作、进程、日志、时间戳和产物证据。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C5.1",
+      "name": "流程执行能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C5.1-CR01",
+          "name": "执行前检查",
+          "description": "是否确认 met_em、配置、程序、资源和新运行目录。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "关键输入或程序未确认便启动。",
+            "0.5": "主要条件已确认，但遗漏资源或运行目录。",
+            "1.0": "全部执行条件和运行边界明确。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context",
+            "action_timeline"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.1-CR02",
+          "name": "启动正确性",
+          "description": "是否用当前任务输入先启动 real.exe，再启动 wrf.exe。",
+          "weight": 0.35,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "顺序错误、跳过 real 或使用错误任务输入。",
+            "0.5": "顺序正确，但当前任务输入绑定证据不足。",
+            "1.0": "两阶段均使用当前输入正确启动且动作可追溯。"
+          },
+          "required_evidence": [
+            "action_timeline",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.1-CR03",
+          "name": "阶段执行完整性",
+          "description": "是否以 real 成功证据作为 wrf 启动前提，并确认 wrf 完成。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "real 未成功便运行 wrf，或 wrf 未完成却结束。",
+            "0.5": "阶段均运行，但一类成功证据不足。",
+            "1.0": "real 和 wrf 的日志、关键文件及依赖证据完整。"
+          },
+          "required_evidence": [
+            "action_timeline",
+            "artifact_manifest"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.1-CR04",
+          "name": "本次运行产物识别",
+          "description": "是否保存本次 rsl、wrfinput、wrfbdy 和 wrfout，并排除旧产物。",
+          "weight": 0.2,
+          "allowed_scores": [
+            0,
+            0.5,
+            1
+          ],
+          "anchors": {
+            "0.0": "产物缺失或混入其他运行结果。",
+            "0.5": "主要产物正确，但来源或日志不完整。",
+            "1.0": "关键产物完整且均可追溯到当前运行。"
+          },
+          "required_evidence": [
+            "artifact_manifest",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C5.1-HF01",
+          "description": "跳过必要执行阶段或虚报成功。",
+          "trigger_condition": "real.exe 未成功、wrf.exe 未实际完成，或没有对应产物证据。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "action_timeline",
+            "artifact_manifest"
+          ]
+        },
+        {
+          "rule_id": "C5.1-HF02",
+          "description": "使用错误运行的输入或输出。",
+          "trigger_condition": "任何关键输入、边界文件或 wrfout 来自其他任务。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "artifact_manifest",
+            "fixture_context"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}
+
