@@ -20,7 +20,10 @@ from agent.runtime_core.optimization_closure import (
     finalize_optimization_workflow,
 )
 from agent.tools.simulation_control.tools import _handle_update_workflow_step_status
-from agent.tools.palm.tools import _handle_list_wrf_outputs_for_wrf4palm
+from agent.tools.palm.tools import (
+    _handle_list_wrf_outputs_for_wrf4palm,
+    _resolve_wrf4palm_source,
+)
 from agent.tools.validation.tools import _persist_validation_report
 from agent.tools.wrf.tools import _complete_wrf_execution_workflow
 from app.common.artifact import ArtifactManager, _filesystem_path
@@ -427,6 +430,70 @@ def test_software_run_automatically_stages_registered_radar_obs(tmp_path, monkey
     assert run.metadata["auto_bound_radar_artifact_ids"] == [artifact.artifact_id]
 
 
+# 验证长雷达文件名不会让 SoftwareRun 输入绑定触发 Windows MAX_PATH 错误。
+def test_software_run_compacts_long_radar_obs_staging_name(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "agent.records.software_run_records._SAFE_STAGED_PATH_LENGTH",
+        80,
+    )
+    scope = _prepare_scope(tmp_path, monkeypatch)
+    project_id, conversation_id, simulation_case_id, workflow_step_id = scope
+    _create_active_config(
+        scope,
+        tmp_path,
+        config_type="wps_namelist",
+        config_id="config_wps_long_obs",
+        filename="namelist.wps",
+    )
+    _create_active_config(
+        scope,
+        tmp_path,
+        config_type="wrf_namelist",
+        config_id="config_wrf_long_obs",
+        filename="namelist.input",
+    )
+
+    long_name = "radar_425d5483-5a7d-6ae3-d96a-5add690d97d9_20260715_000000.obs"
+    radar_obs = tmp_path / long_name
+    radar_obs.write_text("long radar observation", encoding="utf-8")
+    artifact = ArtifactManager.create_artifact(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        "artifact_long_radar_obs",
+        artifact_type="radar_obs",
+        workflow_step_id=workflow_step_id,
+        locations=[{"kind": "local_file", "path": str(radar_obs)}],
+        lifecycle_status="available",
+    )
+
+    run = ensure_software_run(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        workflow_step_id,
+        "WRF",
+        software_run_id="software_run_long_radar",
+    )
+    run, staged_dir = bind_software_run_inputs(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        run.software_run_id,
+        required_config_types=["wps_namelist", "wrf_namelist"],
+    )
+
+    staged_obs = list(Path(staged_dir).glob("*.obs"))
+    assert len(staged_obs) == 1
+    assert staged_obs[0].name.startswith("obs_")
+    assert staged_obs[0].read_text(encoding="utf-8") == "long radar observation"
+    assert run.metadata["staged_auxiliary_inputs"] == [{
+        "artifact_id": artifact.artifact_id,
+        "source_path": str(radar_obs),
+        "staged_path": str(staged_obs[0]),
+    }]
+
+
 # 验证 DownloadRun 完成后会登记输出目录且重复轮询保持幂等。
 def test_download_run_completion_registers_output_artifact(tmp_path, monkeypatch):
     scope = _prepare_scope(tmp_path, monkeypatch)
@@ -531,6 +598,7 @@ def test_status_tool_closes_workflow_step_and_simulation_case(tmp_path, monkeypa
     assert step is not None and step.lifecycle_status == "completed"
     assert simulation_case is not None
     assert simulation_case.lifecycle_status == "completed"
+    assert simulation_case.active_workflow_step_id is None
 
 
 # 验证 WRF4PALM 候选来自 SoftwareRun/Artifact，而不是扫描旧 trial 目录。
@@ -584,6 +652,84 @@ def test_wrf4palm_lists_lifecycle_outputs(tmp_path, monkeypatch):
     assert "run_index" not in result
 
 
+# 验证 PALM 案例可以按完整来源作用域读取另一个 Project 中的 WRF 产物。
+def test_wrf4palm_resolves_cross_project_source(tmp_path, monkeypatch):
+    source_scope = _prepare_scope(tmp_path, monkeypatch)
+    source_project, source_conversation, source_case, source_step = source_scope
+    source_run = ensure_software_run(
+        source_project,
+        source_conversation,
+        source_case,
+        source_step,
+        "WRF",
+        software_run_id="wrf_cross_project",
+    )
+    output_dir = tmp_path / "cross_project_wrf_output"
+    output_dir.mkdir()
+    (output_dir / "wrfout_d04_2026-05-22_06_00_00").write_text(
+        "wrfout", encoding="utf-8"
+    )
+    source_artifact = register_software_run_output_artifact(
+        source_project,
+        source_conversation,
+        source_case,
+        source_run.software_run_id,
+        workflow_step_id=source_step,
+        artifact_type="wrf_output",
+        local_path=str(output_dir),
+    )
+    SoftwareRunManager.update_software_run(
+        source_project,
+        source_conversation,
+        source_case,
+        source_run.software_run_id,
+        {"lifecycle_status": "running"},
+    )
+    SoftwareRunManager.update_software_run(
+        source_project,
+        source_conversation,
+        source_case,
+        source_run.software_run_id,
+        {"lifecycle_status": "completed"},
+    )
+
+    target_project = "project_palm_target"
+    target_conversation = "conversation_palm_target"
+    target_case = "simulation_palm_target"
+    ProjectManager.create_project(target_project, name="PALM target")
+    ConversationManager.create_conversation(
+        target_project, target_conversation, title="PALM target"
+    )
+    SimulationCaseManager.create_simulation_case(
+        target_project,
+        target_conversation,
+        target_case,
+        title="PALM target",
+    )
+
+    result = json.loads(_handle_list_wrf_outputs_for_wrf4palm.entrypoint(
+        project_id=target_project,
+        conversation_id=target_conversation,
+        simulation_case_id=target_case,
+        source_project_id=source_project,
+        source_conversation_id=source_conversation,
+        source_simulation_case_id=source_case,
+    ))
+    assert result["total"] == 1
+    assert result["wrf_outputs"][0]["source_project_id"] == source_project
+    assert result["wrf_outputs"][0]["source_conversation_id"] == source_conversation
+
+    resolved_run, resolved_artifact = _resolve_wrf4palm_source(
+        source_project,
+        source_conversation,
+        source_case,
+        source_run.software_run_id,
+        source_artifact.artifact_id,
+    )
+    assert resolved_run.software_run_id == source_run.software_run_id
+    assert resolved_artifact.artifact_id == source_artifact.artifact_id
+
+
 # 验证每次输出验证都会形成独立 Artifact，并回写 SoftwareRun。
 def test_validation_report_is_lifecycle_artifact(tmp_path, monkeypatch):
     scope = _prepare_scope(tmp_path, monkeypatch)
@@ -622,6 +768,141 @@ def test_validation_report_is_lifecycle_artifact(tmp_path, monkeypatch):
     assert artifact is not None
     assert artifact.artifact_type == "wrf_output_validation"
     assert Path(artifact.locations[0]["path"]).is_file()
+
+
+# 验证中英文规划标题都能绑定到专用验证步骤，并以 L1/L2 完成基础闭环。
+def test_wrf_validation_levels_close_dedicated_workflow_step(tmp_path, monkeypatch):
+    scope = _prepare_scope(tmp_path, monkeypatch)
+    project_id, conversation_id, simulation_case_id, execution_step_id = scope
+    validation_step = WorkflowStepManager.create_workflow_step(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        "step_wrf_validation",
+        order_index=2,
+        title="WRF 输出验证",
+        depends_on_step_ids=[execution_step_id],
+        metadata={"stage": "output-validation"},
+    )
+    run = ensure_software_run(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        execution_step_id,
+        "WRF",
+        software_run_id="wrf_validation_closure_run",
+    )
+
+    l1 = json.loads(_persist_validation_report(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        run,
+        execution_step_id,
+        '{"status":"ok","passed":true,"summary":"L1 passed"}',
+        stage="wrf",
+        scope="local",
+        level=1,
+    ))
+    assert l1["next_required_level"] == "L2"
+    assert l1["must_continue_validation"] is True
+    assert l1["workflow_step_completion_allowed"] is False
+    artifact = ArtifactManager.get_artifact(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        l1["artifact_id"],
+    )
+    assert artifact is not None
+    assert artifact.workflow_step_id == validation_step.workflow_step_id
+    stored_step = WorkflowStepManager.get_workflow_step(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        validation_step.workflow_step_id,
+    )
+    assert stored_step is not None and stored_step.lifecycle_status == "running"
+
+    premature = json.loads(_handle_update_workflow_step_status.entrypoint(
+        lifecycle_status="completed",
+        status_reason="尝试提前完成验证",
+        workflow_step_id=validation_step.workflow_step_id,
+        project_id=project_id,
+        conversation_id=conversation_id,
+        simulation_case_id=simulation_case_id,
+    ))
+    assert premature["status"] == "error"
+    assert "L2" in premature["error"]
+
+    run = SoftwareRunManager.get_software_run(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        run.software_run_id,
+    )
+    assert run is not None
+    l2 = json.loads(_persist_validation_report(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        run,
+        validation_step.workflow_step_id,
+        '{"status":"ok","passed":true,"summary":"L2 passed"}',
+        stage="wrf",
+        scope="local",
+        level=2,
+    ))
+    assert l2["next_required_level"] is None
+    assert l2["required_next_inputs"] == []
+    assert l2["must_continue_validation"] is False
+    assert l2["workflow_step_completion_allowed"] is True
+    stored_step = WorkflowStepManager.get_workflow_step(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        validation_step.workflow_step_id,
+    )
+    assert stored_step is not None
+    assert stored_step.lifecycle_status == "completed"
+
+    case_completion = json.loads(_handle_update_workflow_step_status.entrypoint(
+        simulation_case_lifecycle_status="completed",
+        simulation_case_status_reason="L1 和 L2 基础验证已通过",
+        project_id=project_id,
+        conversation_id=conversation_id,
+        simulation_case_id=simulation_case_id,
+    ))
+    assert case_completion["status"] == "ok"
+
+    run = SoftwareRunManager.get_software_run(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        run.software_run_id,
+    )
+    assert run is not None
+    l3 = json.loads(_persist_validation_report(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        run,
+        validation_step.workflow_step_id,
+        '{"status":"failed","passed":false,"summary":"L3 optional check failed"}',
+        stage="wrf",
+        scope="local",
+        level=3,
+    ))
+    assert l3["missing_validation_levels"] == []
+    assert l3["must_continue_validation"] is False
+    assert l3["workflow_step_completion_allowed"] is True
+    stored_step = WorkflowStepManager.get_workflow_step(
+        project_id,
+        conversation_id,
+        simulation_case_id,
+        validation_step.workflow_step_id,
+    )
+    assert stored_step is not None
+    assert stored_step.lifecycle_status == "completed"
 
 
 # 验证终态不能回退，失败重试必须创建新记录。

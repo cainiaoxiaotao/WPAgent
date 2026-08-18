@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from app.services.ssh_skill_client import SshSkillClient, _load_ssh_config
+from app.services.ssh_skill_client import SshSkillClient, _load_server_config
 
 
 class FakeStat:
@@ -10,22 +10,29 @@ class FakeStat:
         self.st_size = size
 
 
-def test_ssh_config_supports_utf8_chinese_comments(tmp_path):
-    """Windows 下的 UTF-8 中文注释不应导致 SSH 别名解析失败。"""
-    config_path = tmp_path / "config"
+def test_user_config_loads_password_authentication(tmp_path):
+    """SSH 连接信息只从 user_config.yaml 的 server 配置块读取。"""
+    config_path = tmp_path / "user_config.yaml"
     config_path.write_text(
-        "# 成都服务器配置\n"
-        "Host wrf-server\n"
-        "  HostName example.host\n"
-        "  User user\n",
+        "server:\n"
+        "  host: 10.0.0.1\n"
+        "  port: 2222\n"
+        "  username: user\n"
+        "  auth_type: password\n"
+        "  password: secret\n",
         encoding="utf-8",
     )
 
-    config = _load_ssh_config(config_path)
-    resolved = config.lookup("wrf-server")
+    config = _load_server_config(config_path)
 
-    assert resolved["hostname"] == "example.host"
-    assert resolved["user"] == "user"
+    assert config == {
+        "host": "10.0.0.1",
+        "port": 2222,
+        "username": "user",
+        "auth_type": "password",
+        "password": "secret",
+        "identity_file": "",
+    }
 
 
 class FakeChannel:

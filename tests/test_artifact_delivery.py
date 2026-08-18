@@ -180,7 +180,7 @@ def test_publish_artifact_can_register_remote_driver_file(tmp_path, monkeypatch)
     fake = _FakeUploadClient()
     monkeypatch.setattr(
         "app.services.ssh_skill_client.get_shared_client",
-        lambda alias: fake,
+        lambda: fake,
     )
 
     remote_path = (

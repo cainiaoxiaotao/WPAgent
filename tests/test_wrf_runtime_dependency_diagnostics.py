@@ -1,6 +1,9 @@
 from pathlib import Path
 
-from agent.tools.wrf.tools import _extract_missing_runtime_files
+from agent.tools.wrf.tools import (
+    _extract_missing_runtime_files,
+    _rsl_log_candidates,
+)
 from app.functions.namelist_pair_validation import validate_namelist_pair
 from app.functions.provider_wrf import _read_namelist_int
 
@@ -101,6 +104,28 @@ Fortran runtime error: Cannot open file 'namelist.input': No such file or direct
 
     assert any("CAMtr_volume_mixing_ratio" in item for item in evidence)
     assert any("namelist.input" in item for item in evidence)
+
+
+def test_rsl_candidates_resolve_software_run_id():
+    """SoftwareRun ID 必须指向本次隔离运行目录。"""
+    candidates = _rsl_log_candidates(
+        "swrun_20260729_140417_24ea8e",
+        "/remote/WRF/test/em_real",
+    )
+
+    assert candidates[0] == (
+        "/remote/WRF/test/em_real/runs/"
+        "swrun_20260729_140417_24ea8e/wrf/rsl.error.0000"
+    )
+
+
+def test_rsl_candidates_preserve_direct_log_path():
+    """调用方提供具体日志文件时不能再次追加文件名。"""
+    path = "/remote/run/rsl.error.0000"
+
+    candidates = _rsl_log_candidates(path, "/remote/WRF/test/em_real")
+
+    assert candidates[0] == path
 
 
 def test_namelist_validation_rejects_unverified_cam_workaround(tmp_path: Path):

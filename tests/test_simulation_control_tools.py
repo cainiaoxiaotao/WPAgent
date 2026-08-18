@@ -129,6 +129,7 @@ def test_simulation_planning_creation_chain(tmp_path, monkeypatch):
     assert completed_result["active_workflow_step_id"] == second_step["workflow_step_id"]
     assert completed_result["next_workflow_step_id"] == second_step["workflow_step_id"]
     assert completed_result["recommended_next_skill"] == "wrf-namelist-generation"
+    assert "配置生成" in completed_result["simulation_case"]["metadata"]["status_reason"]
 
     second_running_result = json.loads(_handle_update_workflow_step_status.entrypoint(
         lifecycle_status="running",

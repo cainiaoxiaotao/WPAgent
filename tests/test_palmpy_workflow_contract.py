@@ -18,6 +18,7 @@ from agent.tools.palm.tools import (
     _handle_validate_palm_config,
     _build_vars_dict,
     _choose_wrf_domain,
+    _derive_wrf4palm_vertical,
     _render_template,
     _normalize_palmpy_input_contract,
     _remote_artifact_inputs,
@@ -25,7 +26,7 @@ from agent.tools.palm.tools import (
     _wrf_domain_from_name,
 )
 from agent.tools.palm.diagnose_log import _handle_diagnose_palm_log
-from app.services.namelist_renderer import _FALLBACK_PALM
+from app.services.namelist_renderer import _FALLBACK_PALM, _FALLBACK_WRF4PALM
 from agent.tools.remote_control.tools import _managed_config_mutation_error
 from app.functions.provider_palm import (
     _build_palm_launch_command,
@@ -102,6 +103,9 @@ def test_wrf4palm_and_diagnosis_schemas_expose_new_contract_names():
 
     assert prepare == PREPARE_WRF4PALM_DATA_SCHEMA
     assert "wrf_domain" in prepare["properties"]
+    assert "wrf_project_id" in prepare["required"]
+    assert "wrf_conversation_id" in prepare["required"]
+    assert "wrf_artifact_id" in prepare["required"]
     assert "software_run_dir" in diagnose["properties"]
     assert "trial_dir" not in diagnose["properties"]
 
@@ -339,6 +343,8 @@ def test_palm_launch_command_uses_config_home():
     assert "HOME=/home/user/palm" in command
     assert "PALM_HOME=/home/user/palm" in command
     assert "-c default" in command
+    assert "-X 8 -T 8" in command
+    assert "-Y " not in command
 
 
 def test_wrf4palm_grid_defaults_follow_palm_index_convention():
@@ -489,3 +495,50 @@ dynamic_ts = 3600,
 
     assert result["passed"] is False
     assert result["missing_times"] == ["2026-05-22_14:00:00"]
+
+
+def test_wrf4palm_vertical_accepts_palm_dz_m():
+    """WRF4PALM 应接受 palm_dz_m 并渲染进 wrf4palm.ini 的 [domain] dz。"""
+    values = _build_vars_dict({
+        "palm_nx": 49,
+        "palm_ny": 49,
+        "palm_nz": 30,
+        "palm_dx_m": 20,
+        "palm_dy_m": 20,
+        "palm_dz_m": 20,
+        "center_lat": 30.461221,
+        "center_lon": 104.032826,
+        "palm_z_origin": 458.0,
+    })
+    content = _render_template(_FALLBACK_WRF4PALM, values)
+    assert "dz        = 20.0," in content
+    assert "nz        = 30," in content
+
+
+def test_wrf4palm_vertical_derives_nz_from_zmax():
+    """给定 palm_dz_m + palm_zmax 时自动推导 palm_nz，域顶 = nz × dz。"""
+    warnings: list[str] = []
+    params = _derive_wrf4palm_vertical(
+        {"palm_dz_m": 20, "palm_zmax": 600}, warnings
+    )
+    assert params["palm_nz"] == 30
+    assert warnings
+
+
+def test_wrf4palm_vertical_grows_nz_when_zmax_exceeds():
+    """显式 nz 的均匀域顶低于 palm_zmax 时自动调大 nz 并告警。"""
+    warnings: list[str] = []
+    params = _derive_wrf4palm_vertical(
+        {"palm_dz_m": 10, "palm_zmax": 600, "palm_nz": 30}, warnings
+    )
+    assert params["palm_nz"] == 60
+    assert any("调至 60" in item for item in warnings)
+
+
+def test_wrf4palm_vertical_default_compat():
+    """不传垂直参数时保持默认行为，不改变原有 params。"""
+    warnings: list[str] = []
+    params = _derive_wrf4palm_vertical({"palm_nx": 49, "palm_ny": 49}, warnings)
+    assert "palm_nz" not in params
+    assert "palm_dz_m" not in params
+    assert warnings == []

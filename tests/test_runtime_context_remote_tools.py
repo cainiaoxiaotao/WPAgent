@@ -40,7 +40,6 @@ def test_ssh_execute_uses_simulation_case_scope(monkeypatch):
     monkeypatch.setattr(
         "agent.tools.remote_control.tools._load_remote_config",
         lambda: {
-            "ssh_alias": "fake",
             "workspace_root": "/workspace",
             "wrf_home": "/workspace",
             "allowed_roots": ["/workspace"],
@@ -48,7 +47,7 @@ def test_ssh_execute_uses_simulation_case_scope(monkeypatch):
     )
     monkeypatch.setattr(
         "app.services.ssh_skill_client.get_shared_client",
-        lambda alias: fake,
+        lambda: fake,
     )
 
     result = json.loads(_handle_limited_ssh_execute.entrypoint(

@@ -158,6 +158,51 @@ def test_validate_namelist_pair_accepts_wrf_root_parent_zero(tmp_path):
     assert result["valid"] is True
 
 
+def test_validate_namelist_pair_rejects_soil_lsm_without_soil_levels(tmp_path):
+    """需要土壤输入的陆面方案不能与零土壤层组合。"""
+    wps_path = tmp_path / "namelist.wps"
+    wrf_path = tmp_path / "namelist.input"
+    wps_path.write_text(_WPS, encoding="utf-8")
+    wrf_path.write_text(
+        _WRF.replace(
+            " max_dom = 1,\n",
+            " max_dom = 1,\n num_metgrid_soil_levels = 0,\n",
+            1,
+        ),
+        encoding="utf-8",
+    )
+
+    result = validate_namelist_pair(wps_path, wrf_path)
+
+    assert result["valid"] is False
+    assert any(
+        "num_metgrid_soil_levels=0" in item["message"]
+        for item in result["errors"]
+    )
+
+
+def test_validate_namelist_pair_rejects_fractional_seaice_without_noah(tmp_path):
+    """fractional sea ice 不能与非 Noah 的陆面方案组合。"""
+    wps_path = tmp_path / "namelist.wps"
+    wrf_path = tmp_path / "namelist.input"
+    wps_path.write_text(_WPS, encoding="utf-8")
+    wrf_path.write_text(
+        _WRF.replace(
+            " sf_surface_physics = 2,\n",
+            " sf_surface_physics = 1,\n fractional_seaice = 1,\n",
+        ),
+        encoding="utf-8",
+    )
+
+    result = validate_namelist_pair(wps_path, wrf_path)
+
+    assert result["valid"] is False
+    assert any(
+        "fractional_seaice=1" in item["message"]
+        for item in result["errors"]
+    )
+
+
 def _wrf_with_fdda(
     obs_twindo: float,
     *,
@@ -276,6 +321,50 @@ def test_validate_namelist_pair_rejects_copied_fdda_end_as_auxinput_hours(tmp_pa
     assert result["valid"] is False
     assert any(
         item["category"] == "fdda" and "前者单位是小时、后者单位是分钟" in item["message"]
+        for item in result["errors"]
+    )
+
+
+def test_validate_namelist_pair_rejects_float_auxinput_end_hours(tmp_path):
+    """WRF Registry 的整数参数不能写成浮点字面量。"""
+    wps_path = tmp_path / "namelist.wps"
+    wrf_path = tmp_path / "namelist.input"
+    wps_path.write_text(_WPS, encoding="utf-8")
+    wrf_path.write_text(
+        _wrf_with_fdda(0.5).replace(
+            "auxinput11_end_h = 3,",
+            "auxinput11_end_h = 3.0,",
+        ),
+        encoding="utf-8",
+    )
+
+    result = validate_namelist_pair(wps_path, wrf_path)
+
+    assert result["valid"] is False
+    assert any(
+        item["category"] == "fdda" and "不能写成 3.0" in item["message"]
+        for item in result["errors"]
+    )
+
+
+def test_validate_namelist_pair_rejects_float_auxinput_interval(tmp_path):
+    """带秒后缀的输入间隔仍然是整数参数。"""
+    wps_path = tmp_path / "namelist.wps"
+    wrf_path = tmp_path / "namelist.input"
+    wps_path.write_text(_WPS, encoding="utf-8")
+    wrf_path.write_text(
+        _wrf_with_fdda(0.5).replace(
+            "auxinput11_interval_s = 180,",
+            "auxinput11_interval_s = 180.0,",
+        ),
+        encoding="utf-8",
+    )
+
+    result = validate_namelist_pair(wps_path, wrf_path)
+
+    assert result["valid"] is False
+    assert any(
+        item["category"] == "fdda" and "不能写成 240.0" in item["message"]
         for item in result["errors"]
     )
 
@@ -485,6 +574,27 @@ def test_validate_wps_namelist_accepts_centered_nested_domain(tmp_path):
     assert result["valid"] is True
     assert result["domain_geometry"]["passed"] is True
     assert result["domain_geometry"]["offset_km"] < 1
+
+
+def test_validate_wps_namelist_normalizes_legacy_center_requirement(tmp_path):
+    """旧的 center.lat/lon 写法也应被归一化为顶层经纬度后校验。"""
+    wps_path = tmp_path / "namelist.wps"
+    wps_path.write_text(_NESTED_WPS, encoding="utf-8")
+
+    result = validate_wps_namelist(
+        wps_path,
+        domain_requirement={
+            "target_domain": "d04",
+            "mode": "center",
+            "center": {"lat": 30.54, "lon": 104.31},
+            "tolerance_km": 2,
+        },
+    )
+
+    assert result["valid"] is True
+    assert result["domain_geometry"]["passed"] is True
+    assert result["domain_geometry"]["target"]["latitude"] == pytest.approx(30.54)
+    assert result["domain_geometry"]["target"]["longitude"] == pytest.approx(104.31)
 
 
 def test_validate_wps_namelist_requires_nested_domain_target(tmp_path):

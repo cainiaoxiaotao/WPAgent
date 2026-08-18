@@ -82,7 +82,7 @@ def test_remote_roots_only_include_declared_remote_posix_paths():
             "remote_path": "/srv/wpagent/data/ERA5",
             "local_path": "D:/workspace/data",
         },
-        "server": {"ssh_alias": "wrf-server"},
+        "server": {"host": "example.host", "username": "user", "port": 22},
         "custom": {
             "nested": [{"another_remote_path": "/shared/custom/input"}],
         },
@@ -120,7 +120,6 @@ def test_ssh_execute_bootstraps_case_directory(monkeypatch):
     monkeypatch.setattr(
         "agent.tools.remote_control.tools._load_remote_config",
         lambda: {
-            "ssh_alias": "fake",
             "workspace_root": "/srv/wpagent",
             "wrf_home": "/srv/wpagent",
             "allowed_roots": ALLOWED_ROOTS,
@@ -128,7 +127,7 @@ def test_ssh_execute_bootstraps_case_directory(monkeypatch):
     )
     monkeypatch.setattr(
         "app.services.ssh_skill_client.get_shared_client",
-        lambda alias: fake,
+        lambda: fake,
     )
 
     result = json.loads(_handle_limited_ssh_execute.entrypoint(
