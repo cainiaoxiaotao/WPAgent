@@ -30,7 +30,9 @@ WPAgent 面向城市气象、边界层过程与微尺度环境研究，构建了
 - `Skill` 保存分阶段工作流提示词和领域知识。
 - `Tool` 执行文件、远程、下载、配置、运行、验证和报告等确定性操作。
 - `Lifecycle` 记录 Project、Conversation、SimulationCase、WorkflowStep、SoftwareRun、ConfigVersion、Artifact 和 AgentRun。
+## 系统架构
 
+![WPAgent 系统架构](docs/assets/images/readme/system-architecture.png)
 ## 能力概览
 
 - WRF 中尺度模拟：规划、ERA5 数据准备、嵌套网格、namelist 生成、WPS/WRF 执行、输出收集。
@@ -42,17 +44,47 @@ WPAgent 面向城市气象、边界层过程与微尺度环境研究，构建了
 - 经验沉淀：把成功配置、失败修复、无效尝试和场景经验写入知识库。
 - 前端界面：查看对话、日志、生命周期、文档和产物。
 
-## 工作流示意
+## 界面预览
 
-![WPAgent User Workflow](docs/assets/images/user-workflow.svg)
+WPAgent 提供面向模拟任务的 Web 前端，支持自然语言对话、运行过程查看、知识管理、经验进化和内置文档。
 
-## 模拟链路
+### 启动界面
 
-![Simulation Chains](docs/assets/images/simulation-chains.svg)
+![WPAgent 启动界面](docs/assets/images/readme/frontend-splash.png)
 
-## 系统架构
+### 对话与运行进度
 
-![Developer Architecture](docs/assets/images/developer-architecture.svg)
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/images/readme/frontend-chat-light.png" alt="WPAgent 对话界面（浅色模式）" /></td>
+    <td width="50%"><img src="docs/assets/images/readme/frontend-chat-dark.png" alt="WPAgent 对话界面（深色模式）" /></td>
+  </tr>
+  <tr>
+    <td align="center">浅色模式</td>
+    <td align="center">深色模式</td>
+  </tr>
+</table>
+
+### 知识与经验管理
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/images/readme/frontend-knowledge-base.png" alt="WPAgent 知识库" /></td>
+    <td width="50%"><img src="docs/assets/images/readme/frontend-evolution-center.png" alt="WPAgent 进化中心" /></td>
+  </tr>
+  <tr>
+    <td align="center">知识库</td>
+    <td align="center">进化中心</td>
+  </tr>
+</table>
+
+### 内置文档
+
+![WPAgent 内置文档](docs/assets/images/readme/frontend-documentation.png)
+
+
+
+
 
 ## 目录结构
 
