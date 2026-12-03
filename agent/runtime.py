@@ -71,6 +71,7 @@ from agent.runtime_core.optimization_closure import (
 )
 from agent.runtime_core.preparation import prepare_runtime_for_input
 from agent.runtime_core.run_finalization import finalize_run
+from agent.runtime_core.repetition_guard import RuntimeRepetitionGuard
 from agent.runtime_core.tool_execution import (
     emit_tool_end,
     emit_tool_start,
@@ -88,7 +89,7 @@ from app.common.state import StateManager
 from app.skills.loader import SkillLoader
 
 
-MAX_TOOL_ROUNDS = 99999
+MAX_TOOL_ROUNDS = 256
 """单次 run() 中最多工具调用轮数。防止无限循环。"""
 
 # 需要用户确认的昂贵/危险操作
@@ -218,6 +219,8 @@ class WPAgent:
         self._lifecycle_state = RuntimeLifecycleState()
         self._active_agent_run_id: str | None = None
         self._optimization_artifact_publish_status: str | None = None
+        self._repetition_guard = RuntimeRepetitionGuard()
+        self._force_final_response = False
 
     # ── 事件发送 ──────────────────────────────────────────────────────────
 
@@ -266,6 +269,8 @@ class WPAgent:
 
         # 重置中断标志
         self._interrupted.clear()
+        self._repetition_guard.reset()
+        self._force_final_response = False
         self._active_agent_run_id = agent_run_id or None
         self._optimization_artifact_publish_status = None
         self._lifecycle_state = initialize_lifecycle_state(
@@ -282,6 +287,7 @@ class WPAgent:
 
         # 基于用户输入动态选择 Skill 和 tool group
         self._prepare_runtime(user_input_str)
+        self._repetition_guard.remember_skills(self._active_skill_names())
 
         if project_id:
             self._update_runtime_context()
@@ -559,7 +565,9 @@ class WPAgent:
             response = call_llm_round(
                 provider=self._provider,
                 messages=self._messages,
-                tool_schemas=self._tool_schemas,
+                tool_schemas=(
+                    [] if self._force_final_response else self._tool_schemas
+                ),
                 temperature=LOOP_TEMPERATURE,
                 round_index=_round,
                 max_tool_rounds=MAX_TOOL_ROUNDS,
@@ -667,6 +675,7 @@ class WPAgent:
 
     def _handle_tool_calls(self, tool_calls: list[ToolCall]) -> str | None:
         """使用工具快照执行本轮调用，并在批次末应用 Skill 切换。"""
+        self._repetition_guard.begin_tool_round(len(tool_calls))
         tools_snapshot = dict(self._tools)
         pending_transition: CapabilityTransition | None = None
         pending_recovery_reason: str | None = None
@@ -727,6 +736,28 @@ class WPAgent:
                 warn(f"无法自动加载 recovery-management: {exc}")
         if pending_transition is not None:
             self._apply_capability_transition(pending_transition)
+        convergence_action = self._repetition_guard.finish_tool_round()
+        if convergence_action == "warn":
+            self._messages.append(Message(
+                role="system",
+                content=(
+                    "【收束提醒】本轮所有工具调用都在重复请求当前上下文中"
+                    "已经存在的 Skill 或文件片段。请停止重复读取，直接使用"
+                    "已有证据回答用户；只有提出不同且必要的操作时才继续调用工具。"
+                ),
+            ))
+            info("[RUNTIME_GUARD] action=convergence_warning reason=duplicate_context")
+        elif convergence_action == "force_final":
+            self._force_final_response = True
+            self._messages.append(Message(
+                role="system",
+                content=(
+                    "【强制收束】你已经连续两轮只请求重复上下文。下一轮工具"
+                    "暂时不可用。请立即根据已有消息、工具结果和生命周期状态"
+                    "生成面向用户的最终回复，不要描述内部限制。"
+                ),
+            ))
+            info("[RUNTIME_GUARD] action=force_final reason=duplicate_context")
         return None
 
     def _handle_tool_call(
@@ -765,6 +796,34 @@ class WPAgent:
             ))
             return None
 
+        duplicate_read_result = self._repetition_guard.duplicate_read_result(
+            tc.name,
+            tc.input,
+        )
+        if duplicate_read_result is not None:
+            self._repetition_guard.observe_tool_call(duplicate_context=True)
+            emit_tool_start(
+                tc=tc,
+                emit=self._emit,
+                trace_recorder=self._trace_recorder,
+                debug_log=debug,
+            )
+            self._messages.append(make_tool_message(tc, duplicate_read_result))
+            emit_tool_end(
+                tc=tc,
+                result_str=duplicate_read_result,
+                emit=self._emit,
+                trace_recorder=self._trace_recorder,
+                debug_log=debug,
+            )
+            info(
+                "[CAPABILITY] action=duplicate_read_skipped "
+                f"path={json.dumps(tc.input.get('path', ''), ensure_ascii=False)}"
+            )
+            return None
+
+        self._repetition_guard.observe_tool_call(duplicate_context=False)
+
         self._inject_lifecycle_tool_args(tc, fn)
         managed_error = self._validate_managed_tool_call(tc)
         if managed_error:
@@ -797,6 +856,11 @@ class WPAgent:
             set_emit=_set_emit,
             set_tool_context=self._set_tool_context,
             error_log=error,
+        )
+        self._repetition_guard.remember_read_result(
+            tc.name,
+            tc.input,
+            result_str,
         )
         result_str = postprocess_tool_result(
             tool_name=tc.name,
@@ -845,13 +909,35 @@ class WPAgent:
                 current_tools=current_tools,
                 all_tools=self._all_tools,
             )
-            result_str = transition.result_json()
+            requested_names = [
+                doc.name for doc in transition.requested_documents
+            ]
+            already_delivered = self._repetition_guard.repeated_skill_names(
+                requested_names
+            )
+            transition_is_noop = (
+                transition.state.all_skill_names()
+                == current_state.all_skill_names()
+                and not transition.added_tool_names
+                and not transition.removed_tool_names
+            )
+            self._repetition_guard.observe_tool_call(
+                duplicate_context=(
+                    bool(requested_names)
+                    and len(already_delivered) == len(requested_names)
+                    and transition_is_noop
+                )
+            )
+            result_str = transition.result_json(already_delivered)
+            self._repetition_guard.remember_skills(requested_names)
             info(
                 "[CAPABILITY] action=skill_read source=load_skill "
-                f"skills={json.dumps([doc.name for doc in transition.requested_documents], ensure_ascii=False)} "
+                f"skills={json.dumps(requested_names, ensure_ascii=False)} "
+                f"already_available={json.dumps(sorted(already_delivered), ensure_ascii=False)} "
                 f"mode={transition.mode} status=success"
             )
         except Exception as exc:
+            self._repetition_guard.observe_tool_call(duplicate_context=False)
             transition = None
             result_str = json.dumps(
                 {

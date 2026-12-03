@@ -41,8 +41,12 @@ class CapabilityTransition:
     added_tool_names: list[str]
     removed_tool_names: list[str]
 
-    def result_payload(self) -> dict[str, Any]:
+    def result_payload(
+        self,
+        already_delivered_skill_names: set[str] | None = None,
+    ) -> dict[str, Any]:
         """Build the complete tool result shown to the next LLM round."""
+        already_delivered = already_delivered_skill_names or set()
         return {
             "status": "ok",
             "mode": self.mode,
@@ -53,7 +57,14 @@ class CapabilityTransition:
                     "kind": doc.kind,
                     "path": doc.path,
                     "metadata": doc.metadata,
-                    "content": doc.content,
+                    "content": (
+                        "" if doc.name in already_delivered else doc.content
+                    ),
+                    "delivery_status": (
+                        "already_available"
+                        if doc.name in already_delivered
+                        else "loaded"
+                    ),
                 }
                 for doc in self.requested_documents
             ],
@@ -64,9 +75,15 @@ class CapabilityTransition:
             "tool_count": len(self.active_tools),
         }
 
-    def result_json(self) -> str:
+    def result_json(
+        self,
+        already_delivered_skill_names: set[str] | None = None,
+    ) -> str:
         """Serialize the complete transition result for a tool Message."""
-        return json.dumps(self.result_payload(), ensure_ascii=False)
+        return json.dumps(
+            self.result_payload(already_delivered_skill_names),
+            ensure_ascii=False,
+        )
 
 
 def _dedupe(values: list[str]) -> list[str]:

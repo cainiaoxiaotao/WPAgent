@@ -14,16 +14,11 @@ import openai
 from agent.output import info
 from agent.provider.base import AIProvider, Message, Response, ToolCall, ProviderConfig
 from agent.provider.errors import LLMServiceError
-
-
-LLM_CALL_MAX_ATTEMPTS = 6
-"""Total attempts for one transient LLM request."""
-
-LLM_CALL_RETRY_DELAYS = (2.0, 5.0, 10.0, 20.0, 30.0)
-"""Backoff delays before retry attempts."""
-
-LLM_CALL_TIMEOUT_SECONDS = 90.0
-"""Upper bound for one OpenAI-compatible HTTP request."""
+from agent.provider.retry_policy import (
+    LLM_CALL_MAX_ATTEMPTS,
+    LLM_CALL_RETRY_DELAYS,
+    LLM_CALL_TIMEOUT_SECONDS,
+)
 
 
 class OpenAIProvider(AIProvider):
@@ -105,6 +100,7 @@ class OpenAIProvider(AIProvider):
 
     # 执行一次 OpenAI-compatible 请求，对连接、超时、限流和 5xx 做限次重试。
     def _create_completion(self, **kwargs):
+        started_at = time.monotonic()
         last_error: Exception | None = None
         for attempt in range(1, LLM_CALL_MAX_ATTEMPTS + 1):
             try:
@@ -118,9 +114,11 @@ class OpenAIProvider(AIProvider):
                 delay = LLM_CALL_RETRY_DELAYS[attempt - 1]
                 info(
                     "[RETRY] operation=llm_call "
+                    "provider=openai_compatible "
                     f"reason={exc.__class__.__name__} "
                     f"attempt={attempt + 1}/{LLM_CALL_MAX_ATTEMPTS} "
-                    f"delay={delay:.1f}s"
+                    f"delay={delay:.1f}s "
+                    f"elapsed={time.monotonic() - started_at:.1f}s"
                 )
                 time.sleep(delay)
 
@@ -134,6 +132,7 @@ class OpenAIProvider(AIProvider):
         messages: list[Message],
         tools: list[dict] | None = None,
         temperature: float | None = None,
+        include_system_prompt: bool = True,
     ) -> Response:
         # 转换消息格式
         converted = []
@@ -153,7 +152,7 @@ class OpenAIProvider(AIProvider):
             "max_tokens": self.config.max_tokens,
             "temperature": temperature if temperature is not None else self.config.temperature,
         }
-        if self.config.system_prompt:
+        if include_system_prompt and self.config.system_prompt:
             kwargs["messages"] = [
                 {"role": "system", "content": self.config.system_prompt}
             ] + converted

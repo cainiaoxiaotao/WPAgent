@@ -118,6 +118,7 @@ class AIProvider(ABC):
         messages: list[Message],
         tools: list[dict] | None = None,
         temperature: float | None = None,
+        include_system_prompt: bool = True,
     ) -> Response:
         """发送对话并获取回复。
 
@@ -125,6 +126,8 @@ class AIProvider(ABC):
             messages: 历史消息
             tools: 工具定义列表（JSON schema 格式）
             temperature: 覆盖 config 中的 temperature 设置。None 表示使用 config 值。
+            include_system_prompt: 是否附加 config.system_prompt。分类器等独立子任务
+                应传 False，避免混入 Runtime 业务提示词。
 
         Returns:
             Response: AI 的回复（文字 + 可能携带工具调用）

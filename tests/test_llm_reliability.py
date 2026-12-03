@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import httpx
 import openai
+import anthropic
 import pytest
 
 from agent.provider.base import Message, Response
 from agent.provider.errors import LLMServiceError
 from agent.provider.openai import OpenAIProvider
+from agent.provider.anthropic import AnthropicProvider
 from agent.runtime_core.final_responses import handle_final_response
 from agent.runtime_core.llm_calls import call_llm_round
 from agent.services.agent_run_service import build_agent_run_runner
@@ -48,6 +50,11 @@ def _connection_error() -> openai.APIConnectionError:
     return openai.APIConnectionError(request=request)
 
 
+def _anthropic_connection_error() -> anthropic.APIConnectionError:
+    request = httpx.Request("POST", "https://example.invalid/v1/messages")
+    return anthropic.APIConnectionError(request=request)
+
+
 def test_openai_provider_retries_transient_connection_errors(monkeypatch):
     """A transient connection failure is retried without ending the AgentRun."""
     provider = object.__new__(OpenAIProvider)
@@ -71,11 +78,7 @@ def test_openai_provider_retries_transient_connection_errors(monkeypatch):
 def test_openai_provider_raises_service_error_after_retry_exhaustion(monkeypatch):
     """Retry exhaustion becomes an explicit resumable LLM service error."""
     provider = object.__new__(OpenAIProvider)
-    provider.client = _FakeClient([
-        _connection_error(),
-        _connection_error(),
-        _connection_error(),
-    ])
+    provider.client = _FakeClient([_connection_error() for _ in range(6)])
     monkeypatch.setattr("agent.provider.openai.time.sleep", lambda _delay: None)
     monkeypatch.setattr("agent.provider.openai.info", lambda *_args, **_kwargs: None)
 
@@ -84,7 +87,108 @@ def test_openai_provider_raises_service_error_after_retry_exhaustion(monkeypatch
 
     assert raised.value.error_kind == "connection"
     assert raised.value.retryable is True
-    assert "已自动尝试 3 次" in raised.value.user_message
+    assert "已自动尝试 6 次" in raised.value.user_message
+    assert provider.client.endpoint.calls == 6
+
+
+def test_anthropic_provider_retries_transient_connection_errors(monkeypatch):
+    """Anthropic uses the same explicit retry contract as OpenAI-compatible APIs."""
+    provider = object.__new__(AnthropicProvider)
+    expected = object()
+    provider.client = type(
+        "_AnthropicClient",
+        (),
+        {
+            "messages": _CompletionEndpoint([
+                _anthropic_connection_error(),
+                _anthropic_connection_error(),
+                expected,
+            ])
+        },
+    )()
+    delays: list[float] = []
+    monkeypatch.setattr("agent.provider.anthropic.time.sleep", delays.append)
+    monkeypatch.setattr("agent.provider.anthropic.info", lambda *_args, **_kwargs: None)
+
+    result = provider._create_message(model="test", messages=[])
+
+    assert result is expected
+    assert provider.client.messages.calls == 3
+    assert delays == [2.0, 5.0]
+
+
+def test_anthropic_provider_raises_service_error_after_retry_exhaustion(monkeypatch):
+    """Anthropic retry exhaustion preserves the resumable connection category."""
+    provider = object.__new__(AnthropicProvider)
+    provider.client = type(
+        "_AnthropicClient",
+        (),
+        {
+            "messages": _CompletionEndpoint([
+                _anthropic_connection_error() for _ in range(6)
+            ])
+        },
+    )()
+    monkeypatch.setattr("agent.provider.anthropic.time.sleep", lambda _delay: None)
+    monkeypatch.setattr("agent.provider.anthropic.info", lambda *_args, **_kwargs: None)
+
+    with pytest.raises(LLMServiceError) as raised:
+        provider._create_message(model="test", messages=[])
+
+    assert raised.value.error_kind == "connection"
+    assert raised.value.retryable is True
+    assert "已自动尝试 6 次" in raised.value.user_message
+    assert provider.client.messages.calls == 6
+
+
+def test_anthropic_provider_separates_system_messages():
+    """Anthropic receives classifier instructions through its system field."""
+    captured: dict = {}
+
+    class _MessagesEndpoint:
+        @staticmethod
+        def create(**kwargs):
+            captured.update(kwargs)
+            return type(
+                "_Response",
+                (),
+                {
+                    "content": [
+                        type("_Text", (), {"type": "text", "text": "ok"})()
+                    ],
+                    "stop_reason": "end_turn",
+                    "usage": None,
+                },
+            )()
+
+    provider = object.__new__(AnthropicProvider)
+    provider.config = type(
+        "_Config",
+        (),
+        {
+            "model": "test",
+            "max_tokens": 100,
+            "temperature": 0,
+            "system_prompt": "runtime prompt",
+        },
+    )()
+    provider.client = type(
+        "_AnthropicClient",
+        (),
+        {"messages": _MessagesEndpoint()},
+    )()
+
+    response = provider.chat(
+        [
+            Message(role="system", content="classifier prompt"),
+            Message(role="user", content="classify this"),
+        ],
+        include_system_prompt=False,
+    )
+
+    assert response.content == "ok"
+    assert captured["system"] == "classifier prompt"
+    assert [item["role"] for item in captured["messages"]] == ["user"]
 
 
 def test_llm_round_propagates_service_error_instead_of_returning_normal_text():
