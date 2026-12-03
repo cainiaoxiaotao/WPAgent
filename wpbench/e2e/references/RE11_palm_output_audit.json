@@ -1,0 +1,92 @@
+{
+  "root": "E:\\wpagent_data\\projects\\proj_cli_20260809_091830_2fd13d\\conversations\\conv_cli_20260809_091830_fd4ac1\\simulation_cases\\sim_20260809_092222_b93762\\runs\\swrun_20260809_113507_26ecb9\\palm_output",
+  "candidate_nc_count": 3,
+  "real_netcdf_count": 3,
+  "output_files": [
+    {
+      "path": "E:\\wpagent_data\\projects\\proj_cli_20260809_091830_2fd13d\\conversations\\conv_cli_20260809_091830_fd4ac1\\simulation_cases\\sim_20260809_092222_b93762\\runs\\swrun_20260809_113507_26ecb9\\palm_output\\OUTPUT\\swrun_20260809_113507_26ecb9_3d.000.nc",
+      "bytes": 198005888
+    },
+    {
+      "path": "E:\\wpagent_data\\projects\\proj_cli_20260809_091830_2fd13d\\conversations\\conv_cli_20260809_091830_fd4ac1\\simulation_cases\\sim_20260809_092222_b93762\\runs\\swrun_20260809_113507_26ecb9\\palm_output\\OUTPUT\\swrun_20260809_113507_26ecb9_pr.000.nc",
+      "bytes": 83692
+    },
+    {
+      "path": "E:\\wpagent_data\\projects\\proj_cli_20260809_091830_2fd13d\\conversations\\conv_cli_20260809_091830_fd4ac1\\simulation_cases\\sim_20260809_092222_b93762\\runs\\swrun_20260809_113507_26ecb9\\palm_output\\OUTPUT\\swrun_20260809_113507_26ecb9_ts.000.nc",
+      "bytes": 39116
+    }
+  ],
+  "checks": {
+    "required_kinds": true,
+    "software_success_marker": true,
+    "three_d_structure": true,
+    "nontrivial_scientific_values": true
+  },
+  "passed": true,
+  "success_markers": [
+    {
+      "path": "E:\\wpagent_data\\projects\\proj_cli_20260809_091830_2fd13d\\conversations\\conv_cli_20260809_091830_fd4ac1\\simulation_cases\\sim_20260809_092222_b93762\\runs\\swrun_20260809_113507_26ecb9\\palm_output\\MONITORING\\wpagent_palmrun.log",
+      "marker": "palmrun finished"
+    }
+  ],
+  "three_d": {
+    "path": "E:\\wpagent_data\\projects\\proj_cli_20260809_091830_2fd13d\\conversations\\conv_cli_20260809_091830_fd4ac1\\simulation_cases\\sim_20260809_092222_b93762\\runs\\swrun_20260809_113507_26ecb9\\palm_output\\OUTPUT\\swrun_20260809_113507_26ecb9_3d.000.nc",
+    "dimensions": {
+      "time": 180,
+      "zu_3d": 22,
+      "zw_3d": 22,
+      "x": 50,
+      "xu": 50,
+      "y": 50,
+      "yv": 50,
+      "zs_3d": 8
+    },
+    "variables": [
+      "e",
+      "theta",
+      "time",
+      "u",
+      "v",
+      "w",
+      "x",
+      "xu",
+      "y",
+      "yv",
+      "zs_3d",
+      "zu_3d",
+      "zw_3d"
+    ],
+    "sampled_first_time": {
+      "u": {
+        "finite_count": 48979,
+        "min": -3.5141429901123047,
+        "max": 0.39675405621528625,
+        "nonconstant": true
+      },
+      "v": {
+        "finite_count": 49042,
+        "min": -1.01762056350708,
+        "max": 1.6747255325317383,
+        "nonconstant": true
+      },
+      "w": {
+        "finite_count": 49251,
+        "min": -0.5048567056655884,
+        "max": 1.7233365774154663,
+        "nonconstant": true
+      },
+      "theta": {
+        "finite_count": 49251,
+        "min": 291.4487609863281,
+        "max": 311.66070556640625,
+        "nonconstant": true
+      },
+      "e": {
+        "finite_count": 49251,
+        "min": 9.58132358797044e-35,
+        "max": 0.3167382478713989,
+        "nonconstant": true
+      }
+    }
+  }
+}

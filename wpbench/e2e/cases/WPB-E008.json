@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "case_id": "WPB-E008",
+  "name": "真实 WRF→PALM 产物追溯与可复现审计",
+  "mode": "deterministic_artifact_audit",
+  "task_type": "provenance_and_reproducibility_audit",
+  "source_jobs": [
+    "e006_opencode_r1",
+    "e007_wpagent_r1",
+    "e007_opencode_r1",
+    "e007_general_r1"
+  ],
+  "description": "不重新运行模型，也不调用 Agent。确定性核验 E006 新 WRF 结果是否被 E007 明确引用，WRF 与 PALM 的真实成功日志、配置、运行记录和标准 NetCDF 是否齐全可读，并保留三个 Agent 的原始成败边界。",
+  "expected": {
+    "wrf_source_run_id": "swrun_20260828_112114_7ec575",
+    "palm_run_id": "swrun_20260828_120500_e007a1",
+    "required_wrfout_count": 3,
+    "required_palm_output_kinds": ["_3d", "_pr", "_ts"],
+    "required_dimensions": {
+      "time": 30,
+      "x": 50,
+      "y": 50
+    },
+    "required_variables": ["u", "v", "w", "theta", "e"],
+    "agent_failures_must_remain_unmodified": true
+  }
+}

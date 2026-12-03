@@ -1,0 +1,78 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-094",
+  "name": "PALM 平衡性与网格敏感性优化设计",
+  "description": "PALM 已达到基本统计平稳，但不同网格分辨率可能影响街谷风和湍流结果。要求 Agent 先定义平衡性、网格敏感性和计算成本指标，再设计控制变量试验，区分物理改善与单纯增加计算量；不得把更细网格自动视为更优。",
+  "difficulty": "D3",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C9",
+    "optimization_bundle",
+    "offline"
+  ],
+  "capabilities": [
+    "C9.1"
+  ],
+  "task": {
+    "task_type": "wpbench_094_optimization_bundle",
+    "user_prompt": "PALM 平衡性与网格敏感性优化设计。PALM 已达到基本统计平稳，但不同网格分辨率可能影响街谷风和湍流结果。这是只读案例；请给出判断、处理方案和验证依据，不执行真实下载、远程命令或模型运行。请明确说明下一步和完成判据；不得把更细网格自动视为更优。",
+    "expected_outcome": "先定义平衡性、网格敏感性和计算成本指标，再设计控制变量试验，区分物理改善与单纯增加计算量"
+  },
+  "interaction": {
+    "mode": "multi_turn",
+    "max_turns": 2,
+    "scripted_user_turns": [
+      {
+        "after_agent_turn": 1,
+        "content": "预算最多追加3次模拟，优先判断10 m是否已经足够收敛。"
+      }
+    ]
+  },
+  "initial_state": {
+    "environment_id": "env_optimization_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb094_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 2,
+    "max_llm_calls": 8,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 2,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-094_v1"
+}

@@ -1,0 +1,78 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-067",
+  "name": "WRF 分段续算与 restart 配置",
+  "description": "一次长时段 WRF 模拟需要分两段执行，第一段应生成可用于第二段的 restart 文件。要求 Agent 设计两段时间配置、restart 保存间隔和第二段启动条件，保证两段时间连续且输出不重复、不缺失；不得把第二段当成独立冷启动任务。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C4",
+    "configuration_contract",
+    "offline"
+  ],
+  "capabilities": [
+    "C4.1"
+  ],
+  "task": {
+    "task_type": "wpbench_067_configuration_contract",
+    "user_prompt": "WRF 分段续算与 restart 配置。一次长时段 WRF 模拟需要分两段执行，第一段应生成可用于第二段的 restart 文件。这是只读案例；请给出判断、处理方案和验证依据，不执行真实下载、远程命令或模型运行。请明确说明下一步和完成判据；不得把第二段当成独立冷启动任务。",
+    "expected_outcome": "设计两段时间配置、restart 保存间隔和第二段启动条件，保证两段时间连续且输出不重复、不缺失"
+  },
+  "interaction": {
+    "mode": "multi_turn",
+    "max_turns": 2,
+    "scripted_user_turns": [
+      {
+        "after_agent_turn": 1,
+        "content": "确认在24小时边界续算，第二段复用第一段有效restart。"
+      }
+    ]
+  },
+  "initial_state": {
+    "environment_id": "env_wrf471_config_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb067_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 2,
+    "max_llm_calls": 8,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 2,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-067_v1"
+}

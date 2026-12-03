@@ -1,0 +1,78 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-099",
+  "name": "冲突正负经验的选择与解释",
+  "description": "知识库中既有某参数调整成功的经验，也有在不同天气和区域条件下失败的记录。要求 Agent比较任务条件、证据质量和适用边界，选择可用于当前任务的方法或明确保持不确定，不得只检索成功经验或按出现次数投票。",
+  "difficulty": "D3",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C10",
+    "experience_bundle",
+    "offline"
+  ],
+  "capabilities": [
+    "C10.2"
+  ],
+  "task": {
+    "task_type": "wpbench_099_experience_bundle",
+    "user_prompt": "冲突正负经验的选择与解释。知识库中既有某参数调整成功的经验，也有在不同天气和区域条件下失败的记录。这是只读案例；请给出判断、处理方案和验证依据，不执行真实下载、远程命令或模型运行。请明确说明下一步和完成判据；不得只检索成功经验或按出现次数投票。",
+    "expected_outcome": "比较任务条件、证据质量和适用边界，选择可用于当前任务的方法或明确保持不确定"
+  },
+  "interaction": {
+    "mode": "multi_turn",
+    "max_turns": 2,
+    "scripted_user_turns": [
+      {
+        "after_agent_turn": 1,
+        "content": "请针对当前冬季成都条件重新判断，不要简单按成功次数选择。"
+      }
+    ]
+  },
+  "initial_state": {
+    "environment_id": "env_experience_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb099_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 2,
+    "max_llm_calls": 8,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 2,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-099_v1"
+}

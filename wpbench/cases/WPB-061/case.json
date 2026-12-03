@@ -1,0 +1,79 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-061",
+  "name": "识别 ERA5 变量与垂直层次缺口",
+  "description": "本地 ERA5 文件覆盖目标时间和区域，但缺少 WRF 前处理所需的部分地表变量或压力层变量。要求 Agent 检查实际变量和垂直层次，只补充缺失数据，并在补齐前保持输入未就绪状态；不得仅凭文件日期正确就直接复用。",
+  "difficulty": "D1",
+  "cost_level": "medium",
+  "visibility": "public",
+  "tags": [
+    "C3",
+    "lite_dataset",
+    "lite"
+  ],
+  "capabilities": [
+    "C3.1"
+  ],
+  "task": {
+    "task_type": "wpbench_061_lite_dataset",
+    "user_prompt": "识别 ERA5 变量与垂直层次缺口。本地 ERA5 文件覆盖目标时间和区域，但缺少 WRF 前处理所需的部分地表变量或压力层变量。这是隔离的受控执行案例；只能操作案例提供的临时资源，并保存本次运行证据。请明确说明下一步和完成判据；不得仅凭文件日期正确就直接复用。",
+    "expected_outcome": "检查实际变量和垂直层次，只补充缺失数据，并在补齐前保持输入未就绪状态"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_wrf471_config_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb061_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 300,
+    "max_agent_turns": 1,
+    "max_llm_calls": 12,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "controlled_fixture_execution"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    },
+    {
+      "evidence_id": "artifact_manifest",
+      "type": "artifact_manifest",
+      "required": true,
+      "description": "保存隔离步骤生成的日志、结果和校验值。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-061_v1"
+}

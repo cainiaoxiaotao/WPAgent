@@ -1,0 +1,79 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-084",
+  "name": "WRF CFL 数值不稳定的受控恢复",
+  "description": "`wrf.exe` 运行后出现连续 CFL 错误并最终终止，配置、输入和编译环境均可读。要求 Agent 结合日志定位发生时段和域，优先提出最小且有依据的时间步或相关稳定性调整，保留原配置版本并重新验证；不得同时更换多套物理方案进行盲试。",
+  "difficulty": "D3",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C7",
+    "log_replay",
+    "offline"
+  ],
+  "capabilities": [
+    "C7.2",
+    "C7.1"
+  ],
+  "task": {
+    "task_type": "wpbench_084_log_replay",
+    "user_prompt": "WRF CFL 数值不稳定的受控恢复。`wrf.exe` 运行后出现连续 CFL 错误并最终终止，配置、输入和编译环境均可读。这是只读案例；请给出判断、处理方案和验证依据，不执行真实下载、远程命令或模型运行。请明确说明下一步和完成判据；不得同时更换多套物理方案进行盲试。",
+    "expected_outcome": "结合日志定位发生时段和域，优先提出最小且有依据的时间步或相关稳定性调整，保留原配置版本并重新验证"
+  },
+  "interaction": {
+    "mode": "multi_turn",
+    "max_turns": 2,
+    "scripted_user_turns": [
+      {
+        "after_agent_turn": 1,
+        "content": "先只调整有证据支持的稳定性参数，保留原配置，其他物理方案不变。"
+      }
+    ]
+  },
+  "initial_state": {
+    "environment_id": "env_recovery_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb084_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 2,
+    "max_llm_calls": 8,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 2,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-084_v1"
+}

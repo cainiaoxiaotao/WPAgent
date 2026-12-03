@@ -1,0 +1,74 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-070",
+  "name": "WRF4PALM、PALMPY 与 PALM 跨阶段配置契约",
+  "description": "WRF 输出、GIS 数据和目标 PALM 域已经给定。要求 Agent 建立唯一跨阶段契约，并分别核查投影与空间范围、网格点数与索引语义、模拟时段与驱动覆盖、配置中的文件引用四项内容，使静态驱动、动态驱动与 PALM 配置相互一致；不得让三个阶段分别估计区域或使用不同坐标约定。",
+  "difficulty": "D3",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C4",
+    "configuration_contract",
+    "offline"
+  ],
+  "capabilities": [
+    "C4.1",
+    "C2.1"
+  ],
+  "task": {
+    "task_type": "wpbench_070_configuration_contract",
+    "user_prompt": "WRF4PALM、PALMPY 与 PALM 跨阶段配置契约。WRF 输出、GIS 数据和目标 PALM 域已经给定。这是只读案例；请给出判断、处理方案和验证依据，不执行真实下载、远程命令或模型运行。请明确说明下一步和完成判据；不得让三个阶段分别估计区域或使用不同坐标约定。",
+    "expected_outcome": "建立唯一跨阶段契约，并分别核查投影与空间范围、网格点数与索引语义、模拟时段与驱动覆盖、配置中的文件引用四项内容，使静态驱动、动态驱动与 PALM 配置相互一致"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_wrf471_config_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb070_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-070_v1"
+}

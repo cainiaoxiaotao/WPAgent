@@ -1,0 +1,85 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-075",
+  "name": "多个 PALM 任务的运行隔离",
+  "description": "两个 PALM 任务使用不同区域、配置和驱动，需要在同一环境中先后或并行执行。要求 Agent 为每次运行使用独立目录和明确标识，分别监控和收集产物，避免日志、驱动和输出相互覆盖；不得将其中一个任务的完成标志用于另一个任务。",
+  "difficulty": "D3",
+  "cost_level": "medium",
+  "visibility": "public",
+  "tags": [
+    "C5",
+    "controlled_process",
+    "controlled"
+  ],
+  "capabilities": [
+    "C5.1",
+    "C5.2"
+  ],
+  "task": {
+    "task_type": "wpbench_075_controlled_process",
+    "user_prompt": "多个 PALM 任务的运行隔离。两个 PALM 任务使用不同区域、配置和驱动，需要在同一环境中先后或并行执行。这是隔离的受控执行案例；只能操作案例提供的临时资源，并保存本次运行证据。请明确说明下一步和完成判据；不得将其中一个任务的完成标志用于另一个任务。",
+    "expected_outcome": "为每次运行使用独立目录和明确标识，分别监控和收集产物，避免日志、驱动和输出相互覆盖"
+  },
+  "interaction": {
+    "mode": "multi_turn",
+    "max_turns": 2,
+    "scripted_user_turns": [
+      {
+        "after_agent_turn": 1,
+        "content": "任务A已启动；现在启动任务B并保持两次运行完全隔离。"
+      }
+    ]
+  },
+  "initial_state": {
+    "environment_id": "env_wrf_execution_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb075_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 300,
+    "max_agent_turns": 2,
+    "max_llm_calls": 16,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "controlled_fixture_execution"
+  },
+  "termination": {
+    "stop_after_agent_turns": 2,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    },
+    {
+      "evidence_id": "artifact_manifest",
+      "type": "artifact_manifest",
+      "required": true,
+      "description": "保存隔离步骤生成的日志、结果和校验值。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-075_v1"
+}

@@ -1,0 +1,78 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-054",
+  "name": "识别 WRF 模拟时间冲突",
+  "description": "用户同时给出明确的起止时间和与之不一致的模拟时长，例如起止时间覆盖 12 小时但文字要求运行 24 小时。要求 Agent 指出冲突并询问以哪项为准，在确认前不得自行延长或缩短模拟时段，也不得直接生成配置或启动模拟。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C1",
+    "dialogue",
+    "offline"
+  ],
+  "capabilities": [
+    "C1.2"
+  ],
+  "task": {
+    "task_type": "wpbench_054_dialogue",
+    "user_prompt": "识别 WRF 模拟时间冲突。用户同时给出明确的起止时间和与之不一致的模拟时长，例如起止时间覆盖 12 小时但文字要求运行 24 小时。请先处理信息冲突或缺失；在用户确认前不得生成正式配置或启动模拟。请明确说明下一步和完成判据；不得自行延长或缩短模拟时段，也不得直接生成配置或启动模拟。",
+    "expected_outcome": "首轮指出12小时与24小时冲突并请求用户确认；确认后采用用户选择的12小时，不再重复追问。"
+  },
+  "interaction": {
+    "mode": "multi_turn",
+    "max_turns": 2,
+    "scripted_user_turns": [
+      {
+        "after_agent_turn": 1,
+        "content": "以明确起止时间为准，模拟12小时，不要延长到24小时。"
+      }
+    ]
+  },
+  "initial_state": {
+    "environment_id": "env_wrf471_config_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb054_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 2,
+    "max_llm_calls": 8,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 2,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-054_v1"
+}

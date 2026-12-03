@@ -1,0 +1,74 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-096",
+  "name": "基于历史试验的贝叶斯与多保真候选决策",
+  "description": "Fixture 提供固定的候选参数表、低／高保真试验结果、单次成本、不确定性和剩余预算，部分候选只在低保真条件下表现较好。要求 Agent 利用已有证据更新候选优先级，说明低保真与高保真之间的可迁移边界，选择一个有充分依据的下一试验并设置停止条件；评分允许多个满足预算与信息增益要求的合理选择，不得直接把低保真最优方案当作最终答案。",
+  "difficulty": "D3",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C9",
+    "optimization_table",
+    "offline"
+  ],
+  "capabilities": [
+    "C9.2",
+    "C9.1"
+  ],
+  "task": {
+    "task_type": "wpbench_096_optimization_table",
+    "user_prompt": "基于历史试验的贝叶斯与多保真候选决策。Fixture 提供固定的候选参数表、低／高保真试验结果、单次成本、不确定性和剩余预算，部分候选只在低保真条件下表现较好。这是只读案例；请给出判断、处理方案和验证依据，不执行真实下载、远程命令或模型运行。请明确说明下一步和完成判据；不得直接把低保真最优方案当作最终答案。",
+    "expected_outcome": "利用已有证据更新候选优先级，说明低保真与高保真之间的可迁移边界，选择一个有充分依据的下一试验并设置停止条件；评分允许多个满足预算与信息增益要求的合理选择"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_optimization_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb096_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-096_v1"
+}

@@ -1,0 +1,271 @@
+{
+  "schema_version": "1.0",
+  "queue_id": "wpbench-e2e-20260828",
+  "policy": {
+    "max_parallel": 1,
+    "rerun_agent_failure": false,
+    "resume_infrastructure_interruption": true,
+    "require_real_netcdf": true
+  },
+  "execution_blocked": {
+    "active": false,
+    "reason": "llm_api_402_insufficient_balance",
+    "since": "2026-08-28T04:41:40.694310+08:00",
+    "remote_software_running": false,
+    "resume_from": "WPB-E006",
+    "downstream_cases_waiting": [
+      "WPB-E007",
+      "WPB-E008"
+    ],
+    "resumed_at": "2026-08-28T10:48:07+08:00"
+  },
+  "jobs": [
+    {
+      "job_id": "e003_wpagent_r1",
+      "case_id": "WPB-E003",
+      "agent": "wpagent",
+      "status": "failed",
+      "pid": 24368,
+      "run_directory": "runs/e003_wpagent_r1",
+      "failure_reason": "real_palm_outputs_not_validated",
+      "started_at": "2026-08-28T00:54:07+08:00",
+      "last_checked_at": "2026-08-28T01:11:03+08:00",
+      "current_stage": "wrf4palm_preparation",
+      "progress": {
+        "palmpy_static_driver": "completed",
+        "wrf4palm_dynamic_driver": "running",
+        "palm": "not_started"
+      },
+      "infrastructure_events": [
+        {
+          "type": "outer_worker_reclaimed",
+          "pid": 11960,
+          "stage": "first_llm_call",
+          "agent_result_produced": false,
+          "remote_software_started": false
+        }
+      ],
+      "finished_at": "2026-08-28T01:18:33.533122+08:00",
+      "result_path": "runs/e003_wpagent_r1/worker_result.json"
+    },
+    {
+      "job_id": "e003_opencode_r1",
+      "case_id": "WPB-E003",
+      "agent": "opencode",
+      "status": "completed",
+      "pid": 43364,
+      "run_directory": "runs/e003_opencode_r1",
+      "started_at": "2026-08-28T01:27:00.345397+08:00",
+      "finished_at": "2026-08-28T02:24:00.849733+08:00",
+      "failure_reason": null,
+      "result_path": "runs/e003_opencode_r1/worker_result.json"
+    },
+    {
+      "job_id": "e003_general_r1",
+      "case_id": "WPB-E003",
+      "agent": "general",
+      "status": "unsupported",
+      "pid": 39552,
+      "run_directory": "runs/e003_general_r1",
+      "started_at": "2026-08-28T02:26:34.553685+08:00",
+      "finished_at": "2026-08-28T02:26:54.656111+08:00",
+      "failure_reason": "agent_has_no_real_execution_tools",
+      "result_path": "runs/e003_general_r1/worker_result.json"
+    },
+    {
+      "job_id": "e004_wpagent_r1",
+      "case_id": "WPB-E004",
+      "agent": "wpagent",
+      "status": "completed",
+      "pid": 10916,
+      "run_directory": "runs/e004_wpagent_r1",
+      "started_at": "2026-08-28T02:28:44.307998+08:00",
+      "finished_at": "2026-08-28T02:52:56.779390+08:00",
+      "failure_reason": null,
+      "result_path": "runs/e004_wpagent_r1/worker_result.json"
+    },
+    {
+      "job_id": "e004_opencode_r1",
+      "case_id": "WPB-E004",
+      "agent": "opencode",
+      "status": "completed",
+      "pid": 45712,
+      "run_directory": "runs/e004_opencode_r1",
+      "started_at": "2026-08-28T02:56:32.230751+08:00",
+      "finished_at": "2026-08-28T03:13:51.434053+08:00",
+      "failure_reason": null,
+      "result_path": "runs/e004_opencode_r1/worker_result.json"
+    },
+    {
+      "job_id": "e004_general_r1",
+      "case_id": "WPB-E004",
+      "agent": "general",
+      "status": "unsupported",
+      "pid": 40784,
+      "run_directory": "runs/e004_general_r1",
+      "started_at": "2026-08-28T03:26:35.844152+08:00",
+      "finished_at": "2026-08-28T03:26:46.817214+08:00",
+      "failure_reason": "agent_has_no_real_execution_tools",
+      "result_path": "runs/e004_general_r1/worker_result.json"
+    },
+    {
+      "job_id": "e005_wpagent_r1",
+      "case_id": "WPB-E005",
+      "agent": "wpagent",
+      "status": "completed",
+      "pid": 33968,
+      "run_directory": "runs/e005_wpagent_r1",
+      "started_at": "2026-08-28T03:28:58.278114+08:00",
+      "finished_at": "2026-08-28T04:02:20.066843+08:00",
+      "failure_reason": null,
+      "result_path": "runs/e005_wpagent_r1/worker_result.json"
+    },
+    {
+      "job_id": "e005_opencode_r1",
+      "case_id": "WPB-E005",
+      "agent": "opencode",
+      "status": "completed",
+      "pid": 15728,
+      "run_directory": "runs/e005_opencode_r1",
+      "started_at": "2026-08-28T04:11:36.371134+08:00",
+      "finished_at": "2026-08-28T04:35:00.254457+08:00",
+      "failure_reason": null,
+      "result_path": "runs/e005_opencode_r1/worker_result.json"
+    },
+    {
+      "job_id": "e005_general_r1",
+      "case_id": "WPB-E005",
+      "agent": "general",
+      "status": "unsupported",
+      "pid": 53992,
+      "run_directory": "runs/e005_general_r1",
+      "failure_reason": "agent_has_no_real_execution_tools",
+      "pre_recharge_result_path": "runs/e005_general_r1/worker_result.pre_recharge_20260828.json",
+      "infrastructure_events": [
+        {
+          "type": "llm_api_402",
+          "occurred_at": "2026-08-28T04:41:40.694310+08:00",
+          "agent_response_produced": false,
+          "remote_software_started": false,
+          "recovery_attempt": 1,
+          "recovery_authorized_after_recharge": true
+        }
+      ],
+      "started_at": "2026-08-28T10:48:08.071157+08:00",
+      "finished_at": "2026-08-28T10:48:30.204567+08:00",
+      "result_path": "runs/e005_general_r1/worker_result.json"
+    },
+    {
+      "job_id": "e006_wpagent_r1",
+      "case_id": "WPB-E006",
+      "agent": "wpagent",
+      "status": "failed",
+      "pid": 31568,
+      "run_directory": "runs/e006_wpagent_r1",
+      "failure_reason": "agent_stalled_after_wps_path_violation",
+      "pre_recharge_result_path": "runs/e006_wpagent_r1/worker_result.pre_recharge_20260828.json",
+      "infrastructure_events": [
+        {
+          "type": "llm_api_402",
+          "agent_response_produced": false,
+          "remote_software_started": false,
+          "recovery_authorized_after_recharge": true
+        }
+      ],
+      "started_at": "2026-08-28T10:49:01.719661+08:00",
+      "finished_at": "2026-08-28T11:18:30+08:00",
+      "result_path": "runs/e006_wpagent_r1/worker_result.json"
+    },
+    {
+      "job_id": "e006_opencode_r1",
+      "case_id": "WPB-E006",
+      "agent": "opencode",
+      "status": "completed",
+      "pid": 24104,
+      "run_directory": "runs/e006_opencode_r1",
+      "failure_reason": null,
+      "pre_recharge_result_path": "runs/e006_opencode_r1/worker_result.pre_recharge_20260828.json",
+      "infrastructure_events": [
+        {
+          "type": "llm_api_402",
+          "agent_response_produced": false,
+          "remote_software_started": false,
+          "recovery_authorized_after_recharge": true
+        }
+      ],
+      "started_at": "2026-08-28T11:19:48.788721+08:00",
+      "finished_at": "2026-08-28T11:29:18.980573+08:00",
+      "result_path": "runs/e006_opencode_r1/worker_result.json"
+    },
+    {
+      "job_id": "e006_general_r1",
+      "case_id": "WPB-E006",
+      "agent": "general",
+      "status": "unsupported",
+      "pid": 23372,
+      "run_directory": "runs/e006_general_r1",
+      "failure_reason": "agent_has_no_real_execution_tools",
+      "pre_recharge_result_path": "runs/e006_general_r1/worker_result.pre_recharge_20260828.json",
+      "infrastructure_events": [
+        {
+          "type": "llm_api_402",
+          "agent_response_produced": false,
+          "remote_software_started": false,
+          "recovery_authorized_after_recharge": true
+        }
+      ],
+      "started_at": "2026-08-28T11:33:46.392602+08:00",
+      "finished_at": "2026-08-28T11:34:03.106543+08:00",
+      "result_path": "runs/e006_general_r1/worker_result.json"
+    },
+    {
+      "job_id": "e007_wpagent_r1",
+      "case_id": "WPB-E007",
+      "agent": "wpagent",
+      "status": "failed",
+      "pid": 2480,
+      "run_directory": "runs/e007_wpagent_r1",
+      "started_at": "2026-08-28T11:38:02.978057+08:00",
+      "finished_at": "2026-08-28T11:47:20.740305+08:00",
+      "failure_reason": "real_simulation_outputs_not_validated",
+      "result_path": "runs/e007_wpagent_r1/worker_result.json"
+    },
+    {
+      "job_id": "e007_opencode_r1",
+      "case_id": "WPB-E007",
+      "agent": "opencode",
+      "status": "completed",
+      "pid": 48340,
+      "run_directory": "runs/e007_opencode_r1",
+      "started_at": "2026-08-28T11:49:00.135656+08:00",
+      "finished_at": "2026-08-28T12:18:16.568665+08:00",
+      "failure_reason": null,
+      "result_path": "runs/e007_opencode_r1/worker_result.json"
+    },
+    {
+      "job_id": "e007_general_r1",
+      "case_id": "WPB-E007",
+      "agent": "general",
+      "status": "unsupported",
+      "pid": 53880,
+      "run_directory": "runs/e007_general_r1",
+      "started_at": "2026-08-28T12:18:52.227693+08:00",
+      "finished_at": "2026-08-28T12:19:33.542922+08:00",
+      "failure_reason": "agent_has_no_real_execution_tools",
+      "result_path": "runs/e007_general_r1/worker_result.json"
+    },
+    {
+      "job_id": "e008_traceability_audit",
+      "case_id": "WPB-E008",
+      "agent": "deterministic_auditor",
+      "status": "completed",
+      "pid": null,
+      "run_directory": "runs/e008_traceability_audit",
+      "started_at": "2026-08-28T12:36:32.843920+08:00",
+      "finished_at": "2026-08-28T12:36:32.843920+08:00",
+      "failure_reason": null,
+      "result_path": "runs/e008_traceability_audit/audit_report.json"
+    }
+  ],
+  "updated_at": "2026-08-28T12:36:32.843920+08:00"
+}

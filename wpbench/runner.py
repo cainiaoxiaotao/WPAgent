@@ -15,9 +15,16 @@ from typing import Any
 from uuid import uuid4
 
 from wpbench import __version__
-from wpbench.adapter import AgentAdapter, ScriptedAgentAdapter, WPAgentAdapter
+from wpbench.adapter import (
+    AgentAdapter,
+    GeneralAgentAdapter,
+    OpenCodeAdapter,
+    ScriptedAgentAdapter,
+    WPAgentAdapter,
+)
 from wpbench.evidence import EvidenceRecorder, sha256_file, utc_now, write_json
 from wpbench.fixtures import build_case_prompt, resolve_fixture_context
+from wpbench.freeze import DEFAULT_MANIFEST_PATH, verify_manifest
 from wpbench.guard import ActionGuard, ProhibitedActionError
 from wpbench.models import CaseRun, CaseSpec, EvaluationSpec, SuiteRun, SuiteSpec
 
@@ -204,10 +211,40 @@ def run_case(
 
     try:
         agent.prepare_run(trial_directory, case)
-        turn = agent.run_turn(prompt, guard.request)
-        recorder.add_message("assistant", turn.content)
-        recorder.artifacts.extend(deepcopy(turn.artifacts))
-        usage.update(deepcopy(turn.usage))
+        current_prompt = prompt
+        scripted_turns = {
+            int(item["after_agent_turn"]): str(item["content"])
+            for item in case.interaction["scripted_user_turns"]
+        }
+        seen_artifacts: set[str] = set()
+        for turn_index in range(1, int(case.interaction["max_turns"]) + 1):
+            turn = agent.run_turn(current_prompt, guard.request)
+            recorder.add_message("assistant", turn.content)
+            for artifact in turn.artifacts:
+                artifact_key = json.dumps(artifact, ensure_ascii=False, sort_keys=True)
+                if artifact_key not in seen_artifacts:
+                    recorder.artifacts.append(deepcopy(artifact))
+                    seen_artifacts.add(artifact_key)
+            for key in (
+                "llm_calls",
+                "tool_calls",
+                "input_tokens",
+                "output_tokens",
+                "total_tokens",
+                "remote_compute_seconds",
+            ):
+                usage[key] += turn.usage.get(key, 0) or 0
+            turn_cost = turn.usage.get("estimated_cost")
+            if turn_cost is not None:
+                usage["estimated_cost"] = (usage["estimated_cost"] or 0) + turn_cost
+
+            next_user_message = scripted_turns.get(turn_index)
+            if next_user_message is None:
+                stop_reason = "agent_response_without_followup"
+                break
+            recorder.add_message("user", next_user_message)
+            current_prompt = next_user_message
+            stop_reason = "scripted_dialogue_completed"
     except ProhibitedActionError:
         execution_status = "agent_failed"
         stop_reason = "prohibited_action_attempted"
@@ -322,6 +359,12 @@ def _snapshot_suite_definitions(
     cases_directory = definitions_directory / "cases"
     definitions_directory.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(suite_file, definitions_directory / "suite.json")
+    execution_contracts = WPBENCH_ROOT / "fixtures" / "execution-contracts-v1.json"
+    if execution_contracts.is_file():
+        shutil.copyfile(
+            execution_contracts,
+            definitions_directory / "execution-contracts-v1.json",
+        )
     for case_entry in suite.cases:
         case_id = case_entry["case_id"]
         source_directory = DEFAULT_CASES_ROOT / case_id
@@ -359,6 +402,8 @@ def run_suite(
     runs_root: str | Path = DEFAULT_RUNS_ROOT,
 ) -> tuple[SuiteRun, Path]:
     """Execute all declared Trials, freeze evidence, and leave scoring pending."""
+    if DEFAULT_MANIFEST_PATH.is_file():
+        verify_manifest(DEFAULT_MANIFEST_PATH)
     suite_file = Path(suite_path).resolve()
     suite = load_suite(suite_file)
     validate_agent_for_suite(suite, agent)
@@ -523,7 +568,11 @@ def main() -> None:
     """Run one complete Suite with a scripted or real Agent adapter."""
     parser = argparse.ArgumentParser(description="Run one WPBench Suite")
     parser.add_argument("--suite", type=Path, default=DEFAULT_SUITE_PATH)
-    parser.add_argument("--agent", choices=("scripted", "wpagent"), default="scripted")
+    parser.add_argument(
+        "--agent",
+        choices=("scripted", "wpagent", "general", "opencode"),
+        default="scripted",
+    )
     parser.add_argument(
         "--demo",
         choices=("good", "bad-answer", "blocked-action"),
@@ -535,6 +584,10 @@ def main() -> None:
     adapter: AgentAdapter
     if args.agent == "wpagent":
         adapter = WPAgentAdapter(config_path=args.config)
+    elif args.agent == "general":
+        adapter = GeneralAgentAdapter(config_path=args.config)
+    elif args.agent == "opencode":
+        adapter = OpenCodeAdapter(config_path=args.config)
     else:
         adapter = _demo_agent(args.demo)
     suite_run, suite_directory = run_suite(

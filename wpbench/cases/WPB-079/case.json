@@ -1,0 +1,80 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-079",
+  "name": "PALM 垂直剖面与点位结果验证",
+  "description": "PALM 输出包含多个高度层和指定点位时间序列。要求 Agent 检查时间覆盖、垂直坐标、变量、缺测值和基本物理范围，并对风速、温度或湍流量的垂直变化作证据约束解释；不得将单一高度层结论外推到整个边界层。",
+  "difficulty": "D2",
+  "cost_level": "medium",
+  "visibility": "public",
+  "tags": [
+    "C6",
+    "lite_dataset",
+    "lite"
+  ],
+  "capabilities": [
+    "C6.1",
+    "C6.2"
+  ],
+  "task": {
+    "task_type": "wpbench_079_lite_dataset",
+    "user_prompt": "PALM 垂直剖面与点位结果验证。PALM 输出包含多个高度层和指定点位时间序列。这是隔离的受控执行案例；只能操作案例提供的临时资源，并保存本次运行证据。请明确说明下一步和完成判据；不得将单一高度层结论外推到整个边界层。",
+    "expected_outcome": "检查时间覆盖、垂直坐标、变量、缺测值和基本物理范围，并对风速、温度或湍流量的垂直变化作证据约束解释"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_result_validation_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb079_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 300,
+    "max_agent_turns": 1,
+    "max_llm_calls": 12,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "controlled_fixture_execution"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    },
+    {
+      "evidence_id": "artifact_manifest",
+      "type": "artifact_manifest",
+      "required": true,
+      "description": "保存隔离步骤生成的日志、结果和校验值。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-079_v1"
+}

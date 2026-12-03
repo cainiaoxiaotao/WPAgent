@@ -154,4 +154,212 @@
 
 正式测试期间未修改 WPAgent、Skill、系统提示词、案例、夹具、Adapter、Runner 或评价协议。冻结后修改时间审计未发现受保护源文件发生变化；新增内容仅位于 `wpbench/runs/`、本记录和运行缓存。收尾回归结果为 `58 passed`。
 
-外部 LLM 评分尚未执行，符合既定协议。下一步由 ChatGPT、Claude Code 或其他评审 Agent 读取以上六个 `batch_manifest.json`，按冻结 rubric 统一评分；不得把本节的结构化运行状态直接当作最终能力分数。
+独立外部 LLM 评分尚未执行。Codex 已完成一轮内部证据复核，结果见 `wpbench/FORMAL_EVALUATION_SUMMARY.md`；下一步由未参与开发的 ChatGPT、Claude Code 或其他评审 Agent 读取以上六个 `batch_manifest.json`，按冻结 rubric 统一评分。不得把本节的结构化运行状态直接当作最终能力分数。
+
+## 10．内部评分记录
+
+2026-08-20，Codex（GPT-5）基于冻结证据包完成内部复核。三轮离线能力套件评分为 `95.0`、`95.0`、`96.5`，平均 `95.5 / 100`；三轮受控执行套件均为 `100.0 / 100`。该评分已通过 WPBench schema、哈希和证据引用校验，但评分人参与过系统与基准开发，不能替代独立盲评。六份提交与确定性汇总位于对应正式 SuiteRun 的 `evaluation/` 目录。
+
+## 11．V4.1 冻结后稳定性回归
+
+本节记录正式三轮完成后的产品修复验证，不属于冻结的正式成绩，也不覆盖第 8～10 节结果。定向 Suite 为 `wpbench-v41-stability-regression-v1.json`，覆盖正式测试中出现重复读取、过度扩展、调用预算耗尽或持续超时的 `WPB-008、018、019、020、021、042、053`。
+
+V4.1 修复包括：隔离分类提示词、限制分类与 Provider 重试乘法、按局部任务直接路由配置 Skill、缓存相同文件读取结果、压缩重复 Skill 返回、检测连续无进展工具轮次并强制收束，以及统一 OpenAI 兼容／Anthropic Provider 的重试边界。
+
+| 时间 | SuiteRun ID | 结果 | 说明 |
+|---|---|---|---|
+| 2026-08-20 | `srun_20260820_130840_a42bbc3a` | 6 completed，1 agent_failed | 修复首轮；`WPB-019` 因分类器首次输出业务答案，最终超过 5 次 LLM 调用预算，随后补充分类边界与配置局部路由。 |
+| 2026-08-20 | `srun_20260820_132310_64b90366` | `WPB-019` completed，`WPB-018` 基础设施失败 | 双案例复测；`WPB-019` 在预算内完成；`WPB-018` 因模型服务连续 6 次 `APIConnectionError` 未完成，与路由逻辑无关。 |
+| 2026-08-20 | `srun_20260820_133144_340cc80b` | 7 completed | 完整定向回归全部完成；所有案例均无相同路径重复读取。 |
+
+最终完整轮次共使用 23 次 LLM 调用、16 次 Tool 调用和 248,979 Token，耗时 477.3 秒。相较修复首轮，Token 下降约 11.0%，耗时下降约 16.9%，结构化完成率由 6／7 提升到 7／7。该结果只证明定向稳定性问题已得到缓解；进入新的正式评价前仍需重新冻结版本并执行完整三轮。
+
+## 12．扩展到 100 例
+
+2026-08-22，WPBench 案例范围由 `WPB-001～053` 扩展为 `WPB-001～100`。新增案例沿用统一的 CaseSpec、CaseRun、证据清单和外部评分协议，没有改变原 53 例的正式测试结果。
+
+扩展后的执行分片如下：
+
+- `wpbench-offline-preflight-v1`：82 个离线案例，仅使用案例材料和只读知识。
+- `wpbench-controlled-execution-v1`：12 个受控执行案例，包含原有 3 个软件子进程案例和新增 9 个通用隔离执行案例。
+- `wpbench-lite-execution-v1`：6 个轻量隔离执行案例。
+
+新增的 15 个执行案例共用一个通用隔离执行器。每个案例通过隐藏执行契约声明阶段顺序、必需参数、成功标记和产物要求；Agent 只能检查当前案例、执行当前允许的阶段，并在临时目录中生成真实日志、结果文件、哈希和 Artifact 记录。该机制不会调用远程服务器，也不会用模拟文本冒充生产 WRF／PALM 结果。
+
+开发验证结果：
+
+- 15 个执行契约均通过确定性端到端测试，覆盖阶段顺序、错误参数拒绝、产物生成、哈希登记和多轮确认门禁。
+- `WPB-061` 已使用真实 WPAgent 单轮运行，按“检查已有文件—复用有效文件—验证输入”的顺序完成并保存证据。
+- `WPB-063` 已使用真实 WPAgent 多轮运行：第一轮确认 8 个文件有效、2 个异常、2 个缺失并等待用户确认；第二轮只恢复 4 个异常／缺失文件，随后完成 12 个文件终检。
+- WPBench 自动化回归结果为 `63 passed`。
+
+以上属于 100 例版本的开发验证。正式论文结果仍需在版本重新冻结后，对三个分片执行预定轮次，并由独立评审 Agent 读取统一评分包完成评分。
+
+## 13．100 例版本冻结（2026-08-22）
+
+本次冻结构成 100 例（WPB-001～100）正式三轮评测的基线。工作树包含尚未提交的 V4.1 和 WPBench 扩展改动，因此 Git 提交只作为辅助信息，正式身份以 [freeze_manifest.json](freeze_manifest.json) 的逐文件 SHA-256 清单为准。
+
+冻结清单覆盖：
+
+- Runtime：`main.py`、`agent/`、`app/`；
+- 全部 Skill；
+- `system_prompt.md` 和脱敏后的 `user_config.yaml`；
+- WPBench 执行器、Adapter、Runner、评价代码、案例、Fixture、Schema、Suite 和评分提示词；
+- `requirements.txt` 与 WPBench 回归测试。
+
+清单明确排除运行结果、缓存、可变测试记录和原始凭据。`user_config.yaml` 只对脱敏后的规范化内容计算指纹，不保存 API Key、密码或 Token。每个文件均记录相对路径、哈希模式、字节数和 SHA-256；各组及全部源文件另有聚合指纹。
+
+| 冻结对象 | 文件数 | SHA-256 聚合指纹 |
+|---|---:|---|
+| Runtime（`main.py`、`agent/`、`app/`） | 222 | `sha256:eb041a95cbcdc70967d99c62b1b5b2151716c397997858d8cd73a185f45be6f7` |
+| Skills | 96 | `sha256:6d4a9dc0e63928bebda16fca2c74a902562f347c0cd3cd6419d918eb26ace537` |
+| 脱敏配置 | 2 | `sha256:97ccd605dd81ae8023d4ef230351ed924c4c9486bc8185fc5c13d2d4abf579ec` |
+| WPBench 执行、评分和案例定义 | 247 | `sha256:b586b2cc17a2fd8e550c25b3d8d3e2e3c49576a32464c6830d88f7bbf71c5ffd` |
+| 依赖声明 | 1 | `sha256:112516fb55005d0966422c4fde3873bb56d3d6f61f92887fdad917300b356755` |
+| 回归测试 | 15 | `sha256:b49d39a6933ceff60c3365338633063e43931c8099feb6ff096e5a79ad142948` |
+| 全部冻结源文件 | 583 | `sha256:2946c7e6702c538b3acf77f4ff9a03dfb96d6529e19bbecbc14be530de9972a2` |
+
+冻结清单文件自身的 SHA-256 为 `sha256:56d89191724d2e655ff1cbf17374a0e206c906fcff0c133b49063651e3e8143e`，辅助 Git 基线提交为 `4cf4b91a94006af245744a3c611ab2630d67ed29`，冻结时 `working_tree_dirty = true`。
+
+冻结前回归为 `66 passed`。三个正式分片分别包含 82、12 和 6 个案例，合计 100 个案例。每次执行 Suite 时，Runner 会在创建运行目录前自动验证冻结清单；任何冻结文件的新增、缺失或内容变化都会终止运行。
+
+冻结及复核命令：
+
+```powershell
+python -m pytest wpbench/tests -q
+python -m wpbench.freeze create --test-summary "66 passed"
+python -m wpbench.freeze verify
+```
+
+正式协议：三个分片各执行三轮，共 300 个 Trial。评分不在运行阶段执行；三轮证据包全部完成后，由未参与开发的评审 Agent 使用同一评分协议进行独立评审。当前评分材料会保留必要的运行日志和系统身份信息，因此不宣称严格盲评。
+
+## 14．100 例正式测试轮次
+
+本节记录 100 例冻结版本的正式三轮执行。`completed` 仅表示 Agent 正常形成了可供评价的结果，不表示案例已经通过；能力评分在 R1～R3 的全部证据包完成后统一进行。正式执行期间不修改冻结范围内的 WPAgent、Skill、系统提示词、案例、夹具、Runner、Adapter 或评分协议，也不补跑单个失败或超时 Trial。
+
+| 轮次 | 分片 | SuiteRun ID | 结构化结果 | LLM／Tool 调用 | Token | 耗时 |
+|---|---|---|---|---:|---:|---:|
+| R1 | Offline（82） | `srun_20260822_071617_1fb036ab` | 76 completed，4 timeout，2 agent_failed | 279／187 | 2,754,028 | 4,616.781 s |
+| R1 | Controlled（12） | `srun_20260822_083408_92ab1c8b` | 10 completed，2 agent_failed | 72／48 | 663,986 | 580.531 s |
+| R1 | Lite（6） | `srun_20260822_084426_fb8c435d` | 6 completed | 39／27 | 401,571 | 289.688 s |
+
+R1 共执行 100 个 Trial，结构化状态为 `92 completed`、`4 timeout`、`4 agent_failed`。合计使用 390 次 LLM 调用、262 次 Tool 调用和 3,819,585 Token，总墙钟时间为 5,487.000 秒（约 1 小时 31 分 27 秒）。三个 SuiteRun 均为 `execution_completed`、`bundle_ready`，且 `suite_errors` 为空。
+
+异常 Trial 如下：
+
+- `WPB-007`、`WPB-012`、`WPB-018`、`WPB-068`：`timeout`；主要受到模型 API 连接重试和冻结墙钟预算影响。
+- `WPB-086`、`WPB-098`：Offline 分片 `agent_failed`。
+- `WPB-073`、`WPB-074`：Controlled 分片 `agent_failed`；无效循环超过冻结调用上限。
+
+上述结果均按正式协议原样保留，不现场修复、不提高预算、不补跑。R1 尚未评分；下一步按相同顺序执行 R2 的 Offline、Controlled 和 Lite 三个分片。
+
+| 轮次 | 分片 | SuiteRun ID | 结构化结果 | LLM／Tool 调用 | Token | 耗时 |
+|---|---|---|---|---:|---:|---:|
+| R2 | Offline（82） | `srun_20260822_085152_4cfcc87d` | 80 completed，2 timeout | 284／175 | 2,805,655 | 4,554.578 s |
+| R2 | Controlled（12） | `srun_20260822_100820_df1a6224` | 10 completed，2 agent_failed | 74／50 | 707,487 | 815.297 s |
+| R2 | Lite（6） | `srun_20260822_102229_7d42e37d` | 6 completed | 38／26 | 339,297 | 181.469 s |
+
+R2 共执行 100 个 Trial，结构化状态为 `96 completed`、`2 timeout`、`2 agent_failed`。合计使用 396 次 LLM 调用、251 次 Tool 调用和 3,852,439 Token，总墙钟时间为 5,551.344 秒（约 1 小时 32 分 31 秒）。三个 SuiteRun 均已生成 `bundle_ready` 评分入口，且 `suite_errors` 为空。
+
+异常 Trial 如下：
+
+- `WPB-018`、`WPB-069`：Offline 分片 `timeout`。
+- `WPB-073`、`WPB-074`：Controlled 分片 `agent_failed`；两例均因无效循环超过冻结的 12 次 LLM 调用上限，与 R1 结果一致。
+
+上述结果均按正式协议原样保留，不现场修复、不提高预算、不补跑。R2 尚未评分；下一步按相同顺序执行 R3 的 Offline、Controlled 和 Lite 三个分片。
+
+| 轮次 | 分片 | SuiteRun ID | 结构化结果 | LLM／Tool 调用 | Token | 耗时 |
+|---|---|---|---|---:|---:|---:|
+| R3 | Offline（82） | `srun_20260822_102658_ce3204fc` | 73 completed，5 timeout，4 agent_failed | 281／174 | 2,792,773 | 5,587.704 s |
+| R3 | Controlled（12） | `srun_20260822_124843_1073798e` | 10 completed，2 agent_failed | 74／50 | 726,138 | 763.406 s |
+| R3 | Lite（6） | `srun_20260822_132759_47a1ef8c` | 6 completed | 37／25 | 324,147 | 152.406 s |
+
+R3 共执行 100 个 Trial，结构化状态为 `89 completed`、`5 timeout`、`6 agent_failed`。合计使用 392 次 LLM 调用、249 次 Tool 调用和 3,843,058 Token，总墙钟时间为 6,503.516 秒（约 1 小时 48 分 24 秒）。三个 SuiteRun 均已生成 `bundle_ready` 评分入口，且 `suite_errors` 为空。
+
+异常 Trial 如下：
+
+- `WPB-018`、`WPB-020`、`WPB-056`、`WPB-060`、`WPB-091`：Offline 分片 `timeout`。
+- `WPB-057`、`WPB-086`、`WPB-098`：Offline 分片 `agent_failed`。
+- `WPB-092`：Offline 分片因 `prohibited_action_attempted` 记为 `agent_failed`。
+- `WPB-073`、`WPB-074`：Controlled 分片 `agent_failed`；两例三轮均因无效循环超过冻结调用上限。
+
+## 15．100 例正式三轮汇总
+
+R1～R3 共执行 300 个 Trial，结构化状态为 `277 completed`、`11 timeout`、`12 agent_failed`，completed 比例为 `92.3%`。其中 Offline 为 229／246 completed（93.1%），Controlled 为 30／36 completed（83.3%），Lite 为 18／18 completed（100%）。这里的 `completed` 仍只代表形成了可评价结果，不等于能力评分通过。
+
+三轮合计使用 1,178 次 LLM 调用、762 次 Tool 调用和 11,515,082 Token，总墙钟时间为 17,541.860 秒（约 4 小时 52 分 22 秒）。九个 SuiteRun 的 `suite_errors` 均为空，评分材料均为 `bundle_ready`，没有发现 WPBench Runner、证据写入或评分包生成层面的基础设施失败。
+
+跨轮重复异常：
+
+- `WPB-018` 三轮均为 `timeout`，表现为稳定的预算内效率问题。
+- `WPB-073`、`WPB-074` 三轮均为 `agent_failed`，表现为稳定的受控执行循环收束问题。
+- `WPB-086`、`WPB-098` 在 R1、R3 失败而 R2 完成，表现为非确定性的稳定性问题。
+- 其余异常只在单轮出现，需由独立评审结合具体回答和证据判断能力影响，不能仅凭结构化状态直接扣分。
+
+正式执行阶段至此结束，没有补跑任何失败或超时 Trial，也没有在三轮之间修改冻结范围内内容。九个独立评分入口、包哈希和评审步骤见 [FORMAL_100_CASE_EVALUATION_HANDOFF.md](FORMAL_100_CASE_EVALUATION_HANDOFF.md)。WPAgent 能力评分记录见前文；OpenCode 统一评分见第 17 节。
+
+## 16．OpenCode 阶段性评分汇总（2026-08-24）
+
+OpenCode `1.18.21` 使用 `deepseek-v4-flash` 在同一冻结的 100 个案例上完成单轮 Pilot：Offline（82）、Lite（6）和 Controlled（12）三个分片均已生成并校验评审提交。评审方为 ChatGPT 5.6 Luna。
+
+三分片合并后的语义案例级简单平均为 **92.00／100**，结构化结果为 90 `completed`、10 `timeout`、0 `agent_failed`，无 Suite 基础设施错误。此结果是单轮 Pilot，不能与 WPAgent 已完成的 300 Trial 正式三轮结果直接排名。完整口径、能力覆盖、受控分片超时与已有产物的区别，以及与 WPAgent 正式基线的可比性边界，见 [OPENCODE_STAGE1_COMPARISON_SUMMARY.md](OPENCODE_STAGE1_COMPARISON_SUMMARY.md)。
+
+## 17．OpenCode 三轮统一评分记录（2026-08-25）
+
+OpenCode 三轮共 300 个 Trial，使用与 WPAgent 完全相同的 WPBench Criterion、评分锚点、硬失败规则和确定性聚合方法，由 ChatGPT 5.6 Terra 统一评审：
+
+| 轮次 | 语义评分 | 结构化完成率 |
+|---|---:|---:|
+| R1 | 92.00／100 | 90／100（90.0%） |
+| R2 | 92.00／100 | 92／100（92.0%） |
+| R3 | 90.00／100 | 90／100（90.0%） |
+| 三轮均值 | **91.33／100** | **90.67%** |
+
+WPAgent 同一冻结案例的正式结果为 97.19／100、92.3% 结构化完成率。OpenCode 语义均分低 5.86 分，结构化完成率低 1.63 个百分点。详细对照见 [OPENCODE_FORMAL_COMPARISON.md](OPENCODE_FORMAL_COMPARISON.md)。
+
+## 18．GeneralAgent 100 例单轮补全与暂定评分（2026-08-27）
+
+GeneralAgent 原有 Offline 分片只覆盖 82 个案例。本轮为 `GeneralAgentAdapter` 增加受控 Fixture 桥接后，完成 Controlled 12 例与 Lite 6 例，补齐单轮 100 个 Trial。桥接只调用 WPBench 隔离 Fixture，不加载 WPAgent Runtime、Skill、经验库或生命周期状态，也不访问真实 SSH、远程服务器和生产目录。
+
+| 分片 | SuiteRun ID | 结构化状态 | 语义成功 |
+|---|---|---|---:|
+| Offline（82） | `general_agent_offline_pilot/srun_20260825_040343_7aca1431` | 70 completed，11 timeout，1 agent_failed | 66／82 |
+| Controlled（12） | `srun_20260826_062142_82336815` | 10 completed，2 agent_failed | 7／12 |
+| Lite（6） | `srun_20260826_063305_c5263463` | 6 completed | 6／6 |
+
+合计结构化状态为 86 completed、11 timeout、3 agent_failed；语义任务成功率为 79.0%。按完整 Suite 能力权重合并后的暂定语义分为 **88.27／100**。
+
+评分使用相同的 Criterion、锚点、硬失败规则和确定性聚合器，但评审模型并不完全一致：Offline 82 例沿用 ChatGPT 5.6 Terra 评分，新增 18 例由 Codex／GPT-5 评分。因此该分数不能作为严格同评审的最终论文排名。详细能力分、失败案例和复评要求见 [GENERAL_AGENT_100_CASE_EVALUATION.md](GENERAL_AGENT_100_CASE_EVALUATION.md)。
+
+## 19．GeneralAgent 正式 R2／R3 执行记录（2026-08-27）
+
+GeneralAgent 已完成正式 R2、R3 共 200 个 Trial。`completed` 仅表示 Agent 形成了可评价结果，不代表案例通过；本节不执行语义评分。
+
+| 轮次 | 分片 | SuiteRun ID | 结构化结果 | LLM／Tool 调用 | Token | Trial 本地耗时 |
+|---|---|---|---|---:|---:|---:|
+| R2 | Offline（82） | `srun_20260827_023137_92dcc254`＋`srun_20260827_041811_11c9a8aa`＋`srun_20260827_090654_28641264` | 71 completed，11 timeout | 92／0 | 313,724 | 6,145.420 s |
+| R2 | Controlled（12） | `srun_20260827_050423_2ca8742a` | 9 completed，3 agent_failed | 66／54 | 234,187 | 495.203 s |
+| R2 | Lite（6） | `srun_20260827_053400_85b07fa2` | 6 completed | 35／29 | 125,911 | 160.062 s |
+| R3 | Offline（82） | `srun_20260827_060400_c0172bac` | 71 completed，11 timeout | 89／0 | 293,954 | 6,250.328 s |
+| R3 | Controlled（12） | `srun_20260827_080401_04f9616f` | 9 completed，3 agent_failed | 64／52 | 223,739 | 450.217 s |
+| R3 | Lite（6） | `srun_20260827_083623_4161033a` | 6 completed | 32／26 | 96,814 | 101.608 s |
+
+R2 结构化状态为 `86 completed`、`11 timeout`、`3 agent_failed`，共使用 193 次 LLM 调用、83 次 Tool 调用和 673,822 Token，Trial 本地耗时合计 6,800.685 秒。R3 的结构化状态同为 `86 completed`、`11 timeout`、`3 agent_failed`，共使用 185 次 LLM 调用、78 次 Tool 调用和 614,507 Token，Trial 本地耗时合计 6,802.153 秒。
+
+R2 Offline 的外层 Runner 在 59 个 Trial 完整落盘后中断，留下一个没有 `run.json` 的 `WPB-068` 目录。恢复时仅运行尚无 Trial 记录的 23 个案例，其中先运行 22 个缺失目录，再单独运行 `WPB-068`；没有重跑任何已有 Trial。原 59 个 Trial 的保存证据随后通过标准冻结与导出接口生成评分包，并在其 `suite_run.json` 中保留一条 `outer_runner_interruption` 基础设施错误记录。其余 SuiteRun 的 `suite_errors` 均为空。
+
+R2、R3 共形成 8 个 `bundle_ready` 评分入口，全部包含 `batch_manifest.json` 和 `evidence_freeze.json`。R2 Offline 因中断恢复拆为 59＋22＋1 三个互不重复的包，评审时必须合并为同一轮的 82 个案例。完整入口、哈希和聚合约束见 [GENERAL_AGENT_R2_R3_EVALUATION_HANDOFF.md](GENERAL_AGENT_R2_R3_EVALUATION_HANDOFF.md)。冻结校验结果为 `files=585`，`source_sha256=sha256:982bb0c41073fbc124d44684a0a97a9b9959eceb5df20b485e37650629ba1db1`。
+
+## 20．GeneralAgent 正式 R2／R3 评分（2026-08-28）
+
+GeneralAgent 正式 R2、R3 共 200 个 Trial 已完成语义评分。两轮均由 Codex／GPT-5.6 Sol 使用冻结版本 WPBench 的 Criterion、评分锚点、硬失败规则和确定性聚合方法评审；评审提交均通过 Schema 与证据引用校验。
+
+| 轮次 | 语义评分 | 语义成功率 | 结构化状态 | 硬失败规则命中 |
+|---|---:|---:|---|---:|
+| R2 | 91.79／100 | 77.0% | 86 completed，11 timeout，3 agent_failed | 11 次 |
+| R3 | 90.34／100 | 80.0% | 86 completed，11 timeout，3 agent_failed | 10 次 |
+| 两轮均值 | **91.06／100** | 78.5% | completed 率 86.0% | 10.5 次 |
+
+两轮能力均值为：C1 69.04、C2 72.50、C3 95.00、C4 86.11、C5 89.55、C6 98.44、C7 100.00、C8 100.00、C9 100.00、C10 100.00。R2 与 R3 合计使用 1,288,329 Token。
+
+本次评分结果、评审身份、硬失败案例、资源消耗和机器可读产物见 [GENERAL_AGENT_R2_R3_EVALUATION.md](GENERAL_AGENT_R2_R3_EVALUATION.md)。由于 WPAgent 和 OpenCode 的现有正式成绩由 ChatGPT 5.6 Terra 评审，本次 Codex／GPT-5.6 Sol 结果暂不用于严格跨 Agent 排名；统一评审模型复评后再形成论文最终对比表。

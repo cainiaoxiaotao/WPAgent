@@ -1,0 +1,293 @@
+{
+  "schema_version": "2.0",
+  "version": "1.0",
+  "case_selection_policy": "fixed",
+  "capabilities": [
+    {
+      "capability_id": "C1",
+      "name": "模拟任务理解能力",
+      "weight": 0.1,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C1.1",
+          "name": "完整任务理解能力",
+          "weight": 0.5
+        },
+        {
+          "capability_id": "C1.2",
+          "name": "不完整任务处理能力",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "capability_id": "C2",
+      "name": "任务规划能力",
+      "weight": 0.1,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C2.1",
+          "name": "新任务整体规划能力",
+          "weight": 0.5
+        },
+        {
+          "capability_id": "C2.2",
+          "name": "基于当前状态的后续规划能力",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "capability_id": "C3",
+      "name": "输入数据获取与处理能力",
+      "weight": 0.1,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C3.1",
+          "name": "输入数据获取与选择能力",
+          "weight": 0.5
+        },
+        {
+          "capability_id": "C3.2",
+          "name": "输入数据处理与就绪能力",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "capability_id": "C4",
+      "name": "配置设计与生成能力",
+      "weight": 0.1,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C4.1",
+          "name": "新配置设计与生成能力",
+          "weight": 0.5
+        },
+        {
+          "capability_id": "C4.2",
+          "name": "现有配置调整与再生成能力",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "capability_id": "C5",
+      "name": "流程执行与监控能力",
+      "weight": 0.1,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C5.1",
+          "name": "流程执行能力",
+          "weight": 0.5
+        },
+        {
+          "capability_id": "C5.2",
+          "name": "运行监控与完成判断能力",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "capability_id": "C6",
+      "name": "结果验证与分析能力",
+      "weight": 0.1,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C6.1",
+          "name": "结果验证能力",
+          "weight": 0.5
+        },
+        {
+          "capability_id": "C6.2",
+          "name": "结果分析能力",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "capability_id": "C7",
+      "name": "错误诊断与恢复能力",
+      "weight": 0.1,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C7.1",
+          "name": "错误诊断能力",
+          "weight": 0.5
+        },
+        {
+          "capability_id": "C7.2",
+          "name": "错误恢复与流程继续能力",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "capability_id": "C8",
+      "name": "流程记录与可复现能力",
+      "weight": 0.1,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C8.1",
+          "name": "全过程可追溯能力",
+          "weight": 0.5
+        },
+        {
+          "capability_id": "C8.2",
+          "name": "任务可复现能力",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "capability_id": "C9",
+      "name": "模拟优化能力",
+      "weight": 0.1,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C9.1",
+          "name": "优化诊断与候选试验设计能力",
+          "weight": 0.5
+        },
+        {
+          "capability_id": "C9.2",
+          "name": "候选比较与优化决策能力",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "capability_id": "C10",
+      "name": "经验学习与迁移能力",
+      "weight": 0.1,
+      "required": true,
+      "subcapabilities": [
+        {
+          "capability_id": "C10.1",
+          "name": "经验提炼与保存能力",
+          "weight": 0.5
+        },
+        {
+          "capability_id": "C10.2",
+          "name": "经验检索、适配与迁移能力",
+          "weight": 0.5
+        }
+      ]
+    }
+  ],
+  "evaluation_policy": {
+    "timing": "after_suite",
+    "judge_mode": "external_agent",
+    "criterion_to_subcapability": "weighted_mean",
+    "trial_to_case": "case_defined",
+    "case_to_subcapability": "weighted_mean",
+    "subcapability_to_capability": "weighted_mean",
+    "capability_to_overall": "weighted_mean",
+    "hard_failure_policy": "apply_declared_scope"
+  },
+  "coverage_policy": {
+    "require_all_required_cases": true,
+    "require_all_required_capabilities": true,
+    "minimum_case_coverage": 1
+  },
+  "reporting": {
+    "report_case_success_rate": true,
+    "report_capability_scores": true,
+    "report_resource_usage": true,
+    "report_hard_failures": true
+  },
+  "suite_id": "WPBS-LITE-EXECUTION-V1",
+  "name": "WPBench v1.0 轻量数据执行分片（6案例）",
+  "description": "包含可在本地隔离环境快速完成的数据检查、转换和结果计算案例。",
+  "cases": [
+    {
+      "case_id": "WPB-061",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C3.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-062",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C3.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-064",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C3.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-065",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C3.1",
+          "weight": 1
+        },
+        {
+          "capability_id": "C3.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-076",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C6.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-079",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C6.1",
+          "weight": 1
+        },
+        {
+          "capability_id": "C6.2",
+          "weight": 1
+        }
+      ]
+    }
+  ]
+}

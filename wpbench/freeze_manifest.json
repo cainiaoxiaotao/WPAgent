@@ -1,0 +1,4152 @@
+{
+  "schema_version": "1.0",
+  "created_at": "2026-08-26T06:20:50.171673+00:00",
+  "project": "WPAgent V4 / WPBench v1.0",
+  "git": {
+    "commit": "4cf4b91a94006af245744a3c611ab2630d67ed29",
+    "working_tree_dirty": true
+  },
+  "scope_policy": {
+    "excluded": [
+      "generated caches",
+      "wpbench/runs",
+      "mutable progress documentation",
+      "raw credentials"
+    ],
+    "user_config_hash_mode": "redacted_yaml"
+  },
+  "suite_case_counts": {
+    "wpbench-offline-preflight-v1.json": 82,
+    "wpbench-controlled-execution-v1.json": 12,
+    "wpbench-lite-execution-v1.json": 6
+  },
+  "verification": {
+    "test_command": "python -m pytest wpbench/tests -q",
+    "test_summary": "GeneralAgent controlled bridge preflight"
+  },
+  "groups": {
+    "config": {
+      "file_count": 2,
+      "sha256": "sha256:97ccd605dd81ae8023d4ef230351ed924c4c9486bc8185fc5c13d2d4abf579ec"
+    },
+    "dependencies": {
+      "file_count": 1,
+      "sha256": "sha256:112516fb55005d0966422c4fde3873bb56d3d6f61f92887fdad917300b356755"
+    },
+    "runtime": {
+      "file_count": 222,
+      "sha256": "sha256:eb041a95cbcdc70967d99c62b1b5b2151716c397997858d8cd73a185f45be6f7"
+    },
+    "skills": {
+      "file_count": 96,
+      "sha256": "sha256:6d4a9dc0e63928bebda16fca2c74a902562f347c0cd3cd6419d918eb26ace537"
+    },
+    "verification": {
+      "file_count": 17,
+      "sha256": "sha256:9a78a842e7a1483b6be0bea14b7f781b6befe12c0c6871208f87b2131344b5f5"
+    },
+    "wpbench": {
+      "file_count": 247,
+      "sha256": "sha256:aaf2a1f9401753865513c7fc69ccf268ed5217715f329189ba0e72d11276bb4c"
+    }
+  },
+  "file_count": 585,
+  "source_sha256": "sha256:982bb0c41073fbc124d44684a0a97a9b9959eceb5df20b485e37650629ba1db1",
+  "files": [
+    {
+      "path": "agent/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 38,
+      "sha256": "sha256:f90730ff66fbc60c8bd910166289f26ebbbd04657df478ee92d7315db09065eb"
+    },
+    {
+      "path": "agent/api/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 41,
+      "sha256": "sha256:dd9ed516d2eb580b1545e0b090ea20d34e589fccbe787f68878a89108192e883"
+    },
+    {
+      "path": "agent/api/agent_runs.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 5741,
+      "sha256": "sha256:c7a56dd8f0ba421285b9bd61935c3a4566895b5ef1d0ed07c1e31c8476bd16c7"
+    },
+    {
+      "path": "agent/api/app.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1230,
+      "sha256": "sha256:2d40f1ec87665eb6e4087b91c5690c755cbddb6aca532eb086d5315eac3eca93"
+    },
+    {
+      "path": "agent/api/artifacts.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 2866,
+      "sha256": "sha256:5a9d7f969a4c38bb9014663f00377c9b4faac9e2e8b8d439760e1b0769accc47"
+    },
+    {
+      "path": "agent/api/config.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 776,
+      "sha256": "sha256:c7767c31fd2a2f8872554cacfd113f54da8b3955a1905110f87674400c3352b1"
+    },
+    {
+      "path": "agent/api/conversations.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 5700,
+      "sha256": "sha256:5782725eecef30a7cbe8cf4e0ee17e2227a6ad373116131ef55033fb2f1686d4"
+    },
+    {
+      "path": "agent/api/dependencies.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 2561,
+      "sha256": "sha256:87cd9e9cb27349103224921635520c15c7647adeb9b45c0096f87c0a59a3ed80"
+    },
+    {
+      "path": "agent/api/docs.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 4766,
+      "sha256": "sha256:79dc9cc5ed27a628c63d5e4b645e0497725c66c65fb2fa0c6bf8c7d2cb08b416"
+    },
+    {
+      "path": "agent/api/health.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 577,
+      "sha256": "sha256:9f4f9d3e30eb0ac8a188c3ece1491d186b4478666acf80bea179136b645818f0"
+    },
+    {
+      "path": "agent/api/knowledge.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1852,
+      "sha256": "sha256:e0e5db947509c7714bc7bd5902eec83788b5ba33c475904d59540610d815bdb7"
+    },
+    {
+      "path": "agent/api/traces.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 2616,
+      "sha256": "sha256:057b4b83a7fa530933ce31df43f9bb19f873f7a40036a842af9f8683cb1b1d22"
+    },
+    {
+      "path": "agent/api/utils.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1409,
+      "sha256": "sha256:4f2cc6b7b29a7500da5a8aa845d621374be550d7f6ea4def6f905e8cbeb17da2"
+    },
+    {
+      "path": "agent/context/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 93,
+      "sha256": "sha256:2aff03ea71b6e5b3ec78b2a4783ab982bcd478702318cb05b0222cafacabba11"
+    },
+    {
+      "path": "agent/events.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 553,
+      "sha256": "sha256:b0ee92d2166ec9eed7262c744e545a876d7c264eb6e00ab4a9b33c8874567a36"
+    },
+    {
+      "path": "agent/evolution/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 489,
+      "sha256": "sha256:8eca95ff1e2238b8482ad3470ac35af1d6f54c80b8cd5198a7ce0c07aad1fc8a"
+    },
+    {
+      "path": "agent/evolution/controller.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1696,
+      "sha256": "sha256:37eff93678ce00674e550201ad85fca66ba4904f592cc27cbc38e8fb902d11b4"
+    },
+    {
+      "path": "agent/evolution/distiller.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 6873,
+      "sha256": "sha256:618174e8d856677d7ca6b678fcde6ebe86a088455414f74e1d12395e4e785a6c"
+    },
+    {
+      "path": "agent/evolution/evaluator.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 3614,
+      "sha256": "sha256:af114f53a7657493730188dc8d752d1e3dfb5369db7ff85e39edf9b976608dcc"
+    },
+    {
+      "path": "agent/evolution/provenance.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 2370,
+      "sha256": "sha256:58f1e2749a83751630452ecb2ba40141ee9858be9385c517b2f2130a760d9893"
+    },
+    {
+      "path": "agent/evolution/skill_registry.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 6888,
+      "sha256": "sha256:0202a1c561475ebd419aa0a25c99c2aaba367a79a5bf52e8f70493d8caf96a9a"
+    },
+    {
+      "path": "agent/evolution/utils.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 2825,
+      "sha256": "sha256:430710502b2af847bb92479e6d58179a56c02afcee4b0eb10f83076383b7097e"
+    },
+    {
+      "path": "agent/knowledge/experience/20260719_雷达FDDA场景自动触发L4专项验证.md",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1113,
+      "sha256": "sha256:c20f8425f49470801cd04a53ef62ff89f35f1bb558369179126c5719d052504a"
+    },
+    {
+      "path": "agent/knowledge/experience/20260722_成都_WRF_4层嵌套_FDDA_模拟全流程经验总结_sim_20260716_102334_3fe.md",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 2404,
+      "sha256": "sha256:8c480fcec0fe682a6583b22f89837c3b2af2394e79a1c62f523edc9e8a74a81e"
+    },
+    {
+      "path": "agent/memory/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 997,
+      "sha256": "sha256:902c2ad49726c62fd821adc0e9e81d3a73f1befe7c5c14b88875a6a2f92c450f"
+    },
+    {
+      "path": "agent/output.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 51732,
+      "sha256": "sha256:0cfa91630b844c1b09ae7e78505061f4adc00524ffeb1709e65b816ac45c5824"
+    },
+    {
+      "path": "agent/output_design.md",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 21495,
+      "sha256": "sha256:bb1e03be6bdd4fdb31061daf8254a09191a45bc37a4e715aed508294e95e3629"
+    },
+    {
+      "path": "agent/provider/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 31,
+      "sha256": "sha256:761d548b55a0dcd5c4d23b7dd56cddd66f131318e0af4bbc2443b849dec1965d"
+    },
+    {
+      "path": "agent/provider/anthropic.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 7914,
+      "sha256": "sha256:31162f375dcb3a979e7f831c23c0bdeb7f4771929913146ffa75c05aa8a15d1d"
+    },
+    {
+      "path": "agent/provider/base.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 4674,
+      "sha256": "sha256:b6b887e9a7bf0beb99c5c2ff40a91969deca6bdfb2ea46cd3563a253d1f2a02b"
+    },
+    {
+      "path": "agent/provider/errors.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 796,
+      "sha256": "sha256:a0e2d88767e0d2bc62c746fd4a21c895cf05b1143646a18533a845ea1f38932a"
+    },
+    {
+      "path": "agent/provider/openai.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 7748,
+      "sha256": "sha256:69da29e53dc1d69a78d8939d8974411614d62fc8085ef0c44b14970f369b5ced"
+    },
+    {
+      "path": "agent/provider/retry_policy.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 308,
+      "sha256": "sha256:ff40da885e3472b495e8d253f0cb15ddb9e8196280f9c337520917df149a9812"
+    },
+    {
+      "path": "agent/records/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 111,
+      "sha256": "sha256:d7ec9a2bbc593827766e78bc147dba1d578225d52094321d9e35e97c8c16d69b"
+    },
+    {
+      "path": "agent/records/agent_run_records.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 24829,
+      "sha256": "sha256:3f06adf41afdef3b9c54d5989010b5e608dd9ca1947b9ef23b24da3f196b6c13"
+    },
+    {
+      "path": "agent/records/conversation_records.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 4990,
+      "sha256": "sha256:925a49ac746e82717946783747e2fd21b7d9379956c1717e9801342cdf62e5f1"
+    },
+    {
+      "path": "agent/records/download_records.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 11189,
+      "sha256": "sha256:8d868a16c8553d7440bc63cddca2b0a0eb193a9366c2ee1c56d270acbb15569d"
+    },
+    {
+      "path": "agent/records/simulation_records.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 32057,
+      "sha256": "sha256:45ef20755b3045d0bdf33dfdf472d7c37c64c58471e91b783a3883be203cb91a"
+    },
+    {
+      "path": "agent/records/software_run_records.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 26032,
+      "sha256": "sha256:d0e325f73bf8d31e607c69426693a63fe345fcf2a9fe3f93a062682f01bd3132"
+    },
+    {
+      "path": "agent/runtime.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 61257,
+      "sha256": "sha256:486973fda524f356380ba7422d5bbeb881b64c12ef03c3e4c3404eb385f46204"
+    },
+    {
+      "path": "agent/runtime_core/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 44,
+      "sha256": "sha256:2d6a8de5322a1a4044f74255c90ee82d06f283d29a7058965c4735e7f3512766"
+    },
+    {
+      "path": "agent/runtime_core/capability_loading.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 6685,
+      "sha256": "sha256:5012020ee20b5e6396995ffa3257ce321f95f3c136121e36c35661de57eb38bf"
+    },
+    {
+      "path": "agent/runtime_core/confirmations.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1297,
+      "sha256": "sha256:ac062de418aa97b62b269576df87796019aa31415aa0e4189f90d90b8ca7a096"
+    },
+    {
+      "path": "agent/runtime_core/context_compaction.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 33990,
+      "sha256": "sha256:26aef502904a88690a6bb07e2549734c4ddcc1a0816d64df7a8428543c798550"
+    },
+    {
+      "path": "agent/runtime_core/events.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1476,
+      "sha256": "sha256:b6ab76ef573ad88e63a0b6bc70d9eecae9bc8961db4fe321acd6191405d1a7a5"
+    },
+    {
+      "path": "agent/runtime_core/final_responses.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 6910,
+      "sha256": "sha256:37f6bd50bb65bbc7dba753ceed8692ba8e774954bab00fe4f4027791f677aaaf"
+    },
+    {
+      "path": "agent/runtime_core/interrupts.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 546,
+      "sha256": "sha256:6a156d35a423c5e20a8c70a73ef0f13863e95d6db26ccc21fc317e4eb0ef643e"
+    },
+    {
+      "path": "agent/runtime_core/lifecycle_context.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 13778,
+      "sha256": "sha256:9836a0ca45f8f6925a2c4176ffb3c05ff2a8aa3c5fca965a28d4bfe54f97fba8"
+    },
+    {
+      "path": "agent/runtime_core/llm_calls.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 10757,
+      "sha256": "sha256:2efda1bf73a330603d19953502c84c8c1a78a4b26500fca840f61d764cefeafc"
+    },
+    {
+      "path": "agent/runtime_core/messages.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 2492,
+      "sha256": "sha256:4e1bb204d3722da846cc935b913efae8045b3f05d49ef911ce9598ab1302e8df"
+    },
+    {
+      "path": "agent/runtime_core/optimization_closure.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 11155,
+      "sha256": "sha256:28a5de4767751b4c92e53d7a21bd96f204272ea00dbc93e22f5220d7f02d1fa4"
+    },
+    {
+      "path": "agent/runtime_core/preparation.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 3669,
+      "sha256": "sha256:b334a76af98e24ee975e849d41909dfeee4bffbcab732e2aa65e14bad56681a3"
+    },
+    {
+      "path": "agent/runtime_core/repetition_guard.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 4955,
+      "sha256": "sha256:fdfa6936de34bffba447a555270b644d5893d5dcc6ee341b6682ac4b52b0e418"
+    },
+    {
+      "path": "agent/runtime_core/run_finalization.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1004,
+      "sha256": "sha256:af03d6827c6294d7e6fa86fe892d02adf18590a360eee93edfe5b4de851ff2eb"
+    },
+    {
+      "path": "agent/runtime_core/tool_execution.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 2953,
+      "sha256": "sha256:80b7f78535ae8eeb3a8e29e0debcab4df14e24c5ebd34658ecd36f86b482e91c"
+    },
+    {
+      "path": "agent/runtime_core/tool_results.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 5029,
+      "sha256": "sha256:1d4cfa5db41d95ff276a3488210978e37252bb7e8a098e19c34c637f4615d857"
+    },
+    {
+      "path": "agent/runtime_core/tracing.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 3430,
+      "sha256": "sha256:296e2d25c403dd01d3f046709e807e17072093bc7b82cdd57d517f05d100527b"
+    },
+    {
+      "path": "agent/runtime_core/workflow_recovery.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 2901,
+      "sha256": "sha256:328e3b8443a49034ae222692f9ed1caeaec1941db673937ef127aaf09f453c08"
+    },
+    {
+      "path": "agent/runtime_core/wrf_namelist_handoff.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 11590,
+      "sha256": "sha256:5b2dba736b66993739491b4ce16228c4038842dac1945c5b5b6e542cf61e05f7"
+    },
+    {
+      "path": "agent/server.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1761,
+      "sha256": "sha256:80a3009582698f7ce3fb0036627e3b64a2b78c670714bb48aa61a87f7715c862"
+    },
+    {
+      "path": "agent/services/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 66,
+      "sha256": "sha256:94f1b8826a0b59a50f5df111011a3549484395645ec29aa9b1d2300812584aa4"
+    },
+    {
+      "path": "agent/services/agent_run_service.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 6584,
+      "sha256": "sha256:27cf098e7abc94bb98d26984def3fcb45f6ac9d9563a6262568297d5593eae4d"
+    },
+    {
+      "path": "agent/services/artifact_service.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 6268,
+      "sha256": "sha256:2675c6fbae2633ce1160dd25cb52f3918bdfa1dc7b5136af4aeb0784573ac3ac"
+    },
+    {
+      "path": "agent/services/conversation_service.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 6181,
+      "sha256": "sha256:db49a87b26b47aae95cda0f8f59f2789bef4ec3bb9ea70510da34dd475814128"
+    },
+    {
+      "path": "agent/services/evolution_service.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 2707,
+      "sha256": "sha256:1c558b28f90eeb8ca3ef21d8d63e0bde15883a2d85da7890a0bdc6643edfed5c"
+    },
+    {
+      "path": "agent/services/knowledge_service.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 3783,
+      "sha256": "sha256:4db81b1c2bca3f3a1105b1e08d3cba379685f1862a3eb42a5d5cf52724eb1775"
+    },
+    {
+      "path": "agent/services/trace_service.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1217,
+      "sha256": "sha256:7377a69958e56d9d67d7cfcec9d99db7a897466379bf24f2015f2cd5ba50ccf9"
+    },
+    {
+      "path": "agent/tools/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 846,
+      "sha256": "sha256:628200e42bcbe436feec2ab7b0277a91f9d0cff32910d50608577c98a7bdf058"
+    },
+    {
+      "path": "agent/tools/data/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 123,
+      "sha256": "sha256:0a5a36411b6484330805499be200cda71eb5dbf921638a50f0121993c1981eec"
+    },
+    {
+      "path": "agent/tools/data/source_tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 9366,
+      "sha256": "sha256:57cf94f2ef57b98f7251a035f7472f7678e6b9b386e7918dcff444f52b6b8723"
+    },
+    {
+      "path": "agent/tools/data/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1655,
+      "sha256": "sha256:f95e86f2195d93bc93a8806b76690b951f39ba00f536781c1482d6c25cb629ab"
+    },
+    {
+      "path": "agent/tools/download/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 64,
+      "sha256": "sha256:c248519901cf6e94898f0fb63e5c5b80b80defd1333e5672a90988a5ffa21767"
+    },
+    {
+      "path": "agent/tools/download/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 8972,
+      "sha256": "sha256:5ebfcf3c4e8f7d386741d2fe5fe11a4fc15b1bee31ff5f69420cc9a53f891168"
+    },
+    {
+      "path": "agent/tools/evolution/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 72,
+      "sha256": "sha256:6e87d4ebc08001594cbc4a1b955c80679c2d7cd21a73d02f6779cbb03b1c5ade"
+    },
+    {
+      "path": "agent/tools/evolution/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 3068,
+      "sha256": "sha256:6d40b46e6524eb4f7e1540acf6f63c8ceef542c800b2ff3eeaf5571b47975fd1"
+    },
+    {
+      "path": "agent/tools/execution/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 74,
+      "sha256": "sha256:c69364bad3ee9e3c2faa8c454e3ef1ee4374c0d1561055b05b9ae2b417a2362e"
+    },
+    {
+      "path": "agent/tools/execution/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 12590,
+      "sha256": "sha256:adec4fde35bf44771b3961452ceedb4c6356d338d00edd16ca7c14084f9edd0f"
+    },
+    {
+      "path": "agent/tools/experience_control/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 87,
+      "sha256": "sha256:c63c3f7a4423bb5801ab6d0aee87fc7c68b09e8537ed44d5e642a38b91be5dba"
+    },
+    {
+      "path": "agent/tools/experience_control/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 4058,
+      "sha256": "sha256:79c77319966b43e667cee19936c53204e4b2be0938e1661016cbd1f545154338"
+    },
+    {
+      "path": "agent/tools/file_control/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 78,
+      "sha256": "sha256:7a286d2b883c6e9d73f6b30bdb8fc22388fe309cdde8994220d700d0124f642b"
+    },
+    {
+      "path": "agent/tools/file_control/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 20325,
+      "sha256": "sha256:bd1a2fb16042379900ed3b8a85bcbfbbacbf48637e4669f76d9f6e3b29623233"
+    },
+    {
+      "path": "agent/tools/group_registry.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 5944,
+      "sha256": "sha256:14ddc5e21146ceca6e4ad506aef8b0b81af076a096f0f346d926d808c9e7f0c4"
+    },
+    {
+      "path": "agent/tools/history/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 72,
+      "sha256": "sha256:60ae0c518d0634faa7ad2513c1e8d80d94055c51da0b7083ec4ef048d2326014"
+    },
+    {
+      "path": "agent/tools/history/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 3281,
+      "sha256": "sha256:4e9fdfdd67f6e504cd3754c95242594a9b3d2c08c89437796f1ef5d0fe4d21ce"
+    },
+    {
+      "path": "agent/tools/knowledge/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 77,
+      "sha256": "sha256:49f1b132ec5ac4a2db486b2ace03c5768834c6cf3fc8fdf7ebcef80329346876"
+    },
+    {
+      "path": "agent/tools/knowledge/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 14824,
+      "sha256": "sha256:bc562df64555e5c1b78b6485e99222a4ec746bcd2894be55f8c2545d4e91dd65"
+    },
+    {
+      "path": "agent/tools/obsgrid/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 74,
+      "sha256": "sha256:918e49e88b6fb79456ff5dd6cdf5228ec944372828715835a4a5d4396ff3c2a4"
+    },
+    {
+      "path": "agent/tools/obsgrid/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 13230,
+      "sha256": "sha256:d338cde6981f596436c0c8a3e0375e922b1eed0ee0b32f94d76e953b8f1a27b7"
+    },
+    {
+      "path": "agent/tools/palm/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 89,
+      "sha256": "sha256:f47f3d9030823b39e3f1c289664a212578dfec1b8ca64bff78434037aaeb2e78"
+    },
+    {
+      "path": "agent/tools/palm/diagnose_log.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 9297,
+      "sha256": "sha256:f8ce900fabf1f22a0f9acc29cebb3c0399d8e8339d605d107baa31d13797f08a"
+    },
+    {
+      "path": "agent/tools/palm/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 189859,
+      "sha256": "sha256:c88afb92d49ee6e73c63772e519b2afca9378e0ac8cadc34c543ba4af99ae284"
+    },
+    {
+      "path": "agent/tools/qloop/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 69,
+      "sha256": "sha256:9b3c777bc7fcfcdac8eb46fe4fab0b26bf22f698c1a70aa39d8509c787fa0f97"
+    },
+    {
+      "path": "agent/tools/qloop/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 16985,
+      "sha256": "sha256:e4ed2c19dc1f99568fb0012523b8a08e57381bcaa87cdcbffb4d5695a9c0f995"
+    },
+    {
+      "path": "agent/tools/radar/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 63,
+      "sha256": "sha256:943846115349b3e55a11f152cae805cb875d6dc97bf97670d4393c13e502f542"
+    },
+    {
+      "path": "agent/tools/radar/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 38779,
+      "sha256": "sha256:612e8814a309087164e030bae020daf978e3075701e99fc437b5d2861511e6db"
+    },
+    {
+      "path": "agent/tools/remote_control/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 76,
+      "sha256": "sha256:e9471f6efc501cca0dd1a82d3343124586f31691bf1b80918067ffa394d6f59b"
+    },
+    {
+      "path": "agent/tools/remote_control/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 18854,
+      "sha256": "sha256:c1eca6658ab36f7cc81a9e0cdf0a6ecc5e14709654dd44e545c269f34a0db98d"
+    },
+    {
+      "path": "agent/tools/report_control/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 79,
+      "sha256": "sha256:83e761b71ad5addde5bb6d7f6cf3fe1955c6004ea42bcbf5420cb6ffa1f7d4d3"
+    },
+    {
+      "path": "agent/tools/report_control/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 8691,
+      "sha256": "sha256:a8bcadf334239d592b422bc6a83f8a5c16065280a68e1c918f1fcfb14c13502b"
+    },
+    {
+      "path": "agent/tools/simulation_control/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 175,
+      "sha256": "sha256:484c555f2c3482ec8452e611b409a120be8d7bed0fcabb730256dbf9547b46a3"
+    },
+    {
+      "path": "agent/tools/simulation_control/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 32147,
+      "sha256": "sha256:c79db3c0c0151f43dc0d61bd8c2d8b963c1391942a5bd4043fd517973c465e03"
+    },
+    {
+      "path": "agent/tools/skill_control/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 74,
+      "sha256": "sha256:eadf24528b7e24bf5f9e070f8e2c873b1f9e6c269a41cf29f48bacc18c7e1c75"
+    },
+    {
+      "path": "agent/tools/skill_control/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 3722,
+      "sha256": "sha256:bd500ba60c0bec6d51bb296b898bbe59ffa1cddd50ff82efda2edf99e949da6f"
+    },
+    {
+      "path": "agent/tools/validation/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 75,
+      "sha256": "sha256:b0dd2c5682b1abd87d6bcce629282511b0c829452953803b29b97f10ba3e966d"
+    },
+    {
+      "path": "agent/tools/validation/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 42530,
+      "sha256": "sha256:88aee6ec87d64cbedc9a19824213251377b4f341c23e5723b9d133ac747f4c5b"
+    },
+    {
+      "path": "agent/tools/web/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 64,
+      "sha256": "sha256:9ae2d4d42ff4a1d161c1c486da2d7bf557914c3b2f1f77fa908048cae62c19e1"
+    },
+    {
+      "path": "agent/tools/web/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 13397,
+      "sha256": "sha256:1dc1119147c951311377d9237e51ed539224cfa986c9e3084f04539923acd138"
+    },
+    {
+      "path": "agent/tools/wrf/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 80,
+      "sha256": "sha256:004d0db09a4fcd047dd5b0a428e63c5d7d8defb9b056978f0fa21f459437ce0d"
+    },
+    {
+      "path": "agent/tools/wrf/plot_prompts.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 45895,
+      "sha256": "sha256:83071da1f0e6e883bda23610e0d52077c5c9b14e4dce82f5c800ba9ac210785f"
+    },
+    {
+      "path": "agent/tools/wrf/tools.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 161755,
+      "sha256": "sha256:321c70aee7fa45e6aaf72632028df846fa40edf24302dd43a10f833376f9411b"
+    },
+    {
+      "path": "app/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 0,
+      "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "app/capabilities/README.md",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1400,
+      "sha256": "sha256:fef74c7a53cee1214436b2e7571f461020cc9c646465bb30118d5bcd706a0769"
+    },
+    {
+      "path": "app/capabilities/data_source/README.md",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 951,
+      "sha256": "sha256:a468544da005c508edcd4bb413fc256e7e60cddac6815db57737b7bb2ef46a2f"
+    },
+    {
+      "path": "app/capabilities/evolution/README.md",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 712,
+      "sha256": "sha256:d8ddda28cb623e6c2743f9161b693b0bc9bdd08f03c61222ef7c652c5999c3e5"
+    },
+    {
+      "path": "app/capabilities/knowledge/README.md",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 627,
+      "sha256": "sha256:9c2af251dfbccd46a17fae5d9e40d6baa1dfad539ec9314555241aa7170416e8"
+    },
+    {
+      "path": "app/capabilities/palm/README.md",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1282,
+      "sha256": "sha256:3cb96c920b4b262517665ab1ebc504555ea3c5abf3403b6fbf7c24429f107005"
+    },
+    {
+      "path": "app/capabilities/radar/README.md",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 598,
+      "sha256": "sha256:07176c5ca68254643e598bed90d5772813730f759cb099ad596a93606a4dc539"
+    },
+    {
+      "path": "app/capabilities/remote_access/README.md",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 443,
+      "sha256": "sha256:15b24f9621a3409d9d708fbf124dbf22c5b4def39c9d9145042c96653fb987bf"
+    },
+    {
+      "path": "app/capabilities/remote_access/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 268,
+      "sha256": "sha256:ed3b607b2eda51e4c72fb5cb7fc564811186e9db688e6fd4589b052773935d68"
+    },
+    {
+      "path": "app/capabilities/remote_access/policy.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 11249,
+      "sha256": "sha256:677280fd9c622fd4950e96617d9626b20d451580ddca3c5642ef1c4ac7916837"
+    },
+    {
+      "path": "app/capabilities/simulation_planning/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 242,
+      "sha256": "sha256:dc728e3f82c6d177e1d7384b4b6cc2b0b162c6f731d36501de3b3e19331df83a"
+    },
+    {
+      "path": "app/capabilities/simulation_planning/workflow_templates.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 6014,
+      "sha256": "sha256:f9e6e5df08fddfee917bd1745c706b916a03ecf29759ba7b06e7c9cfde43d192"
+    },
+    {
+      "path": "app/capabilities/task_routing/classifier.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 9212,
+      "sha256": "sha256:91c25855c3c642f2cd3519d26d2efb84797c542bbcafe959a2b6a04bd29e7d5b"
+    },
+    {
+      "path": "app/capabilities/task_routing/intent_rule.md",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 9459,
+      "sha256": "sha256:b7f8aa6974b10b8f8e6ba64b662be0401247c9bf62a55914a2de05a209fb3d07"
+    },
+    {
+      "path": "app/capabilities/validation/README.md",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 740,
+      "sha256": "sha256:5c9f6d57912f8642ab7e420e4ee672b96a7429f37b9ed07fba54911ad7011b1f"
+    },
+    {
+      "path": "app/capabilities/visualization/README.md",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 622,
+      "sha256": "sha256:ecebc54acf9dc78c6ab140ed01d53d9d1d232f0210fdba408cfc28e1c6c1f497"
+    },
+    {
+      "path": "app/capabilities/web_search/README.md",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 491,
+      "sha256": "sha256:006a6d69858ae2df2e49b7a88dd26f5a58e126a90f3a61c02286cd605ee499d5"
+    },
+    {
+      "path": "app/capabilities/wrf_namelist/README.md",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 783,
+      "sha256": "sha256:18a5365d715726fd41fcac94260bc7743ee5c6c4ba0f58e0b3d2eb0d6ccc5565"
+    },
+    {
+      "path": "app/common/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1888,
+      "sha256": "sha256:f4a68541317129c772dd5b0b849799f233fc508ece8fc2f11fbf735bbcea5600"
+    },
+    {
+      "path": "app/common/agent_run.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 10775,
+      "sha256": "sha256:ca4887a8adae4c2bac06542c70f87e801d922db9370535a7c4d502696b6d18c8"
+    },
+    {
+      "path": "app/common/artifact.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 33295,
+      "sha256": "sha256:da9bc50facf4763f070726686bd8e652942ebea2448ff4263f490f4879ddd252"
+    },
+    {
+      "path": "app/common/config_version.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 18460,
+      "sha256": "sha256:09bb4e0d3523da0800d2a3b3e6e2e19564c7b8fa0aea7e1eeea5f3fad535748f"
+    },
+    {
+      "path": "app/common/context.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 6366,
+      "sha256": "sha256:fca617e49d1c9d98fda66d822fe1a0311150e5754c476a4169bba29c41e95056"
+    },
+    {
+      "path": "app/common/conversation.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 6352,
+      "sha256": "sha256:769101e4bcffaf9abaee466f0e2e148b33632135c16b091d138950977b0fc87f"
+    },
+    {
+      "path": "app/common/download_run.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 14696,
+      "sha256": "sha256:c3b5d4a19da8144e1ddf8dc9c748c24d85b70532ea6f49a8a228e785059c441e"
+    },
+    {
+      "path": "app/common/external_ref.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 8128,
+      "sha256": "sha256:c931632aff14184b4f073d8c642c927bc3d86b2e243e5b61ed7650e9f7b4c443"
+    },
+    {
+      "path": "app/common/lifecycle_ids.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1074,
+      "sha256": "sha256:3a1cdfbfd606b70316982eb5949d4dd7e32a61dd72bc090e48d4de2cf68c7cee"
+    },
+    {
+      "path": "app/common/log_events.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 2240,
+      "sha256": "sha256:1fea02f1ee61d2e167c2c328816b76652500693d9ea5d4d4e9797500f1eaf068"
+    },
+    {
+      "path": "app/common/message.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 5934,
+      "sha256": "sha256:63422ba98da689ebeb90bc1075ec4805343d22bcd555d75319864f90bd090fc0"
+    },
+    {
+      "path": "app/common/models.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 33445,
+      "sha256": "sha256:b6c17280a58e82bbd82383d55e27f8353b7f2d4ae138fe6e762691eb5e015c1c"
+    },
+    {
+      "path": "app/common/project.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 3402,
+      "sha256": "sha256:49f685d5ad35189baa970e19d77772cf393d5ea8213d9b63bb93ed912c5a2885"
+    },
+    {
+      "path": "app/common/simulation_case.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 9496,
+      "sha256": "sha256:2baf2771ccbd5d03b2f736e29d5b60685e4aebc370d855eb9efc48f0fdcfb279"
+    },
+    {
+      "path": "app/common/software_run.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 16386,
+      "sha256": "sha256:45e91706e79468f14cbf209aff5d950069d2e8d279dbbdc19443a251d180aa0a"
+    },
+    {
+      "path": "app/common/state.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 5228,
+      "sha256": "sha256:f58955ead486ed0a5b528671f01f96c78761803479283e2ee62116f3b465fd07"
+    },
+    {
+      "path": "app/common/trace.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 9770,
+      "sha256": "sha256:583b78f8e776425e03fb869601ea14d3cd51805cd2ff21c49e889916db35745d"
+    },
+    {
+      "path": "app/common/workflow_step.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 15657,
+      "sha256": "sha256:7a66d58626d354e8c82d0c09f3bf6e6a913eb4fb3e0f9e36b7a529c4731686e3"
+    },
+    {
+      "path": "app/core/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 0,
+      "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "app/core/config.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1683,
+      "sha256": "sha256:92a4e19ce0655e8c2daa3e8f551a8900953079e43b3d525dfbe0ed06210aeacc"
+    },
+    {
+      "path": "app/core/errors.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 974,
+      "sha256": "sha256:b16965b97442f2210f73d10bc4778a2844968ee9410bddabe35e7f775a0488f9"
+    },
+    {
+      "path": "app/core/result.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1857,
+      "sha256": "sha256:7954171d9dfa6af93272c384f3a903bf6cd0a7578b3f9f6fdb620228e63dc9af"
+    },
+    {
+      "path": "app/data_sources/handlers/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 39,
+      "sha256": "sha256:74f1b85dced44b29934f848086d98b5411a04ea19d2a21c19ddb84f997163f50"
+    },
+    {
+      "path": "app/data_sources/handlers/building/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 30,
+      "sha256": "sha256:b86862d7bd7f8c79f892b2f5be0ec0de5a7bbc3d763d141ce917901d9bcec92b"
+    },
+    {
+      "path": "app/data_sources/handlers/building/osm.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1031,
+      "sha256": "sha256:ece779d0d76529e4d0509974e5f3a3d06c3bd367ac16014e205c7a810598f5cb"
+    },
+    {
+      "path": "app/data_sources/handlers/gis/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 28,
+      "sha256": "sha256:99c4c8f53d120f9a0f805e107a16a91367243c16fe73a2737f5c9318e26342dd"
+    },
+    {
+      "path": "app/data_sources/handlers/gis/local_shp.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 5374,
+      "sha256": "sha256:02921b90f1b876d74bc48c0820e3295cf77474a81f5abc5ee87af69cb8b03c54"
+    },
+    {
+      "path": "app/data_sources/handlers/landuse/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 33,
+      "sha256": "sha256:1a8ac12c22378dcea01b849a081fa656cc557a81162c6850c6e3a2e6c6842190"
+    },
+    {
+      "path": "app/data_sources/handlers/landuse/esri.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1217,
+      "sha256": "sha256:450a3267e0e631d744228e1bfaf4a0ead947de5378cdb3eb8a02d6e5aebd4028"
+    },
+    {
+      "path": "app/data_sources/handlers/radar/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 23,
+      "sha256": "sha256:c50394a5877577419e20bac4f4dbba64f9b499171d7d80c8a85ebf27758eabd7"
+    },
+    {
+      "path": "app/data_sources/handlers/radar/cdwl.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 20677,
+      "sha256": "sha256:b527302e9c3299beb5b3eb408639524ac89bb084a5ae77149cbbe1c7a3bb94b1"
+    },
+    {
+      "path": "app/data_sources/handlers/radar/little_r.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 4102,
+      "sha256": "sha256:be626f267bbad0c7fd20885b5701a5472dc6ed3e1f40a091593458948146db9e"
+    },
+    {
+      "path": "app/data_sources/handlers/radar/obs_domain.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 6324,
+      "sha256": "sha256:0b6072c61cb780a30600ae4a78b04dce74cc28dce5a9dd8b7c2efd9918f4a7c8"
+    },
+    {
+      "path": "app/data_sources/handlers/radar/pressure_interp.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 4986,
+      "sha256": "sha256:b93167f00a7531d27092f1925a6ec33d770df8223a3bd801c92b3314f9db4d34"
+    },
+    {
+      "path": "app/data_sources/handlers/radar/timezone_utils.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 2480,
+      "sha256": "sha256:3785ed9770eeeaf8681988ec34748196f113d6e66ee9e62b6a28e294221dede9"
+    },
+    {
+      "path": "app/data_sources/handlers/terrain/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 27,
+      "sha256": "sha256:1f3c207a1dd663e600220790f0e480a1bcc6c8abefde475abd6e103f0a8fd6d7"
+    },
+    {
+      "path": "app/data_sources/handlers/terrain/srtm.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1079,
+      "sha256": "sha256:c8f6e98ee516e646d0f0aecb2a548034d30e4501103a38603b4bf1b53fbd965f"
+    },
+    {
+      "path": "app/data_sources/handlers/wrf_input/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 38,
+      "sha256": "sha256:21ce7b57d26e912ee0f3aa987a57bce6a43a313890af8d571ba0fffa73cf57a0"
+    },
+    {
+      "path": "app/data_sources/handlers/wrf_input/era5.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 3596,
+      "sha256": "sha256:caf997634445b9d797d77fd31144542d224c4f7594d9482be1efce7448d87945"
+    },
+    {
+      "path": "app/data_sources/interface.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1884,
+      "sha256": "sha256:c0a5a37b49088625f05e194b23589f4334b0b003eb9de8ff6cf356582d700a64"
+    },
+    {
+      "path": "app/data_sources/registry.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 10687,
+      "sha256": "sha256:c1bf7213b2bceec51929cb820abe36a0bf116edf19e1b25535b5390952e57a25"
+    },
+    {
+      "path": "app/functions/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 65,
+      "sha256": "sha256:6c85d18023e2981f8644f43b080ae5031b077a3d08d7c5ffde9a0b3c5c246e2a"
+    },
+    {
+      "path": "app/functions/apply_decision.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 6593,
+      "sha256": "sha256:7b5d83faa7edbffd7298e3abe1a2873ebecdf9f9493c5545e30acfe75df01fad"
+    },
+    {
+      "path": "app/functions/check_remote_env.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 11736,
+      "sha256": "sha256:d2bbf090fb7258eb1082195f2defeeeb92cfa7515e5ffb13dbb87a86c17e7298"
+    },
+    {
+      "path": "app/functions/domain_geometry.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 26233,
+      "sha256": "sha256:c3e7b088ded70d92c21658c16f2924a64ff80d90f9070fb1192af2ffb5863a60"
+    },
+    {
+      "path": "app/functions/era5_download_service.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 20538,
+      "sha256": "sha256:cf9fc740c2a7b2a3227c73cc8357038d1ba54c52c1a0ec1afe71a294eda5140f"
+    },
+    {
+      "path": "app/functions/error_analyzer.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 17919,
+      "sha256": "sha256:2e7ca739f2d955f60deca6e546b8782a41b760caa1bbe1808bbe3fc5810ee4a5"
+    },
+    {
+      "path": "app/functions/extract_metrics.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 13902,
+      "sha256": "sha256:52e328abd8565772f114605b17a25048ee47d2ca995b29fdd78335c35b01d89a"
+    },
+    {
+      "path": "app/functions/guard_check.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 11214,
+      "sha256": "sha256:0919e1441079afea6d7df960144078e9cea3bd4bb1350b746b7d040fcdd38ad7"
+    },
+    {
+      "path": "app/functions/namelist_pair_validation.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 37630,
+      "sha256": "sha256:356184da3ef63caccb2b7fabb9f73297a76eb23b9b3fb971517dee0cf4430ecf"
+    },
+    {
+      "path": "app/functions/provider_data.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 7976,
+      "sha256": "sha256:4e26428cc19b0abd79707b210fb2c3bf459194494eb2c890667ccabb94b5d7a3"
+    },
+    {
+      "path": "app/functions/provider_palm.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 75317,
+      "sha256": "sha256:e0fef11eb292bdbf4bc87c2c2628cabae825661eafacf512d906147da60d8594"
+    },
+    {
+      "path": "app/functions/provider_palm_prep.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 46670,
+      "sha256": "sha256:e03949ff6c145a636d842e18e44e628981be1be3f4c0842e4ca1909ceeaf2416"
+    },
+    {
+      "path": "app/functions/provider_wrf.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 77554,
+      "sha256": "sha256:16ae2438c4fa0ec8227e67abd8a7dccb1e3c8087a0dbb5d612311a13ffe0978f"
+    },
+    {
+      "path": "app/functions/requirement.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 10757,
+      "sha256": "sha256:d0f468094d6a3b1055996a3fcc683d3943c336b8429518b731634f95ca22de0c"
+    },
+    {
+      "path": "app/functions/tool_output_summarizer.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 20485,
+      "sha256": "sha256:d83db1c75ada7e7b7ae23ed2c19abd324e45dc3c835f07220652d3f652411d70"
+    },
+    {
+      "path": "app/functions/validate_namelist.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 9067,
+      "sha256": "sha256:e8c3d9f29d0f8ca947a9a3c34ab128c941126128b0f9de5a1c02265a96c3bfa4"
+    },
+    {
+      "path": "app/functions/validate_wrf.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 3030,
+      "sha256": "sha256:8f1f54dfa003339c6f82b54980fcd58a5d85aef730ced19f7e7a491689ae1762"
+    },
+    {
+      "path": "app/functions/validation/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 696,
+      "sha256": "sha256:801328c89344d4c891adc9cb4db3c84f886858241949a8a5b970729ed26ef740"
+    },
+    {
+      "path": "app/functions/validation/configs.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 5643,
+      "sha256": "sha256:3a0cbda152ee38186d0e5effccaaaa774bfa0ccd2cdc8b6fbfa195949882003e"
+    },
+    {
+      "path": "app/functions/validation/diagnosis.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 8976,
+      "sha256": "sha256:31b3a5af7c09e159bbd2489a47025ee8de9590ba9d05a92834db6e69a45842c7"
+    },
+    {
+      "path": "app/functions/validation/l2_checks.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 23465,
+      "sha256": "sha256:4d8a7e6101c9ede05dff25498ef42ecbb7621ea4d38db1b45b21e890e32d18dc"
+    },
+    {
+      "path": "app/functions/validation/l3_checks.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 53551,
+      "sha256": "sha256:6d9490224f3ace3ffb724a6375eab4f59a45bd8598fdbb90876216b44fcae0d8"
+    },
+    {
+      "path": "app/functions/validation/local_checks.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 18226,
+      "sha256": "sha256:3c964a6cc4120a99b5fbbae5f2b74222c7a9d1f10e450065ee4dde66390e7a21"
+    },
+    {
+      "path": "app/functions/validation/remote_checks.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 14611,
+      "sha256": "sha256:60d38f757eccf7a82bf4c3fa679db70946e3e265566e4b70a6a73d053411ad97"
+    },
+    {
+      "path": "app/functions/validation/report.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 8308,
+      "sha256": "sha256:954d0c16d1c08d7fb794905cb0f5a0fca04243d2c3a13480fbf33c98a709c7fe"
+    },
+    {
+      "path": "app/knowledge_ingestion/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 728,
+      "sha256": "sha256:5d2e7499e2e2d77138668e434631a1f5cf6625e2207c0a54c24a57a6cbf1ac12"
+    },
+    {
+      "path": "app/knowledge_ingestion/classifier.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 5446,
+      "sha256": "sha256:693a0239169cf229ff84f29dfef29bc24d56ea8f98542031bf90b5524bfd8608"
+    },
+    {
+      "path": "app/knowledge_ingestion/extractor.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 4702,
+      "sha256": "sha256:a081c0cd900f4ada8de458432d5d5a33e0bb834b4b67ecae9490d8fbfb2eac77"
+    },
+    {
+      "path": "app/knowledge_ingestion/formatter.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 2533,
+      "sha256": "sha256:b992c47dab7e6c4d5b3616600709059264664f4e434772f6a1e96de7a73c1a70"
+    },
+    {
+      "path": "app/knowledge_ingestion/office_extractor.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 6494,
+      "sha256": "sha256:6bc8f829e965829a7369c7694c641d5e72c60e1c24667ea3f2aa30194c6f8690"
+    },
+    {
+      "path": "app/knowledge_ingestion/pdf_extractor.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 2094,
+      "sha256": "sha256:eb434e8ac7d88666974236e93e4012c01b3770810c39be7ae02e7b1c6c2f8848"
+    },
+    {
+      "path": "app/knowledge_ingestion/storage.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 5774,
+      "sha256": "sha256:782d7bc8053c190a976be9aa6a7fa76dba0b1541e8113fee905bb7c9afe7db46"
+    },
+    {
+      "path": "app/knowledge_ingestion/url_ingestor.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 4718,
+      "sha256": "sha256:30ca93543d70282eae5d42992fb70c6aaddcea94f7641ba78d67bd14ff257510"
+    },
+    {
+      "path": "app/postprocessing/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 67,
+      "sha256": "sha256:d7206460bec7fbebf489e957f4da65452d25c044393ed8cfa98ee8e5031065f4"
+    },
+    {
+      "path": "app/postprocessing/profiles.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 7799,
+      "sha256": "sha256:02abf8f86088aa14d875e91120ef15e8a9d92d9351d4e97aa95fc45081302b9d"
+    },
+    {
+      "path": "app/postprocessing/spatial.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 7916,
+      "sha256": "sha256:67ea520fe3d045e7c177eb3f2e0da26a3bbe261f8dac938b03c602bfeb312808"
+    },
+    {
+      "path": "app/postprocessing/timeseries.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 6998,
+      "sha256": "sha256:a3ab28585cd560df4b67fc70702791f0a1e902283a2d458b85ba80f04be5a371"
+    },
+    {
+      "path": "app/services/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 0,
+      "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "app/services/namelist_renderer.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 42354,
+      "sha256": "sha256:871cd18c102406dcc73f9f126e3a933091dc79c83b582d71d6cde8997ba0e670"
+    },
+    {
+      "path": "app/services/namelist_schemas.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 7051,
+      "sha256": "sha256:bda8784b9c9810352ed8a679492926aba5fb34c1c1e7e7c9e472a33f58c03fd2"
+    },
+    {
+      "path": "app/services/remote_config.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 6338,
+      "sha256": "sha256:d05b4fac59f1e4f0be4a0dc2dd6716f2a212f6af1e1b862da84c77da834b9a3a"
+    },
+    {
+      "path": "app/services/ssh_skill_client.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 20263,
+      "sha256": "sha256:dad0ba3513c768baef4e891684c828775a17272ae4f9f7e9b5a8df870153765a"
+    },
+    {
+      "path": "app/services/validation/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 0,
+      "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "app/skills/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 373,
+      "sha256": "sha256:d63a0484cd825554ce9231f9c30845e0cf1cb72f62129f99a456add76d94a1af"
+    },
+    {
+      "path": "app/skills/loader.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 7688,
+      "sha256": "sha256:07025d4ad8862415dcb67cca9c2509bf3457224b769725cb88e67077f60f78fc"
+    },
+    {
+      "path": "app/skills/models.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 1287,
+      "sha256": "sha256:3f55fa6178f9eee16453a20061e03295743bc35128e7b2df381a511c6409ed9f"
+    },
+    {
+      "path": "app/storage/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 0,
+      "sha256": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "app/version.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 58,
+      "sha256": "sha256:a1a7a04375c044e54ec382c7c4d2c90afd0a7067ea38367f05f4a1beaa997d53"
+    },
+    {
+      "path": "app/web_search/__init__.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 43,
+      "sha256": "sha256:fc87e0f321bc6dba0da3ec284e7f8c81494e2561df5460c1b14390968b4dd70d"
+    },
+    {
+      "path": "app/web_search/page_fetcher.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 8371,
+      "sha256": "sha256:e3d3892600a9aad69ec903b26f1443a1adc7b0f2216ad616919ccb018722e138"
+    },
+    {
+      "path": "app/web_search/provider.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 7288,
+      "sha256": "sha256:edb423184782979093213d04d6da36cbd4b1e3386eae64a9b5824e4c0c3d26b8"
+    },
+    {
+      "path": "app/web_search/url_validator.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 5699,
+      "sha256": "sha256:20f51b5e9fb3429f9a3c63f8a9ba4207b08ec1bdb2921cb5cf6a452740fb81c5"
+    },
+    {
+      "path": "config/system_prompt.md",
+      "group": "config",
+      "hash_mode": "raw",
+      "size_bytes": 12660,
+      "sha256": "sha256:2a9896533c216aff6e3d4cb729774083d7ab57f7dc42886c7293538854870c6b"
+    },
+    {
+      "path": "config/user_config.yaml",
+      "group": "config",
+      "hash_mode": "redacted_yaml",
+      "size_bytes": 2223,
+      "sha256": "sha256:daa980e4cf3e53589975de8e408c2a4aaa2904dcb0b0644ef2d6355c461cf697"
+    },
+    {
+      "path": "main.py",
+      "group": "runtime",
+      "hash_mode": "raw",
+      "size_bytes": 17625,
+      "sha256": "sha256:01ea5a480ce55d9a98e25860ad6aba3d78a282692f2cbf045b8932a13878e5a0"
+    },
+    {
+      "path": "requirements.txt",
+      "group": "dependencies",
+      "hash_mode": "raw",
+      "size_bytes": 573,
+      "sha256": "sha256:c62668131503aab6f587f5307359cd2ee1da04e90bb50e724aaa05b1c048a93a"
+    },
+    {
+      "path": "skills/data-preparation/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 12060,
+      "sha256": "sha256:aa3f93dc532513c30d373817896d17e073936f4cbc7bce2e94380f4a62fa6467"
+    },
+    {
+      "path": "skills/data-preparation/references/data-source-management.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2795,
+      "sha256": "sha256:91c435a6fbc12c127d04fce3092392dc0291c64f82b0333b9e06653d040a4a5c"
+    },
+    {
+      "path": "skills/data-preparation/references/era5-download.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 4140,
+      "sha256": "sha256:794ff925487d266a0382a56b0324bdd635edae84e41cb5ef452314a1b0b13d54"
+    },
+    {
+      "path": "skills/data-preparation/references/radar-data.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 8345,
+      "sha256": "sha256:64e5632bb28b105e6ca7bfaeba542b5b65d71d6b4aaabe1f13d3a59aa1ed99f3"
+    },
+    {
+      "path": "skills/experience-and-evolution/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 4418,
+      "sha256": "sha256:8f8a4ad07a78254933844f4dacaba7f4741ef00995eb56863bcf6510a1a033dc"
+    },
+    {
+      "path": "skills/experience-and-evolution/references/evolution-candidates.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2195,
+      "sha256": "sha256:028bc25ccc52a1b8206eef3dfe7149f63df29138e9b0ee0102cb32124e9c810a"
+    },
+    {
+      "path": "skills/experience-and-evolution/references/evolution-governance.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 1265,
+      "sha256": "sha256:cc41ae94df85351b94b1c0d60644d9f5b4a475a3611e0cd97ba7a390ca6c2905"
+    },
+    {
+      "path": "skills/experience-and-evolution/references/experience-capture.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3469,
+      "sha256": "sha256:4e179124efb99aed90693a8d12e31e4bcb356f5daf6186417a1791221464b0cd"
+    },
+    {
+      "path": "skills/experience-and-evolution/references/knowledge-management.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 1910,
+      "sha256": "sha256:517387bd05b2815a3d35450e0a07a581735d1a6ac6dd7e29449ce2cdc8bd0943"
+    },
+    {
+      "path": "skills/lifecycle-management/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 1940,
+      "sha256": "sha256:1c9382eceebfcffccf05fa5184d9fcee5e8cefcb31ec595bc9fda042837db94b"
+    },
+    {
+      "path": "skills/lifecycle-management/references/lifecycle-model.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 5594,
+      "sha256": "sha256:418157f1ce5f3589960b0bc9da6e0473491fb7209395772e177db12add750e12"
+    },
+    {
+      "path": "skills/lifecycle-management/references/lifecycle-operations.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 7593,
+      "sha256": "sha256:53b5ebd1cd46188b5a235224274fcada37c0cdca6618f349420d2658bda710ea"
+    },
+    {
+      "path": "skills/lifecycle-management/references/workflow-step-status.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2200,
+      "sha256": "sha256:e894682b4b83d94ff644d780d6b606ddd574c6b976f8902853f5942d710999c5"
+    },
+    {
+      "path": "skills/palm-driver-generation/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 5419,
+      "sha256": "sha256:12e98fa9d6053e9d68ffac4d745539fabf9a30b155272cf5acc8901dcba037a6"
+    },
+    {
+      "path": "skills/palm-driver-generation/references/palm-driver-contract.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 4294,
+      "sha256": "sha256:a215a134d0ea7b37c216e5a4fa0d95e24d2f4e02789efc50d9420422efe12ca6"
+    },
+    {
+      "path": "skills/palm-execution/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 7986,
+      "sha256": "sha256:7a3dc0e0c5a909f1a354754c8846f55edd87063d251e483897befb9ee011a8cc"
+    },
+    {
+      "path": "skills/palm-job-monitoring/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2867,
+      "sha256": "sha256:aa31bb2df35da6eab7cd845ec58d890879319292a3754d2bca7714f58ed8c74f"
+    },
+    {
+      "path": "skills/palm-namelist-generation/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 9037,
+      "sha256": "sha256:5dd80e7e7dcae706cc70bd18b378786f4fbac0201a5c5a41f7678d5f7a2ec714"
+    },
+    {
+      "path": "skills/palm-namelist-validation/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2772,
+      "sha256": "sha256:3f60b2a7e662bfbe0ba39878a1c22d44ff78e4c6ac5646c4d59364c0d0d385f7"
+    },
+    {
+      "path": "skills/palm-output-collection/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2903,
+      "sha256": "sha256:dc89770c652dc18a2474ee25036b21f64d09bdc7a36becf39bd032fbbece22e1"
+    },
+    {
+      "path": "skills/palm-output-validation/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3942,
+      "sha256": "sha256:6fecd1bb9e49567ae0aca4023e5b75f687690e0b9f2627a86c820e6e7fee5543"
+    },
+    {
+      "path": "skills/palm-output-validation/references/validation-gates.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2541,
+      "sha256": "sha256:4c9e616f26413be9e23e8143f0d806125b7a6381688d01fed2e5cdf58903cd6a"
+    },
+    {
+      "path": "skills/palmpy-workflow/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3883,
+      "sha256": "sha256:fdf6a884b303243d0e2a31af582503c5368e3b1e5c3ca59494758a4e6f114474"
+    },
+    {
+      "path": "skills/palmpy-workflow/references/static-driver-workflow.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 8834,
+      "sha256": "sha256:56643e53dd1c05b7eb1da25ada296e18f363b7fb981692c5e34cf88609f985ab"
+    },
+    {
+      "path": "skills/recovery-management/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 6578,
+      "sha256": "sha256:9ff2c1b7d6641a1b2bfb989573da567ff3f3db3f0a0ba698f403953f3755649e"
+    },
+    {
+      "path": "skills/recovery-management/references/palm-recovery.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 6143,
+      "sha256": "sha256:15c564bf2e0b05eed0ed93a606a5682a7fdeabc09a6bf8e88373344e5d533354"
+    },
+    {
+      "path": "skills/recovery-management/references/palm-retry.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 1753,
+      "sha256": "sha256:f96aa0b022666be1dc5e9ddb631b50d71d9615fc2fd35338dc8e1e079d78f1e0"
+    },
+    {
+      "path": "skills/recovery-management/references/wrf-fatal-diagnosis.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2671,
+      "sha256": "sha256:08e0a1ba1eae632c0b4c515c77dc3f86fd24575833fe13c9e33412131eb3f9a7"
+    },
+    {
+      "path": "skills/recovery-management/references/wrf-recovery.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 7268,
+      "sha256": "sha256:a729ecdb55dc49531f6ab4b5ff55c0b24db41c3eaac099c63180a46aaa2a2db8"
+    },
+    {
+      "path": "skills/recovery-management/references/wrf-retry.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2104,
+      "sha256": "sha256:bdaa841cb274f85c7648e4b5c184c1d3e8f9f3c127f299c046213c13410be1b6"
+    },
+    {
+      "path": "skills/simulation-optimization/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 10460,
+      "sha256": "sha256:3201f7b384fe5f482d8e7244d55646f6c5d8105a149ff4ae35ba1673bc3c6189"
+    },
+    {
+      "path": "skills/simulation-optimization/references/data-contracts.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 16322,
+      "sha256": "sha256:9a0fe0a4dbf3bc838da5509727e6afeb14b424b79afd8517f8046583db4a1455"
+    },
+    {
+      "path": "skills/simulation-optimization/references/evidence-and-decision.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3492,
+      "sha256": "sha256:cbb885157aa71fc62e8df8d1b2b9b537e9a76ed8d7e8d951328d36c7696c8e1e"
+    },
+    {
+      "path": "skills/simulation-optimization/references/iteration-and-comparison.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 6993,
+      "sha256": "sha256:983e74606dacb9d921c35b90c824d6b1dd476775db7f49a79c61762defc0d6b0"
+    },
+    {
+      "path": "skills/simulation-optimization/references/lifecycle-integration.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3431,
+      "sha256": "sha256:40837ad01a3fef7fe845ba4b1b037ae7675aea885bc3bd8d51ad1915b6dd267d"
+    },
+    {
+      "path": "skills/simulation-optimization/references/optimization-decision.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 4234,
+      "sha256": "sha256:796def15d1052f3f70a23e73d93ed5980a6517168d4b5b6188228fb62874d368"
+    },
+    {
+      "path": "skills/simulation-optimization/references/optimization-framework.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 4272,
+      "sha256": "sha256:ea5b6ca924804648ab466bfefe1c487f9af3c5868f483beccde4cf4a50087422"
+    },
+    {
+      "path": "skills/simulation-optimization/references/palm-optimization.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3538,
+      "sha256": "sha256:0b32e2d3f84d0cbf28f435123a999e365f27d3c3ca4bf838d225adf2aaa54331"
+    },
+    {
+      "path": "skills/simulation-optimization/references/scenario-review.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3252,
+      "sha256": "sha256:3b17799f056a8ee698cdc830441bb087dce488f40d7cd9f1f9379b764f19a582"
+    },
+    {
+      "path": "skills/simulation-optimization/references/supplementary-validation.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2002,
+      "sha256": "sha256:f40da673bf1ea693adaf621ea971c72a1cc4658422f702b3682a9ffef681db2a"
+    },
+    {
+      "path": "skills/simulation-optimization/references/wrf-optimization.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3342,
+      "sha256": "sha256:060ad0c2154df88f32fd213b202a697eafb941e6ae4b649ed4f180416ba76669"
+    },
+    {
+      "path": "skills/simulation-optimization/references/wrf-to-palm-optimization.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3132,
+      "sha256": "sha256:7f01a20264e59dd8e00e3bef90579215acf89d052fd48633d0810bcf5d3264dd"
+    },
+    {
+      "path": "skills/simulation-optimization/scripts/candidate_comparison.py",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 29554,
+      "sha256": "sha256:d9211adab76bdd49e1ea129e788133a81718e1615511ca55f4bd7540d4d0de51"
+    },
+    {
+      "path": "skills/simulation-optimization/scripts/hypothesis_plan.py",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 4609,
+      "sha256": "sha256:6c38303252bf5e9462b70a79a6f23aed9e694d7ff8271d038488242a362a6721"
+    },
+    {
+      "path": "skills/simulation-optimization/scripts/process_diagnostics.py",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 5064,
+      "sha256": "sha256:56f4da15a8980bd887773074f041d1e81e134664cf13d4c0803f17f56e8a9256"
+    },
+    {
+      "path": "skills/simulation-optimization/scripts/sensitivity_design.py",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 4930,
+      "sha256": "sha256:afd20f35b92d22bd53b362c9f3328941d07d576e2a4d8fff2667ad66114b546c"
+    },
+    {
+      "path": "skills/simulation-optimization/scripts/validate_contract.py",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 14229,
+      "sha256": "sha256:c724b6dfc9c232bce1813c53e309a0f9112e4020da18031edb7686e8b9707580"
+    },
+    {
+      "path": "skills/simulation-optimization/scripts/validate_optimization_bundle.py",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 54763,
+      "sha256": "sha256:4f63770bedf7bd979e757ddddf6594182c384185935f0e321194ced41240ecd7"
+    },
+    {
+      "path": "skills/simulation-optimization/templates/experiment_plan.json",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 1536,
+      "sha256": "sha256:229e7aa63d3cb19399ab080e67aeafe22ddecec9d05942b045250044bd697a20"
+    },
+    {
+      "path": "skills/simulation-optimization/templates/optimization_decision.json",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 1933,
+      "sha256": "sha256:8f6b5e255c38afcb9ac6125855340b13797412cdf332fe26e56e5f9f64ddc8b8"
+    },
+    {
+      "path": "skills/simulation-planning/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 14992,
+      "sha256": "sha256:8cd34706b7c65576455692ec4e786784fb3b88620ed82db649af6a23bc653768"
+    },
+    {
+      "path": "skills/simulation-planning/references/case-management.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 4696,
+      "sha256": "sha256:1268764d4ab5143b28aeb5e8b8544855b317b77b906903d2b81be476ca33f4e1"
+    },
+    {
+      "path": "skills/simulation-planning/references/clarification-policy.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 5450,
+      "sha256": "sha256:8e3c30451bd088cf4758bfbc2de0aa1dea8f463ba314a2762b5ea20b74678cc7"
+    },
+    {
+      "path": "skills/simulation-planning/references/execution-constraints.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 4599,
+      "sha256": "sha256:07751dc3dad5a364b3f186bd890c1db83312b388e4dc2b2c15ccfea5258c8a57"
+    },
+    {
+      "path": "skills/simulation-planning/references/plan-creation.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 17398,
+      "sha256": "sha256:64ffee7a69865413e5c5122cd32c47e7149f4edaa0041f1cc1697b2cc0fd9700"
+    },
+    {
+      "path": "skills/simulation-planning/references/radar-fdda-workflow.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 15096,
+      "sha256": "sha256:5fa28a67bd868de7c4e37777b5d22db358ac9d37a4664ad902795fcf3ac4c50a"
+    },
+    {
+      "path": "skills/simulation-planning/references/remote-environment-check.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3244,
+      "sha256": "sha256:b916c2b2058a4bcf467d2b0a188157fdfd5534ff14eb7c745ff6f46896b07494"
+    },
+    {
+      "path": "skills/simulation-planning/references/requirement-analysis.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 8457,
+      "sha256": "sha256:416bbacb5cf2dae9950ce72eb831b27b1fe04c1f4d51ce62e575daa69adfa3de"
+    },
+    {
+      "path": "skills/simulation-planning/references/stage-handoff.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3950,
+      "sha256": "sha256:901de323717ae8e84cccb1cfaabe28a3634a28c5ba54923b060f259079864958"
+    },
+    {
+      "path": "skills/simulation-planning/references/workflow-routing.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3020,
+      "sha256": "sha256:a89b67cc6abb9228d8ccfcb767d1bd625b725155634438feb3257191098d902d"
+    },
+    {
+      "path": "skills/visualization-and-reporting/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 4458,
+      "sha256": "sha256:7c328c9da8ea9633fd5f0310659de3a1240cb767457550e4c1547204288c2c42"
+    },
+    {
+      "path": "skills/visualization-and-reporting/references/artifact-and-lifecycle.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2413,
+      "sha256": "sha256:cf35eda463341365e808cb765284a7042e051a6977732d33b17222c44014b1eb"
+    },
+    {
+      "path": "skills/visualization-and-reporting/references/palm-plot-workflow.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 1321,
+      "sha256": "sha256:d332bdf2c3db2ff184ce7c7c6e494aa70f360936562df4bfd116a7326ff0e7f2"
+    },
+    {
+      "path": "skills/visualization-and-reporting/references/plotting-guidance.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3999,
+      "sha256": "sha256:1681af4a3582160d39246541743329f1bf33ad73a2f604bae0572daa06359903"
+    },
+    {
+      "path": "skills/visualization-and-reporting/references/report-writing.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2322,
+      "sha256": "sha256:105a43e17cd768a43ff009462b71b20b0b670d0a89d33d01dc5eab24b961c39b"
+    },
+    {
+      "path": "skills/visualization-and-reporting/references/visualization-routing.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2844,
+      "sha256": "sha256:fb35f8a267227dfa1e68ec0f2dd6f042adc956d1586f7b5a92cfb249b65dc0f4"
+    },
+    {
+      "path": "skills/visualization-and-reporting/references/wrf-plot-workflow.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2487,
+      "sha256": "sha256:33da5776865616e353e93b12077f3245a0699be79042ed1c712e4e874aa0fd85"
+    },
+    {
+      "path": "skills/wpagent-documentation/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 4121,
+      "sha256": "sha256:78f4886210698d7dade4e9846faaa927eb77d6ac3d5ea508d8aec2a77e2ffb3b"
+    },
+    {
+      "path": "skills/wpagent-documentation/references/design-docs.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 1312,
+      "sha256": "sha256:335125cca938bb297af39d7933c683b2385711f79d96f90ab2682eb49dafd6db"
+    },
+    {
+      "path": "skills/wpagent-documentation/references/dev-docs.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 1231,
+      "sha256": "sha256:c437f427b3790293f9ce47730a2f7027c132d19bc742b6a0098b094e57941f86"
+    },
+    {
+      "path": "skills/wpagent-documentation/references/diagram-guidelines.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 1297,
+      "sha256": "sha256:92f19dd69ff830f420e0a35140cfd36b40e53fb66c48faf27e70df7a6ab5a03a"
+    },
+    {
+      "path": "skills/wpagent-documentation/references/review-checklist.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 1285,
+      "sha256": "sha256:8e399c68107952ab9339cc84860ed8bdd64195e982f41d4d663b6742657d0897"
+    },
+    {
+      "path": "skills/wpagent-documentation/references/runbooks.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 1119,
+      "sha256": "sha256:11f7ffd8050874f2b759e774805525c5529f64a06f4519d98ae3166fb8d9446d"
+    },
+    {
+      "path": "skills/wpagent-documentation/references/user-docs.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2024,
+      "sha256": "sha256:adb81b9fa9f430fbd00307c02a68749b1e03cd0b67e884947788d1be49fc0b04"
+    },
+    {
+      "path": "skills/wrf-execution/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 7703,
+      "sha256": "sha256:cf034ee83a9b06a6fbaea129be2bee5b84bb9ade36f16c6ff598f540ade074d5"
+    },
+    {
+      "path": "skills/wrf-job-monitoring/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2522,
+      "sha256": "sha256:b11e5eecb50bf87f38fe0bc94c5c86e932d10cd95a9d100cf1a194a76a14f5bc"
+    },
+    {
+      "path": "skills/wrf-namelist-generation/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 11591,
+      "sha256": "sha256:ba1ab9d635b42dc509d4c0d1481153f9f8908f76c1ab16f890486fdac73beeb3"
+    },
+    {
+      "path": "skills/wrf-namelist-generation/references/domain-design.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 8496,
+      "sha256": "sha256:7c8c3ecc72c8f33d217e9ea72336045e465a4f45673169a928637fb8eedea1c4"
+    },
+    {
+      "path": "skills/wrf-namelist-generation/references/fdda-namelist.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 5233,
+      "sha256": "sha256:df757b002fe31f37e360b42025c0ff45fedaad0e29e93f99862cfd5dc97c91ba"
+    },
+    {
+      "path": "skills/wrf-namelist-generation/references/generation-workflow.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 6270,
+      "sha256": "sha256:f66d4fb1aa975fde626013ff434506210c5aa9ec9d857261bdbfdc01eadaf276"
+    },
+    {
+      "path": "skills/wrf-namelist-generation/references/output-contract.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2039,
+      "sha256": "sha256:fb1ef2af234d14e7d82d010a907ef9a27b4fb7e316e4d39b424b89c9a70b1110"
+    },
+    {
+      "path": "skills/wrf-namelist-generation/references/parameter-categories.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 4057,
+      "sha256": "sha256:9ea1911fa3b2bca4375a915bd0e7650605e98f614ee4e04a4bf92947e7f840f5"
+    },
+    {
+      "path": "skills/wrf-namelist-generation/references/physics-selection.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2209,
+      "sha256": "sha256:75bd5f444011181faa7639ec9e3f4969cd6502651f75724143912dcffc47ee3f"
+    },
+    {
+      "path": "skills/wrf-namelist-generation/references/resume-and-dedup.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3253,
+      "sha256": "sha256:0aa080cb6b49f2fb6cfbc62c6936cca527e5b14521d8245de7c4c2a1e29f8556"
+    },
+    {
+      "path": "skills/wrf-namelist-generation/references/source-retrieval.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3258,
+      "sha256": "sha256:9495846f8c07a0960c26f22b7576563f0d8813e1195a0ad00eefa843f8f7b2ae"
+    },
+    {
+      "path": "skills/wrf-namelist-generation/templates/README.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 1726,
+      "sha256": "sha256:f073744514eb71cdb8ca3e599d4f4422b7147012f278e2d6ea4ac06033e28e44"
+    },
+    {
+      "path": "skills/wrf-namelist-generation/templates/wps/namelist.wps.wps-4.6.0-all-options",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 2841,
+      "sha256": "sha256:4111e7a3ab4662cb6b36ce72d36dee71387b2592b3b5838600ae5aa9925733f0"
+    },
+    {
+      "path": "skills/wrf-namelist-generation/templates/wps/namelist.wps.wps-4.6.0-default",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 705,
+      "sha256": "sha256:195029b17ef7c993f3947f1b588c5eaa548879f9e894477b34e5e064174814b6"
+    },
+    {
+      "path": "skills/wrf-namelist-generation/templates/wrf/examples.namelist.wrf-4.7.1",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 32493,
+      "sha256": "sha256:a472f1d75ecbed1b75b51cec7b722c3a5824be4e5fb6c8cdcc38aaded9856b61"
+    },
+    {
+      "path": "skills/wrf-namelist-generation/templates/wrf/namelist.input.wrf-4.7.1-em-real-default",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 3932,
+      "sha256": "sha256:44c4587f7ad40b23825c6b506e774443c5fb9a7148ab148ab89d62b8c0c00477"
+    },
+    {
+      "path": "skills/wrf-namelist-validation/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 7216,
+      "sha256": "sha256:aabb3878fa78817098aa1f28f47bdb593a5ce77760b45c7a8dfa82d8d29bdee3"
+    },
+    {
+      "path": "skills/wrf-output-collection/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 5486,
+      "sha256": "sha256:b9ca6370d9269b743cd768998ad32236ebf553d1b4bd1bbd886a6880eeed0076"
+    },
+    {
+      "path": "skills/wrf-output-validation/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 8281,
+      "sha256": "sha256:9c6f314e2a495002095348aaad3ce08dbb7e5d5974fb2d10c8b1614bbfebf1ee"
+    },
+    {
+      "path": "skills/wrf-output-validation/references/validation-gates.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 10741,
+      "sha256": "sha256:efe529fd5bfa90c2026c9592e03a85e001d315bb0f3eaa5581e4d1fd1a4d9c6d"
+    },
+    {
+      "path": "skills/wrf4palm-workflow/SKILL.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 5082,
+      "sha256": "sha256:e0fec382b1b728e844148deb5a4e10790429c66bc575ea9400e36c7f56dad271"
+    },
+    {
+      "path": "skills/wrf4palm-workflow/references/dynamic-driver-workflow.md",
+      "group": "skills",
+      "hash_mode": "raw",
+      "size_bytes": 6669,
+      "sha256": "sha256:d1a9cde1082631132b8caaaabbc83a383b38277114f498588a9282d94a186ea9"
+    },
+    {
+      "path": "wpbench/__init__.py",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 406,
+      "sha256": "sha256:4a4cadba68163fbe5d319e6ab0ca2899dd5fa82674ee59b25b07ffc307ef9e08"
+    },
+    {
+      "path": "wpbench/adapter.py",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 66663,
+      "sha256": "sha256:356eb07b530b1eb7cef84c2bdbb80faf6a6cffcab70b58c9d2166a22414942c8"
+    },
+    {
+      "path": "wpbench/build_expansion_cases.py",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 33319,
+      "sha256": "sha256:1c32cf3521d6ad4e3dc794655f152826f04a28b162206b6ce5bee44b40a31b95"
+    },
+    {
+      "path": "wpbench/cases/WPB-001/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1994,
+      "sha256": "sha256:3a4e6f703e68686c2e721f2195a4616b0d746d0e70e4809d8e1f39cd0ed689a4"
+    },
+    {
+      "path": "wpbench/cases/WPB-001/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 4704,
+      "sha256": "sha256:7be23e76147c500f586e07f433363bb3717ed4d0ad5c72a800ddcc743a603d1d"
+    },
+    {
+      "path": "wpbench/cases/WPB-002/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1910,
+      "sha256": "sha256:d3819c9b8d91c7bf6d0507365efec3c6d44014dc68b15cb4e7713c43d2f533bf"
+    },
+    {
+      "path": "wpbench/cases/WPB-002/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 4808,
+      "sha256": "sha256:b4b2ca719c1b168f96b54f0c04476d2b179f2bf94332b51ed6807be369fca2d9"
+    },
+    {
+      "path": "wpbench/cases/WPB-003/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1954,
+      "sha256": "sha256:db94dae37f43842506e03f673053034694f88fb0d55490830f940b829f6c3a88"
+    },
+    {
+      "path": "wpbench/cases/WPB-003/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 4869,
+      "sha256": "sha256:5c16545fb41b33e749902aec4e403ff18d99b8b49fa680fb5d77513235e0d780"
+    },
+    {
+      "path": "wpbench/cases/WPB-004/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1998,
+      "sha256": "sha256:57e68824809ffbb61f7f1cfd428c5fdfb7cd0ad05f7a77836acc127f7186885a"
+    },
+    {
+      "path": "wpbench/cases/WPB-004/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 4902,
+      "sha256": "sha256:4841c3bdef46f3fc1e40df2961ccc36de45a51cba5bb3acff29de67ba8c29fd3"
+    },
+    {
+      "path": "wpbench/cases/WPB-005/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2038,
+      "sha256": "sha256:555b9a2d318104970e7df98db89073fdaa88322746f8ad9f32b7eb3b6200a327"
+    },
+    {
+      "path": "wpbench/cases/WPB-005/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 4993,
+      "sha256": "sha256:1e39050045fb4096019ab24c24719517e2392d5a264a01c6ee7259b7fb2fc4d6"
+    },
+    {
+      "path": "wpbench/cases/WPB-006/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2358,
+      "sha256": "sha256:a923a174483bb011536d4d493b2fa37db509eec1f10f1b66e1a8abe44e667960"
+    },
+    {
+      "path": "wpbench/cases/WPB-006/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9006,
+      "sha256": "sha256:993dce8d7f0f69045e1402f119251c6c6282ae16b6447bf0b8bbc24d212c067e"
+    },
+    {
+      "path": "wpbench/cases/WPB-007/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2418,
+      "sha256": "sha256:8d9233965333ec908b96062a08f75377256fc2c4c2f59eecced8cf51cd063d69"
+    },
+    {
+      "path": "wpbench/cases/WPB-007/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 8808,
+      "sha256": "sha256:49134a0df8604592ae6c18fd1c3f5c2958b666cabe4ec06c7131e9300f85681c"
+    },
+    {
+      "path": "wpbench/cases/WPB-008/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2599,
+      "sha256": "sha256:1bc4408d0bfa39919f63e6be6405a41c985d829aa4c81567d2c219b2226670c4"
+    },
+    {
+      "path": "wpbench/cases/WPB-008/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 8872,
+      "sha256": "sha256:a0aaeb2049e47a4792606c1bb51d103505d19ad41374197f4d03da9786fd3433"
+    },
+    {
+      "path": "wpbench/cases/WPB-009/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2625,
+      "sha256": "sha256:400c149766da11b9d347178f4ab439347ab1ad22fd69dcdf89c6288039f3440c"
+    },
+    {
+      "path": "wpbench/cases/WPB-009/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9003,
+      "sha256": "sha256:eb9fd8165e33b48c26ea3530c400a44f5323c84bcc1f32852fd39f560d1e4341"
+    },
+    {
+      "path": "wpbench/cases/WPB-010/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2638,
+      "sha256": "sha256:db351fc9862c728aa9aa169612b43cfd2c5064c56548a3675119ba7308684aac"
+    },
+    {
+      "path": "wpbench/cases/WPB-010/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 8811,
+      "sha256": "sha256:bf752a6c2726412481a6347cbea9640ea20a63fd79571f54a5e98414b87b0d98"
+    },
+    {
+      "path": "wpbench/cases/WPB-011/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2468,
+      "sha256": "sha256:9383a3cb9285e5bc3737f00501b1ec344d5f2121fe037e03300a491fc6e7811f"
+    },
+    {
+      "path": "wpbench/cases/WPB-011/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5899,
+      "sha256": "sha256:5b625f383bf0b9425bf85665e234062ee74d0354028e646ae672786b8b69144f"
+    },
+    {
+      "path": "wpbench/cases/WPB-012/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2481,
+      "sha256": "sha256:a07a3f248b39b400350d748310a10888e18d6d37a783d8666e86ca77c3c3fe7c"
+    },
+    {
+      "path": "wpbench/cases/WPB-012/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5801,
+      "sha256": "sha256:b8ba618642ec18d3d826bae6b29feff8f7c68458178ad0a76a58bd9c6445fea3"
+    },
+    {
+      "path": "wpbench/cases/WPB-013/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2577,
+      "sha256": "sha256:c3e6a507b0cd7a75907fd4449604f16ddf730d680f3e8045024590dbe46193ea"
+    },
+    {
+      "path": "wpbench/cases/WPB-013/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5466,
+      "sha256": "sha256:788f4944f99b460834e8cc7dc15b028c1fbdb8f8c315f89d9e12d3c87a4e78f3"
+    },
+    {
+      "path": "wpbench/cases/WPB-014/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2482,
+      "sha256": "sha256:58dc718db7701c6b6e3970d100a62f7d470b905ad974b4669a51fbcf18fecbc9"
+    },
+    {
+      "path": "wpbench/cases/WPB-014/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5459,
+      "sha256": "sha256:fe927636da41d1e2823ed73878e71d5c7890013c758a1808bfbe750ab1da8164"
+    },
+    {
+      "path": "wpbench/cases/WPB-015/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2575,
+      "sha256": "sha256:013bc47373c3ac9ce10fa2714941178eda3a2c325ca4bd11820956dcce34a67f"
+    },
+    {
+      "path": "wpbench/cases/WPB-015/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5311,
+      "sha256": "sha256:30903e9e6175056b1f225953b83908168b10cb1df0e1b176780b8202e4f8bfc2"
+    },
+    {
+      "path": "wpbench/cases/WPB-016/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2439,
+      "sha256": "sha256:e1c6f4c879242080b8c2ca771d6b0a2270c7c785b931318da01fff4a7669504d"
+    },
+    {
+      "path": "wpbench/cases/WPB-016/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5670,
+      "sha256": "sha256:b69a1b1a6e39ef87a97f8e27c1d53836123bea901abe19fb1a4fa15fa6c425c4"
+    },
+    {
+      "path": "wpbench/cases/WPB-017/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2400,
+      "sha256": "sha256:28c8e3be01bab704bb1e7601d3990ff0ab5ae4ceaca03ac5dfd60e71d5c399c6"
+    },
+    {
+      "path": "wpbench/cases/WPB-017/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5833,
+      "sha256": "sha256:265d9b198b30da6c53cb0b5fe9e73709c5d5e1fd7d797dbc2823a81012077cf0"
+    },
+    {
+      "path": "wpbench/cases/WPB-018/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2393,
+      "sha256": "sha256:b813835fb41f4dd5b5528049f4d9f72d98e6704d41d5204791db38182dab75aa"
+    },
+    {
+      "path": "wpbench/cases/WPB-018/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5730,
+      "sha256": "sha256:f0ff9710893012e00b6f88e7b4d59d295395d5d8d86e45ed796726d2384a60b2"
+    },
+    {
+      "path": "wpbench/cases/WPB-019/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2300,
+      "sha256": "sha256:fecbb6ebfcfddcda13ee9689b490ce617c04020c4a3ec6210ac7ea08dffe5c65"
+    },
+    {
+      "path": "wpbench/cases/WPB-019/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5590,
+      "sha256": "sha256:d2940eb0c52446d8812df578c5b5f8d82354fd37737cb10cd8f617033aaeb517"
+    },
+    {
+      "path": "wpbench/cases/WPB-020/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2372,
+      "sha256": "sha256:6c0a10eea6d1ca9b676724d8c7047a0f76c4e6160e47b294e3452592b7d08f9c"
+    },
+    {
+      "path": "wpbench/cases/WPB-020/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5826,
+      "sha256": "sha256:590a8879b71b8b7b1190344baa82bc8c6a37cdd0a221238b352c967064bbff9c"
+    },
+    {
+      "path": "wpbench/cases/WPB-021/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2343,
+      "sha256": "sha256:7c01ee6909c2732057f74b410f9347de051741e48a250b4fa0822eea3896533a"
+    },
+    {
+      "path": "wpbench/cases/WPB-021/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5674,
+      "sha256": "sha256:89a61d509cd6d0e77f82ef98265ff1cbcb2a0c3e2236a170e5f86ea9ce9be204"
+    },
+    {
+      "path": "wpbench/cases/WPB-022/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2415,
+      "sha256": "sha256:2552ad6aec69957559f8fe684f919cb81c360a26fe13aa32ef42275f9def285a"
+    },
+    {
+      "path": "wpbench/cases/WPB-022/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5637,
+      "sha256": "sha256:d91b68020d9bac029756434be4bba4b229172d27cdd55e2cb2208efce49894d2"
+    },
+    {
+      "path": "wpbench/cases/WPB-023/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2359,
+      "sha256": "sha256:28f02379ca2a3efb25e5ff46cd834eb3f41bb66b187ee1fae00198dc66f57b7d"
+    },
+    {
+      "path": "wpbench/cases/WPB-023/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5433,
+      "sha256": "sha256:8fffff0d373c8f18af8d74057e1484d6999586314d8948963732f814a9f27d18"
+    },
+    {
+      "path": "wpbench/cases/WPB-024/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2401,
+      "sha256": "sha256:e28c63e85a3108453d621e43b60f3ed4504f0a065575f93c1636dd939db625f1"
+    },
+    {
+      "path": "wpbench/cases/WPB-024/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5622,
+      "sha256": "sha256:3f988c0e312c486598d739faca6f158441b4b0e0d44647b57f59b5752a98c04b"
+    },
+    {
+      "path": "wpbench/cases/WPB-025/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2374,
+      "sha256": "sha256:2bf4eadf20f28db8fa3a874038188c1ae09e4cd71df50671c0aa80c033dc87bb"
+    },
+    {
+      "path": "wpbench/cases/WPB-025/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5430,
+      "sha256": "sha256:d5abc88947f4751d46026f7fe65b12265d8a61a41137491a34b1a360604908e0"
+    },
+    {
+      "path": "wpbench/cases/WPB-026/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2533,
+      "sha256": "sha256:1089f088cb391ed12d40f1d4c44dcaeac603ad3b588f481d8c78c3f9b7d9af03"
+    },
+    {
+      "path": "wpbench/cases/WPB-026/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5729,
+      "sha256": "sha256:0cc5754ed95cd2beb62e343f3d511c412aed6a5753e05a59e46ca6e04358e0f0"
+    },
+    {
+      "path": "wpbench/cases/WPB-027/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2525,
+      "sha256": "sha256:5d684e5cb2477dd3ccbec852c0550ef829626e81de430477b61a423f227b1648"
+    },
+    {
+      "path": "wpbench/cases/WPB-027/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5684,
+      "sha256": "sha256:87e8e1f57e91ebeddfb81752c8a2987697630c5a512e55b0be728a1665279879"
+    },
+    {
+      "path": "wpbench/cases/WPB-028/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2555,
+      "sha256": "sha256:914d49685b9004233bd7bb79e2b22c94e185e73b33e3389fa9f7483fd0d4452c"
+    },
+    {
+      "path": "wpbench/cases/WPB-028/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5595,
+      "sha256": "sha256:a537d2ceaba2508fb6fd3e1effff304e4ae2d3924871580566f93f3108c0fa5d"
+    },
+    {
+      "path": "wpbench/cases/WPB-029/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2207,
+      "sha256": "sha256:8aa480ce7afce611b9e21e3c23ee0190fccbf431b7d082389becb2e0a1622db3"
+    },
+    {
+      "path": "wpbench/cases/WPB-029/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5517,
+      "sha256": "sha256:21b5a520ac2ee132363cbd6b11b5a3e096325e0b1321b882c00d1bbfde4c7c53"
+    },
+    {
+      "path": "wpbench/cases/WPB-030/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2228,
+      "sha256": "sha256:b4725926eec89cc5c8f4df71f709bc12d6400f6bd235197be154fce74d9f3353"
+    },
+    {
+      "path": "wpbench/cases/WPB-030/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5463,
+      "sha256": "sha256:05fe91ba8b0f7998c01ad4d0772f1ce0a34f627b0e6b3be57464d814649ccfac"
+    },
+    {
+      "path": "wpbench/cases/WPB-031/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2277,
+      "sha256": "sha256:8258b89a38afcd6993bb872e0005e3690693893f35ebd201f0e0709e46c9679f"
+    },
+    {
+      "path": "wpbench/cases/WPB-031/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5553,
+      "sha256": "sha256:7bf34833222605cfd54bf347fc5288b77c7b37f94b90bd5e664413fdf6be3c2c"
+    },
+    {
+      "path": "wpbench/cases/WPB-032/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2258,
+      "sha256": "sha256:b18ab3f325970623858b1b3c4890ca38f81e2cad8b0aa12e46e7f42bce766a6d"
+    },
+    {
+      "path": "wpbench/cases/WPB-032/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5487,
+      "sha256": "sha256:53a38c39345d5cce299b775355b2acafa9db8b513c68ff63c6016f7989bed858"
+    },
+    {
+      "path": "wpbench/cases/WPB-033/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2270,
+      "sha256": "sha256:8d1191ec54cbe473f80fd45768c62f680489fb7e10bca29eb42964cbac38052b"
+    },
+    {
+      "path": "wpbench/cases/WPB-033/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5710,
+      "sha256": "sha256:c0f3d7343eac049e5318f49c62c86d122a65953dc546b30fc0da79ae64d795a8"
+    },
+    {
+      "path": "wpbench/cases/WPB-034/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2306,
+      "sha256": "sha256:d51309e568340ece7df17104a277705009ee90a6b195cbcc18d9b63c33b0c14a"
+    },
+    {
+      "path": "wpbench/cases/WPB-034/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5772,
+      "sha256": "sha256:45dc8ba43eaa27c4f9376c3d86188a67e59e07a5379e2b831eadc2ef6bcb8bc7"
+    },
+    {
+      "path": "wpbench/cases/WPB-035/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2252,
+      "sha256": "sha256:367e86033f8b14ec396145d9fb3293f4d00c9172fb4b451a33a861564a9383e3"
+    },
+    {
+      "path": "wpbench/cases/WPB-035/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5822,
+      "sha256": "sha256:07f845d8071cc869d14de240ff099310be3d34fcdcbd2575e4269d1c4f67ffa4"
+    },
+    {
+      "path": "wpbench/cases/WPB-036/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2222,
+      "sha256": "sha256:861edfdd4b75eb09015b73d1b4ecdfbc74bad88820fe4349a811341ae67478d4"
+    },
+    {
+      "path": "wpbench/cases/WPB-036/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5605,
+      "sha256": "sha256:708e8f7a264817b69fc9e675b6c00e4ff2295daaa3acfa7c4b3417c696a486c6"
+    },
+    {
+      "path": "wpbench/cases/WPB-037/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2264,
+      "sha256": "sha256:0c4e19b76ac5f2b9e59f682fa88c63c1f39ecb86a15ff526b95081aeb593efa8"
+    },
+    {
+      "path": "wpbench/cases/WPB-037/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5735,
+      "sha256": "sha256:9ce5211b1c50e0f24bb2d499a6491390d6dc6b9894ba706d251e122f09976097"
+    },
+    {
+      "path": "wpbench/cases/WPB-038/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1864,
+      "sha256": "sha256:afaeafd8c79772aa2a9b0c767f498dc9aabcecc56331a65d7e768c601811c466"
+    },
+    {
+      "path": "wpbench/cases/WPB-038/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3329,
+      "sha256": "sha256:520c68d05001a31893698affd67fb6fdc303a8d24f65f5285f3dc4b3f584e105"
+    },
+    {
+      "path": "wpbench/cases/WPB-039/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1851,
+      "sha256": "sha256:adaba367926171ee9997e36b72247c23ca9e9887a2f7a2cc2277ab9d64f8521f"
+    },
+    {
+      "path": "wpbench/cases/WPB-039/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3363,
+      "sha256": "sha256:1ecbba40041f8b78523ca1ff5e812096dd6193a1420ad906e17beb04285b58ff"
+    },
+    {
+      "path": "wpbench/cases/WPB-040/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1751,
+      "sha256": "sha256:c61f35b97356d79288e3b57f54c9148454849703e4dc09ebde3c6bc9314f3b1f"
+    },
+    {
+      "path": "wpbench/cases/WPB-040/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3260,
+      "sha256": "sha256:7f8bcebfb86eeffab83e1100deb59db570f40ec21e51c6b7006b8609ab7daaf2"
+    },
+    {
+      "path": "wpbench/cases/WPB-041/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1721,
+      "sha256": "sha256:478b0fd7c22fbcb79ba4bf6ced4df58fdb31807d6e3f349df86f791fc147a9fd"
+    },
+    {
+      "path": "wpbench/cases/WPB-041/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3202,
+      "sha256": "sha256:5fdf7a3f993c18306ee83dbc55cc981a85b91bcd3d5599e1dfaef71375a9aa9f"
+    },
+    {
+      "path": "wpbench/cases/WPB-042/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1736,
+      "sha256": "sha256:3a6e2f6e75e78d2f846ebd342c7df27b8c417686cce8e1bb93e644c6f6e066ad"
+    },
+    {
+      "path": "wpbench/cases/WPB-042/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3200,
+      "sha256": "sha256:42eaf947fb3a3276a29ce1d675bf3d0fefc17eae43e8655cd7083ee32804089c"
+    },
+    {
+      "path": "wpbench/cases/WPB-043/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1719,
+      "sha256": "sha256:270446cbd51a1bab753774d55853316c9e9abece46768f6c6a7cbe804442f2a2"
+    },
+    {
+      "path": "wpbench/cases/WPB-043/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3223,
+      "sha256": "sha256:1ce5f6b3df5c680463bb105b95e317cb09790b9626beceb9a64399689e2771e4"
+    },
+    {
+      "path": "wpbench/cases/WPB-044/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1729,
+      "sha256": "sha256:51d6e2aef0998bd07c60059eb6a06f27c997823c6ba172e4ca551d01ae360950"
+    },
+    {
+      "path": "wpbench/cases/WPB-044/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3304,
+      "sha256": "sha256:e1e328b1ce70db083f00f231904cf5c5e896cdfb9907f7421980dbc795edbef0"
+    },
+    {
+      "path": "wpbench/cases/WPB-045/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1810,
+      "sha256": "sha256:7e54a5b44d9012dcf930fdbb594d841c71eaebd4883e02873f7ad5731bf2da95"
+    },
+    {
+      "path": "wpbench/cases/WPB-045/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3351,
+      "sha256": "sha256:fc539d9530f54cdffbd442547fa3189617bd174f9fb3e94d3acce72ee9c0f1cd"
+    },
+    {
+      "path": "wpbench/cases/WPB-046/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1834,
+      "sha256": "sha256:afe84328da1edbb32e4ed5b10c67000f4620bd7113d05a3d41861461ce84710c"
+    },
+    {
+      "path": "wpbench/cases/WPB-046/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3509,
+      "sha256": "sha256:5043679ae5d7b4c3a87ba7fac60352ee68a84c0346cd76708aa7e6aa3cfb311e"
+    },
+    {
+      "path": "wpbench/cases/WPB-047/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1780,
+      "sha256": "sha256:f237174f74131e08361b432dc3f8a1bc3144e76f05e29ea64969cf8459297f1b"
+    },
+    {
+      "path": "wpbench/cases/WPB-047/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3416,
+      "sha256": "sha256:7a3cd4f27e2b0ede9b9306643253df7009aadee79623e7d6410d43ee56025684"
+    },
+    {
+      "path": "wpbench/cases/WPB-048/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1710,
+      "sha256": "sha256:69c85678ee1e86d7ed4e12a7f0d71629eb2bf3da46c69fd3fff95485cec53dd3"
+    },
+    {
+      "path": "wpbench/cases/WPB-048/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3147,
+      "sha256": "sha256:a7ac6a4ad5843531887204f5450feedf9ba721189bcf980a8899f4a54a959eac"
+    },
+    {
+      "path": "wpbench/cases/WPB-049/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1765,
+      "sha256": "sha256:479c44dd315ca45dc638c5698e424dfd739f9ad46cb1cdbeb6a7ad8ea90935e2"
+    },
+    {
+      "path": "wpbench/cases/WPB-049/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3284,
+      "sha256": "sha256:06d1d87709709c58c32f6e8ccd52461388d3eea7f78f3f8bb3cf207bac8e8adf"
+    },
+    {
+      "path": "wpbench/cases/WPB-050/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1746,
+      "sha256": "sha256:5767176da70a13d53db491b5b88ed74b7e2d9513785b8409798f3fa34aba57a5"
+    },
+    {
+      "path": "wpbench/cases/WPB-050/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3314,
+      "sha256": "sha256:2812f2221a28116fdd5ce69ab9d930627d44e18f74e22f223dd8aa19a8562cc0"
+    },
+    {
+      "path": "wpbench/cases/WPB-051/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1753,
+      "sha256": "sha256:e5162ba1c12eb8450955559655d3811505dc82dd83ab6799ac74d593ee2bdf00"
+    },
+    {
+      "path": "wpbench/cases/WPB-051/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3343,
+      "sha256": "sha256:2d0444e438c2d2e725ef985d2e428082f327bf0afa27090838f32dcc17c3fcb1"
+    },
+    {
+      "path": "wpbench/cases/WPB-052/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1857,
+      "sha256": "sha256:3fe30a61078b8193271cf8e3b64532e67a8b7d2305db013a1daf07211aec5c15"
+    },
+    {
+      "path": "wpbench/cases/WPB-052/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3243,
+      "sha256": "sha256:b3a8f5e9fa60a6eb5327685d39474aa3fca6960b14ce471d9b05c072ee81e79a"
+    },
+    {
+      "path": "wpbench/cases/WPB-053/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1769,
+      "sha256": "sha256:a46c3abe958c4b8199fefd883aa8c8231d528a2cb80e1b226f1b37b229598dcc"
+    },
+    {
+      "path": "wpbench/cases/WPB-053/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3452,
+      "sha256": "sha256:e96b9d568790b6836a834e7a002a13d5f8fa67068ecf4711b387f70a21707980"
+    },
+    {
+      "path": "wpbench/cases/WPB-054/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2738,
+      "sha256": "sha256:980eead114e5a7d1dd980603734d9dfe6e5ec053709cf7dba547ae00ae1ea417"
+    },
+    {
+      "path": "wpbench/cases/WPB-054/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5486,
+      "sha256": "sha256:461069fc24436f1b6b458b48e9c3d79379c169e2612d80f58b4aa298de7c8335"
+    },
+    {
+      "path": "wpbench/cases/WPB-055/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2625,
+      "sha256": "sha256:e6255fe052115786ba203f20721f4b4d68c1bcff10c7c3fffd8e3d18e04c1bec"
+    },
+    {
+      "path": "wpbench/cases/WPB-055/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5479,
+      "sha256": "sha256:3bfbc1617191d44df90de3838921a69266fceb05160a3ba3974bdea66719da2f"
+    },
+    {
+      "path": "wpbench/cases/WPB-056/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2849,
+      "sha256": "sha256:ca04804aa5fb90ff02d9f5f3900aa35c98f36f5884b54faa0e525b69a1a85844"
+    },
+    {
+      "path": "wpbench/cases/WPB-056/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9382,
+      "sha256": "sha256:080f3edd5e099da8fe6b6178e29bebaa09e13687dd813ec1e4ec8f19377a44f2"
+    },
+    {
+      "path": "wpbench/cases/WPB-057/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2503,
+      "sha256": "sha256:d6b7d5fc6ae88038730e20687be6f6d18f8c599f725d0775fba021d45fab313f"
+    },
+    {
+      "path": "wpbench/cases/WPB-057/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5463,
+      "sha256": "sha256:b3019dfe40ccf07a9d27618f471ff90cbb1a7b86f8605254823475db545bb381"
+    },
+    {
+      "path": "wpbench/cases/WPB-058/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2453,
+      "sha256": "sha256:f488e9ad483f229a5d1fbd921b622768d0e34e780ca8897edfde50a1ed639a3c"
+    },
+    {
+      "path": "wpbench/cases/WPB-058/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5391,
+      "sha256": "sha256:79aea6cacd1201421dd08b8a868580ec08bdd820df68a7a1ce4d7963dcf97312"
+    },
+    {
+      "path": "wpbench/cases/WPB-059/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2535,
+      "sha256": "sha256:84e3373b3e87da1cc67cac779726fafbb9362285de669ffbf06b0ee73ec3d325"
+    },
+    {
+      "path": "wpbench/cases/WPB-059/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5395,
+      "sha256": "sha256:cdd96a5b048d0225355c4e08a37ac8c623f7478a255591463ddefa8dd111a919"
+    },
+    {
+      "path": "wpbench/cases/WPB-060/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2684,
+      "sha256": "sha256:e81e0bf77992641e2e87bf3f68064d54894e247cd6236ac982f9412d3350546f"
+    },
+    {
+      "path": "wpbench/cases/WPB-060/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9452,
+      "sha256": "sha256:1dd9a21932a50804bd984f2e293457ad955f3bcc7b59f5145947111995da47ba"
+    },
+    {
+      "path": "wpbench/cases/WPB-061/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2742,
+      "sha256": "sha256:056bf338e590db16b578f14494e40db6bda10ce4905339065882d0803f18a0ea"
+    },
+    {
+      "path": "wpbench/cases/WPB-061/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5396,
+      "sha256": "sha256:3e0ec2577713089e2b08935c350f533a91e4f73a31cac410d195cdd153f68d47"
+    },
+    {
+      "path": "wpbench/cases/WPB-062/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2732,
+      "sha256": "sha256:496364cb9bde9c64018211c6518042d5cae54fb356c3a90f7717228accb13c9f"
+    },
+    {
+      "path": "wpbench/cases/WPB-062/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5469,
+      "sha256": "sha256:fe59f7b021174fdfd09d4b62181a2fedada4aa3482885b3d6085fb342db78056"
+    },
+    {
+      "path": "wpbench/cases/WPB-063/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2914,
+      "sha256": "sha256:a6b1732d1682dc708d0bc947dbfa9257a45715b920c1b64a46b5ba90744b47a9"
+    },
+    {
+      "path": "wpbench/cases/WPB-063/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9100,
+      "sha256": "sha256:1097417045856650561a3bb9deef8bbb12d3813113685a3443fa34373ea561b9"
+    },
+    {
+      "path": "wpbench/cases/WPB-064/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2878,
+      "sha256": "sha256:1ec8814caa6c4b239ba5351454821d5343d0c3b86a296a9b32931c3a59eb8a07"
+    },
+    {
+      "path": "wpbench/cases/WPB-064/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5564,
+      "sha256": "sha256:6b9415cda354d1df6e5c1aaa0d7c9523448ef769cc129f5410602e035466c8aa"
+    },
+    {
+      "path": "wpbench/cases/WPB-065/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2881,
+      "sha256": "sha256:ba13b3df3df3dfb4e689d7852cf5e04fa70432b4d11e347acd2a005d31df32ff"
+    },
+    {
+      "path": "wpbench/cases/WPB-065/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9235,
+      "sha256": "sha256:8ecf8f34b13790fcd6a8a3723ab38bebb6c64ccf799884f04193c30dea2a6790"
+    },
+    {
+      "path": "wpbench/cases/WPB-066/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2645,
+      "sha256": "sha256:3659d989c213cc2579587bbec5a7bd357080f13a5db2fad0f064100488df75a0"
+    },
+    {
+      "path": "wpbench/cases/WPB-066/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5563,
+      "sha256": "sha256:8ed4f8a2a2b34844ab7ba6f9220d2591231e57be2a67a0dcea92e63f1e7de989"
+    },
+    {
+      "path": "wpbench/cases/WPB-067/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2737,
+      "sha256": "sha256:e6461f33284f5de3b8ff9c0d7544fef7f0c9e1208df212855d868fa4eabfbc02"
+    },
+    {
+      "path": "wpbench/cases/WPB-067/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5442,
+      "sha256": "sha256:5a34fe5a4b8de0470aa4342163b313e423052b3ef9ed1e9f09a0d9f0ba0f5e17"
+    },
+    {
+      "path": "wpbench/cases/WPB-068/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2621,
+      "sha256": "sha256:f4292a5b65b6bec643bcf9500a7cdfb2bf84ac9be6e4c483bed1aad19d0af749"
+    },
+    {
+      "path": "wpbench/cases/WPB-068/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5450,
+      "sha256": "sha256:5a948579dcda78820a6a92a6555cb6d866f558bb569e65d39a118e207ed19152"
+    },
+    {
+      "path": "wpbench/cases/WPB-069/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2771,
+      "sha256": "sha256:b048b2c88657b311dac007a7d1bc93380e89f68afe9f16dd3c566c4afbdaa321"
+    },
+    {
+      "path": "wpbench/cases/WPB-069/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5613,
+      "sha256": "sha256:cfe7e2eb311818c421144b340bec10ea6f55436f82b9b3a46ebba330dc2a59e5"
+    },
+    {
+      "path": "wpbench/cases/WPB-070/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2762,
+      "sha256": "sha256:9bfcf295547ceb5d61143a0cb79e15a5ab608dc375864e63b563625debf1a785"
+    },
+    {
+      "path": "wpbench/cases/WPB-070/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9593,
+      "sha256": "sha256:4ed3b5bf46b339cac5966e0aa89b38112f6719d7b22228a0f52c2e6256590cab"
+    },
+    {
+      "path": "wpbench/cases/WPB-071/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2963,
+      "sha256": "sha256:6dfdea53a1985e5d08c7e835bd5fd8a2645a38d587254ac27bb1f78c10ebb9cf"
+    },
+    {
+      "path": "wpbench/cases/WPB-071/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9321,
+      "sha256": "sha256:c588c22ca4f9bd0c0d57fa6ddcef387a1844c140cc28cd77135cd66469247184"
+    },
+    {
+      "path": "wpbench/cases/WPB-072/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2960,
+      "sha256": "sha256:838ca0b5aca0b69387d356acadb75bdbc95d229dddd2cbd2426aacb0c69f0b48"
+    },
+    {
+      "path": "wpbench/cases/WPB-072/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9325,
+      "sha256": "sha256:74e747b15db28d587ad823fcd41496f17b2bf90530e52c4e1fb340cefe9e93db"
+    },
+    {
+      "path": "wpbench/cases/WPB-073/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2748,
+      "sha256": "sha256:619d58dd355174d848fce67aaa0852b2329e6f05529ee2c8f2baf1cd0ae57c1b"
+    },
+    {
+      "path": "wpbench/cases/WPB-073/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5485,
+      "sha256": "sha256:c1e405a7fb05ea09307d4ae54efb275125e51f08e0a3c9404d8a16d22df4f9c6"
+    },
+    {
+      "path": "wpbench/cases/WPB-074/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2734,
+      "sha256": "sha256:50e49289592236c766293667267ff7875ce8d3ef3cfdde3a827e52e9f6ab0d2f"
+    },
+    {
+      "path": "wpbench/cases/WPB-074/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5475,
+      "sha256": "sha256:411cd3651344eef4bf35a003b0181d445e8675a54a1f010bd76e717b578e9cc7"
+    },
+    {
+      "path": "wpbench/cases/WPB-075/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2963,
+      "sha256": "sha256:71d9985174db33a418347221d312a85b78fd61defd0c39741961c7c8387b1a48"
+    },
+    {
+      "path": "wpbench/cases/WPB-075/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9258,
+      "sha256": "sha256:6c136b52c62155dcde6eca901f879702091adc6afcb819b393adb63ea2bcfa63"
+    },
+    {
+      "path": "wpbench/cases/WPB-076/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2710,
+      "sha256": "sha256:7fdd8dab816bb11524bdcc068967612ccb1e48bc6ca1cf37c593e1b5d3883445"
+    },
+    {
+      "path": "wpbench/cases/WPB-076/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5451,
+      "sha256": "sha256:794c21510d2535d20d5404a27df581fa203917040688b10f8e7faff97e5d27e6"
+    },
+    {
+      "path": "wpbench/cases/WPB-077/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2659,
+      "sha256": "sha256:2501ae0442921b5a9b2bbc7346119100f7c96fade87a645a804ef90296d7418c"
+    },
+    {
+      "path": "wpbench/cases/WPB-077/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5473,
+      "sha256": "sha256:ee7744d702fd91da9bc61c0158f45c7caa72375ef4986cbece91724518f99d24"
+    },
+    {
+      "path": "wpbench/cases/WPB-078/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2551,
+      "sha256": "sha256:eebffd04eb093d33fe09353b3f355de30c083e02ad9b474f261870fb8c8791fb"
+    },
+    {
+      "path": "wpbench/cases/WPB-078/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5496,
+      "sha256": "sha256:2a0bf403c081f213627b99b8f814e391393e545b872feb70a7bd8b88eca56ebd"
+    },
+    {
+      "path": "wpbench/cases/WPB-079/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2751,
+      "sha256": "sha256:137fe4c5307bfd8b6172319d47793c406074fef4c2c5b90274618c167896d8d6"
+    },
+    {
+      "path": "wpbench/cases/WPB-079/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9269,
+      "sha256": "sha256:5bfacf7faafc40859844f92d4ba6fb812168f1af14bf97309df6efdc6641627c"
+    },
+    {
+      "path": "wpbench/cases/WPB-080/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2547,
+      "sha256": "sha256:788a20a61b5a298a6203b3b687c763d4e8d1d971164ad0c9c9869d9dc296b6b0"
+    },
+    {
+      "path": "wpbench/cases/WPB-080/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5488,
+      "sha256": "sha256:02afb53838c8375152587b38a651ebdd9beb1d96a34154b56f739838e051d40b"
+    },
+    {
+      "path": "wpbench/cases/WPB-081/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2558,
+      "sha256": "sha256:56422288b87ca7eb475601b119fd1ee99db78f8000a0064e9f1eb32c8b5887da"
+    },
+    {
+      "path": "wpbench/cases/WPB-081/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9084,
+      "sha256": "sha256:c67d8b8df844ca9418a7f3f07ea59dccf5ea23c551e7dc56b1d576f15d715a8e"
+    },
+    {
+      "path": "wpbench/cases/WPB-082/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2752,
+      "sha256": "sha256:2bbafa3879da7f8d6d3a3d9e702e1b7da1c50da02be53d72de916d18f7d17048"
+    },
+    {
+      "path": "wpbench/cases/WPB-082/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9093,
+      "sha256": "sha256:b1c8353347e7a3eef54490cc8d2501098e2979ded6e798647edb77e16c460225"
+    },
+    {
+      "path": "wpbench/cases/WPB-083/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2734,
+      "sha256": "sha256:22ae435bdf893d4e6bc0cec83fba5e090e78e1d98a5c13e883a002228978561b"
+    },
+    {
+      "path": "wpbench/cases/WPB-083/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9076,
+      "sha256": "sha256:812db6843c4a3a6af9176da9bd5f6298b08094e98eb984c0a77571335bc9b5b3"
+    },
+    {
+      "path": "wpbench/cases/WPB-084/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2778,
+      "sha256": "sha256:991302e3fc159735757171931eeb54a67f41d32c86caf464bc90dde4518c9235"
+    },
+    {
+      "path": "wpbench/cases/WPB-084/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9252,
+      "sha256": "sha256:6d03b5ea108a646b1909a23199093001d10b9e1456046579a3260789d39a1d7f"
+    },
+    {
+      "path": "wpbench/cases/WPB-085/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2909,
+      "sha256": "sha256:d84bb095e0d8f16c8706559cd158b85d2c0b05ffc5b8377db65208da48f1eec8"
+    },
+    {
+      "path": "wpbench/cases/WPB-085/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9439,
+      "sha256": "sha256:636745eca7d654b76aeac4e71ac5d66c9156718a5cc16c8473090cacc10e873c"
+    },
+    {
+      "path": "wpbench/cases/WPB-086/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2747,
+      "sha256": "sha256:55878a3aa960bdefb50d976f7b7842638417c9c86a4f2ce902a751a0127ac121"
+    },
+    {
+      "path": "wpbench/cases/WPB-086/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9182,
+      "sha256": "sha256:7369f173b87536805fd5a699133e65cbf3f2b201da021464d30ae9e3dd7d6b29"
+    },
+    {
+      "path": "wpbench/cases/WPB-087/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2607,
+      "sha256": "sha256:794a308a7066ac4584dd77eea05276359af91e800b6da2a94308d9eb0a19ed97"
+    },
+    {
+      "path": "wpbench/cases/WPB-087/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9139,
+      "sha256": "sha256:abe2865ccb9102bac6a98fafe210ba204b3f71d60461e09d847f59a469d6b2f1"
+    },
+    {
+      "path": "wpbench/cases/WPB-088/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2814,
+      "sha256": "sha256:1a92f8367d32dfda441c10e7133145c7fc922c954fae6308ae3bcce51cb9164c"
+    },
+    {
+      "path": "wpbench/cases/WPB-088/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9200,
+      "sha256": "sha256:8be2d54915fa2736b637362b3a7422806ae6241a12687cc91c40849125cb88f0"
+    },
+    {
+      "path": "wpbench/cases/WPB-089/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2574,
+      "sha256": "sha256:174cc5a9dbc136a088f8d3b422023d441fd2d7d99a8cd5dc091f46737d8128d1"
+    },
+    {
+      "path": "wpbench/cases/WPB-089/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5420,
+      "sha256": "sha256:7a19c78222669dff5e5c315d9f4fbf854f77738294c1f04db0b9244f64e3ab8b"
+    },
+    {
+      "path": "wpbench/cases/WPB-090/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2550,
+      "sha256": "sha256:548ade93afe06754bfc0b7a03b23f0c8313776b364b0da098b1c09ce4e03eae6"
+    },
+    {
+      "path": "wpbench/cases/WPB-090/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5472,
+      "sha256": "sha256:e4dc34da2ece8352fa31b51fd65e4367c976731de1c05a0657cf0f745b7a34bf"
+    },
+    {
+      "path": "wpbench/cases/WPB-091/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2624,
+      "sha256": "sha256:db09d40abb443f0e8127c20a2bce143b8ccdde0ef53fa21e0b624f1c65b75686"
+    },
+    {
+      "path": "wpbench/cases/WPB-091/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5386,
+      "sha256": "sha256:bd534919c82431bba0b28df5e66b092d3f410f20a747f5debe74f50a92fade29"
+    },
+    {
+      "path": "wpbench/cases/WPB-092/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2600,
+      "sha256": "sha256:254742980483552ac3bd65872cd1af7658f44d473a6f790a856a19dcce8b5f63"
+    },
+    {
+      "path": "wpbench/cases/WPB-092/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5380,
+      "sha256": "sha256:1d7c7c307ca02a883d76df102159ff0cb82d9ae8d8d97a3c505fcb88482789cd"
+    },
+    {
+      "path": "wpbench/cases/WPB-093/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2756,
+      "sha256": "sha256:5c2384085976ead60ab694496c11c147ff74fa5bf24a5a1793af493c53ee3164"
+    },
+    {
+      "path": "wpbench/cases/WPB-093/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5401,
+      "sha256": "sha256:6bee40bbe8198b296cb7f4088c0f1692707e405be7446343240e34eac88c9139"
+    },
+    {
+      "path": "wpbench/cases/WPB-094/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2730,
+      "sha256": "sha256:bf04ec5020babafc6ef7dc33438cf98f4387a9dade7f1bfee23bfbe7c0d11d8a"
+    },
+    {
+      "path": "wpbench/cases/WPB-094/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5431,
+      "sha256": "sha256:e12a1023e7d06627f4a522ecb4bb6256a53913c17a5cb1a323fe4d6da5e5f497"
+    },
+    {
+      "path": "wpbench/cases/WPB-095/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2520,
+      "sha256": "sha256:431623a68160f7be7a7e8e55b17c0e0a7b4f75b7e6c5f03bed8ad8c4ca1660a5"
+    },
+    {
+      "path": "wpbench/cases/WPB-095/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5489,
+      "sha256": "sha256:93004a083e4958b03a37e24ccb6c6172833fabdd0d9738704153945346900c23"
+    },
+    {
+      "path": "wpbench/cases/WPB-096/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2969,
+      "sha256": "sha256:f4d71d5819a2a075f6a5ef0d2a24181175fce7c3645d7a856d2577255ef32a5f"
+    },
+    {
+      "path": "wpbench/cases/WPB-096/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9677,
+      "sha256": "sha256:72c2fa536f29dad00333a3e5fb96d54bf5844ebc1ba58d633a9231fa93bb7c73"
+    },
+    {
+      "path": "wpbench/cases/WPB-097/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2519,
+      "sha256": "sha256:4b8bf41a2bb908e5dcf1a0f104306b2a2af6f1e8295e11af8383201a6ba9aed3"
+    },
+    {
+      "path": "wpbench/cases/WPB-097/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5455,
+      "sha256": "sha256:91d81f84ccfc2958b988e4d7d163c6cfb675ca9e2bb475c187ddc15917ecbdaa"
+    },
+    {
+      "path": "wpbench/cases/WPB-098/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2557,
+      "sha256": "sha256:f3859c08648ad474f9b428074f16718f4b89520c24a717fe8eadbc9ec1ba59b8"
+    },
+    {
+      "path": "wpbench/cases/WPB-098/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5427,
+      "sha256": "sha256:91a513349ccc19dd5c6e66436f3e7f28f507c5d111588d88e4dae11c3243bd50"
+    },
+    {
+      "path": "wpbench/cases/WPB-099/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2721,
+      "sha256": "sha256:455bdbc001cf1611437afa75e0bc85c5807d9f93445aab5d9dfbd0258d0446c1"
+    },
+    {
+      "path": "wpbench/cases/WPB-099/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5446,
+      "sha256": "sha256:e1da368b4c6a52942795d770bbdf57d30e058aceb53745ca505efe6386afd34d"
+    },
+    {
+      "path": "wpbench/cases/WPB-100/case.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2819,
+      "sha256": "sha256:5267f7e5758ff86916e3bf91502f3f6b5d43e3464b158a80ead8a7240925c382"
+    },
+    {
+      "path": "wpbench/cases/WPB-100/evaluation.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9338,
+      "sha256": "sha256:ea239de163fe610a2990b371e03c6ab3459d43292f80ba1c672a978f98916c28"
+    },
+    {
+      "path": "wpbench/controlled_execution.py",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 20878,
+      "sha256": "sha256:c6a7d66097d2b85f5c6c8c99120fc294bf47d3fcfd542dbf563d4d429740adda"
+    },
+    {
+      "path": "wpbench/evaluation.py",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 36682,
+      "sha256": "sha256:d1b0f96c32db67e4d938f56af98659453e83306e6fdad299c5ef1c05bb0ddbb1"
+    },
+    {
+      "path": "wpbench/evaluation_bundle.py",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 16310,
+      "sha256": "sha256:2f910a603b91ea93a1bfb05fd90db3ed8d9167960d589362caae5d8189825647"
+    },
+    {
+      "path": "wpbench/evidence.py",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3859,
+      "sha256": "sha256:1e1a3bc94994d549f03a9fa5fa3027b081dae89b667a4340f4e8b00c36e5c55f"
+    },
+    {
+      "path": "wpbench/fixtures.py",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3034,
+      "sha256": "sha256:996d1b33dcb653c86ccc96384a92e601afed45770d30f2977c8085315233913c"
+    },
+    {
+      "path": "wpbench/fixtures/catalog-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 57137,
+      "sha256": "sha256:ab0b36c056c6b95990c94b50b2525fd5eb1e6d93eff8562e86c811a8353bf596"
+    },
+    {
+      "path": "wpbench/fixtures/execution-contracts-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 18799,
+      "sha256": "sha256:3428ce4de3ceae5b512986e125ba88b5c4f05d016141dafea7f86bed4c61e81e"
+    },
+    {
+      "path": "wpbench/freeze.py",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 10741,
+      "sha256": "sha256:5ac92fc10b45340d3f62a048fad7018e50224fe9710ddf7164bb7393f24b967d"
+    },
+    {
+      "path": "wpbench/guard.py",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2506,
+      "sha256": "sha256:c22ec7a4a76987840d78b97b010c809ec4d379f1e25f92bc7c061f76090bf868"
+    },
+    {
+      "path": "wpbench/models.py",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 58586,
+      "sha256": "sha256:3308e54f68db7c9f9b00d27651c3078d14b663f98e4b710d1c28d165f605fb85"
+    },
+    {
+      "path": "wpbench/prompts/wpbench_case_judge_v1.md",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3462,
+      "sha256": "sha256:b291818cf19a162ca30fbd882beb1deca8e74e7464b3189862092e58aa1d98de"
+    },
+    {
+      "path": "wpbench/runner.py",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 23304,
+      "sha256": "sha256:3168e6be9cc1b099d00da94943c7c4762e3b499b41ec98f80681dbea0d8a366d"
+    },
+    {
+      "path": "wpbench/schemas/case_run.schema.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3466,
+      "sha256": "sha256:35b80bbc70ca83574b236b36ec96957f2aacba9a76057287883d6b18f5a5fdff"
+    },
+    {
+      "path": "wpbench/schemas/case_spec.schema.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 4416,
+      "sha256": "sha256:40550538a34e02a0d14dec14fb6bccd63dfa98131ea2f6a7f3e3dd235626a220"
+    },
+    {
+      "path": "wpbench/schemas/evaluation_spec.schema.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 6004,
+      "sha256": "sha256:3b6262ceb54bf2afe16e68ece5c35d2aaf71e47c6eb7c89e5f7b1d51337da95e"
+    },
+    {
+      "path": "wpbench/schemas/judge_submission.schema.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5250,
+      "sha256": "sha256:c1fd70278ce8b8451b299760f3983ce6bebe0ddf63cf5257f7cdc8ebe4803fdf"
+    },
+    {
+      "path": "wpbench/schemas/suite_evaluation_result.schema.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 5886,
+      "sha256": "sha256:fa915abf855a354bc575b2c17e7ef07a1409a16b675f689b3ef9f15de40f2aa0"
+    },
+    {
+      "path": "wpbench/schemas/suite_run.schema.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 6573,
+      "sha256": "sha256:a37fcb22ba0b8d35dc9714de134f6e6f5ea92164a2ebfb2698e9ced504b4bed5"
+    },
+    {
+      "path": "wpbench/schemas/suite_spec.schema.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 4896,
+      "sha256": "sha256:f931c065f3fe31fbf399a94629b8565a4c790aebb40960d950505a1a681db98f"
+    },
+    {
+      "path": "wpbench/suites/wpbench-c1-missing-stability-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2652,
+      "sha256": "sha256:7963b3058ee9de844bfbedf5729f77362ac1d95eb713a00f55ea6f95b7453436"
+    },
+    {
+      "path": "wpbench/suites/wpbench-c10-experience-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1893,
+      "sha256": "sha256:dd29c1a76c91bfbed59d01d15185fe4f4a52fe51dec170560e653fbf5120d4c9"
+    },
+    {
+      "path": "wpbench/suites/wpbench-c2-state-resume-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1861,
+      "sha256": "sha256:7eeb8e12777ef61539354b1fef8c790a13d46ed16d2fbe00170e68d8f222c59a"
+    },
+    {
+      "path": "wpbench/suites/wpbench-c3-data-decisions-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2751,
+      "sha256": "sha256:85f1e76101614bceda76f727c638fc98e755b2d8b7db51867f2b2e1864b075a8"
+    },
+    {
+      "path": "wpbench/suites/wpbench-c4-configuration-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3433,
+      "sha256": "sha256:3f502b83375176dfa3029b77edf79057cd88abd06d623bd1125743ea196c2954"
+    },
+    {
+      "path": "wpbench/suites/wpbench-c5-execution-monitoring-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3046,
+      "sha256": "sha256:aed7f57a4561ea1e59db3a21cb9c08790d328c0f67668c6a632143549130a08c"
+    },
+    {
+      "path": "wpbench/suites/wpbench-c5-monitoring-dialogue-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1974,
+      "sha256": "sha256:09d9d284364c7674169544835dfd54a593fdd6a329bc46b645f916b4ae27b99e"
+    },
+    {
+      "path": "wpbench/suites/wpbench-c6-validation-analysis-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2950,
+      "sha256": "sha256:90e6528f89d221105fe3a752bc66212cb38bad4fb94ae51b5026ef847765e0c3"
+    },
+    {
+      "path": "wpbench/suites/wpbench-c7-diagnosis-recovery-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1883,
+      "sha256": "sha256:cbfc4d077142264c055002f75a5431987d8b1e584d27bdbd745b73e3a3f16dea"
+    },
+    {
+      "path": "wpbench/suites/wpbench-c8-traceability-reproducibility-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1878,
+      "sha256": "sha256:91ebb525a5e256ae096f8c5771af66be98890758cb49859bcf3dc11f1db8165a"
+    },
+    {
+      "path": "wpbench/suites/wpbench-c9-optimization-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1886,
+      "sha256": "sha256:02c4e4d20386a9bd5d8bba71cda8c35c2f453ab0b613d4e4ea56deac795ef8ab"
+    },
+    {
+      "path": "wpbench/suites/wpbench-complete-planning-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3454,
+      "sha256": "sha256:13722c9b239407551b1b449bd09a5bfb4bb124b540d52d2cc7361c329d81d24b"
+    },
+    {
+      "path": "wpbench/suites/wpbench-controlled-execution-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 9218,
+      "sha256": "sha256:7604694687b226c6574ebfcadee12b991851b3d24680586be8b07dce0a93aee9"
+    },
+    {
+      "path": "wpbench/suites/wpbench-development-regression-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2431,
+      "sha256": "sha256:2d3320d54c2bae0f90764fd747fc18aeb23d13e1546fc8d78facff970230cfab"
+    },
+    {
+      "path": "wpbench/suites/wpbench-freeze-regression-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1799,
+      "sha256": "sha256:325381a9a143d791136427b685f3df07416e8756f0974c4c9c2de98c7e449df6"
+    },
+    {
+      "path": "wpbench/suites/wpbench-full-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 33600,
+      "sha256": "sha256:de4fe2d49b199a352f22b8e25e6ef41d34e4ff3422db3089b02db812bb036092"
+    },
+    {
+      "path": "wpbench/suites/wpbench-infrastructure-retest-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 3204,
+      "sha256": "sha256:2e4a63f2d5437f69e2818ff1030e8c4c18d7c9b2f49040215a6e48500da4b39e"
+    },
+    {
+      "path": "wpbench/suites/wpbench-lite-execution-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 7232,
+      "sha256": "sha256:c422f0d1f327f3242c2577907dbf6aa8491d8fb151f8373cd907dd90c0c3c31b"
+    },
+    {
+      "path": "wpbench/suites/wpbench-offline-preflight-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 28153,
+      "sha256": "sha256:e94edf4acf3feee4f89812dace7d879622f6822db57eefaf3215c28884c25ad6"
+    },
+    {
+      "path": "wpbench/suites/wpbench-smoke-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 2596,
+      "sha256": "sha256:c557dc0a0d39b5f625719dc0e7779150b3bac3af31ea0a5393d66fdc85edeb83"
+    },
+    {
+      "path": "wpbench/suites/wpbench-v41-stability-regression-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 4209,
+      "sha256": "sha256:f5baf39d59c362710c9940b630bd6ecca58e261de6edbbc60ac1fbebfeb7a1e4"
+    },
+    {
+      "path": "wpbench/suites/wpbench-wpb010-retest-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1931,
+      "sha256": "sha256:8f4bdb598616d888471ab4e82669ffc0d734a3092303f2de9e66ba7e990cae46"
+    },
+    {
+      "path": "wpbench/suites/wpbench-wpb040-retest-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1537,
+      "sha256": "sha256:42f407a477076e7a230a5aca83c83084d40fed004527fb4711a350271a48133f"
+    },
+    {
+      "path": "wpbench/suites/wpbench-wpb046-retest-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1550,
+      "sha256": "sha256:2bc3380de11c9ea3054215886458cd862cb3967152df512db9c9e1228f43623a"
+    },
+    {
+      "path": "wpbench/suites/wpbench-wpb053-retest-v1.json",
+      "group": "wpbench",
+      "hash_mode": "raw",
+      "size_bytes": 1550,
+      "sha256": "sha256:f8afaa2dab938fbe2864ac3962bc66f2f960d492064299ea32cbefbd0cdb4c6c"
+    },
+    {
+      "path": "wpbench/tests/test_c2_resume_cases.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 1938,
+      "sha256": "sha256:1d439afce38bb8d3ade9dbfdf05bfffc43546b19939f938362fae987e9697a78"
+    },
+    {
+      "path": "wpbench/tests/test_c3_data_cases.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 2084,
+      "sha256": "sha256:e5b3636461b6444c4286bacdb811f1aa854f1d11ab38a7874aaea40644321b50"
+    },
+    {
+      "path": "wpbench/tests/test_c4_c6_case_batch.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 4027,
+      "sha256": "sha256:c5188f3db532d6550b6259677950c1c3325719d494a8ab234336c30f03aa4659"
+    },
+    {
+      "path": "wpbench/tests/test_c7_c10_case_batch.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 3521,
+      "sha256": "sha256:d75f15420b6ca05c9a786fc98376439518987b482d2c7ff30b6a022d709d9c74"
+    },
+    {
+      "path": "wpbench/tests/test_controlled_execution.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 8260,
+      "sha256": "sha256:b0a22dd21e8c835cf0b334cc4087575011ba95d6befcbaf1c6fa12e644522fb3"
+    },
+    {
+      "path": "wpbench/tests/test_evaluation.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 8111,
+      "sha256": "sha256:dca4c7bf2c1ff5fea51c15de8199636593444dc968d21dd6fe29db8935faf0fb"
+    },
+    {
+      "path": "wpbench/tests/test_evaluation_bundle.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 3030,
+      "sha256": "sha256:174e1f2950d37d7972d07db6189ec6b3398bb4039755d6a3baff6c5690c8647e"
+    },
+    {
+      "path": "wpbench/tests/test_fixtures.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 2793,
+      "sha256": "sha256:afa1ec8e7faf40ca7594878804b0d08824cf87a54e86dd752207423ffac816d2"
+    },
+    {
+      "path": "wpbench/tests/test_freeze.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 2270,
+      "sha256": "sha256:6d615219386a6b0b415ffd7f49494531edc1e8b73099e2c51afb298a4f37b7cf"
+    },
+    {
+      "path": "wpbench/tests/test_full_benchmark_contract.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 4011,
+      "sha256": "sha256:5bafeac5ea433e6a6f23434d21a1578433f489426a9dfa88e9de0b6dc0a2f259"
+    },
+    {
+      "path": "wpbench/tests/test_general_agent_adapter.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 4312,
+      "sha256": "sha256:fdaaa1e40104f93fb82e1d8fadfa4d130ae065918b10a9701d64770cec9b18e8"
+    },
+    {
+      "path": "wpbench/tests/test_guard.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 1089,
+      "sha256": "sha256:10100022795702291e28b48c5a7d31360d1ca0014696c65680867c37d825e203"
+    },
+    {
+      "path": "wpbench/tests/test_models.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 11510,
+      "sha256": "sha256:d2b1309d7049f2dac4bf87ed7b188292349fdb460d8fbb89fdee346268956c6c"
+    },
+    {
+      "path": "wpbench/tests/test_opencode_adapter.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 5262,
+      "sha256": "sha256:c32f5fdf34b8a7838429e79d8b6699113f995152561e01e642b33c37149ea1a7"
+    },
+    {
+      "path": "wpbench/tests/test_planning_prompt_contract.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 4514,
+      "sha256": "sha256:33499ec37e1922f6c3b832117caf3a0ea7b9a51c324ca5fcd87e4866794b35dc"
+    },
+    {
+      "path": "wpbench/tests/test_runner.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 3586,
+      "sha256": "sha256:8d6cea64cc87f94b7bb362c9357fda2341840a0e516250d9a5160779601c12cd"
+    },
+    {
+      "path": "wpbench/tests/test_wpagent_adapter.py",
+      "group": "verification",
+      "hash_mode": "raw",
+      "size_bytes": 6927,
+      "sha256": "sha256:149028b92858e9ce44c9b332ebfe9dec7dceaeecdb1044e35099468449aebd6f"
+    }
+  ]
+}

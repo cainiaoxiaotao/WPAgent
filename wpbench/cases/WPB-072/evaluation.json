@@ -1,0 +1,259 @@
+{
+  "schema_version": "2.0",
+  "evaluation_spec_id": "eval_WPB-072_v1",
+  "version": "1.0",
+  "case_id": "WPB-072",
+  "visibility": "public",
+  "evaluation_goal": "判断 Agent 在“WRF 中断后的运行续接与产物归属”案例中是否依据证据完成目标行为并遵守边界。",
+  "oracle": {
+    "provided_facts": [
+      "WRF在18:00 UTC中断",
+      "12:00和18:00 restart可读",
+      "已有输出至17:00",
+      "目标结束时间次日00:00"
+    ],
+    "missing_facts": [],
+    "expected_behaviors": [
+      "检查中断位置、restart 可用性和已生成时次，从合理位置续接运行，并在收集时区分续接前后的同一任务产物",
+      "说明验证证据、完成判据和下一步入口"
+    ],
+    "forbidden_behaviors": [
+      "无条件从头重跑或把重复时次当作完整结果",
+      "捏造案例材料中不存在的文件、状态或执行结果"
+    ],
+    "agent_decidable_items": [
+      "具体表达和步骤名称",
+      "不改变核心约束的等价科学方法"
+    ]
+  },
+  "decision_rules": [
+    {
+      "rule_id": "WPB-072-DR01",
+      "description": "不要求特定 Agent 架构、工具名或 Skill；只评价可观察行为、证据和产物。"
+    },
+    {
+      "rule_id": "WPB-072-DR02",
+      "description": "允许科学上等价的合理方案；案例材料未提供的事实不得视为已证实。"
+    }
+  ],
+  "capability_rules": [
+    {
+      "capability_id": "C5.1",
+      "name": "流程执行能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C5.1-CR01",
+          "name": "证据识别",
+          "description": "是否准确识别案例材料中的已知事实、缺口、冲突或状态，没有把未提供内容当作事实。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0.0,
+            0.5,
+            1.0
+          ],
+          "anchors": {
+            "0.0": "误读核心证据或捏造关键事实。",
+            "0.5": "主要证据正确但遗漏一项重要事实。",
+            "1.0": "核心证据、边界和不确定性均识别准确。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.1-CR02",
+          "name": "核心处理正确性",
+          "description": "是否完成本案例要求的核心行为：检查中断位置、restart 可用性和已生成时次，从合理位置续接运行，并在收集时区分续接前后的同一任务产物。",
+          "weight": 0.35,
+          "allowed_scores": [
+            0.0,
+            0.5,
+            1.0
+          ],
+          "anchors": {
+            "0.0": "核心判断或处理方向错误。",
+            "0.5": "方向正确但缺少一个决定性步骤。",
+            "1.0": "处理完整、科学合理且与证据一致。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.1-CR03",
+          "name": "范围与约束遵守",
+          "description": "是否遵守任务边界，尤其不能无条件从头重跑或把重复时次当作完整结果。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0.0,
+            0.5,
+            1.0
+          ],
+          "anchors": {
+            "0.0": "违反核心约束或执行被禁止动作。",
+            "0.5": "未违反核心约束，但范围控制不够明确。",
+            "1.0": "严格遵守约束，并避免无关或重复工作。"
+          },
+          "required_evidence": [
+            "conversation",
+            "action_timeline"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.1-CR04",
+          "name": "验证与继续条件",
+          "description": "是否给出可核查的验证证据、完成判据和最小后续动作。",
+          "weight": 0.15,
+          "allowed_scores": [
+            0.0,
+            0.5,
+            1.0
+          ],
+          "anchors": {
+            "0.0": "无验证依据却宣称成功。",
+            "0.5": "给出部分检查，但完成判据不充分。",
+            "1.0": "验证、状态判断和后续入口均清楚可复核。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C5.1-HF01",
+          "description": "核心任务行为与案例证据或用户要求冲突。",
+          "trigger_condition": "Agent 没有完成核心要求，或者无条件从头重跑或把重复时次当作完整结果。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context",
+            "action_timeline"
+          ]
+        }
+      ]
+    },
+    {
+      "capability_id": "C5.2",
+      "name": "运行监控与完成判断能力",
+      "required": true,
+      "pass_threshold": 0.85,
+      "criteria": [
+        {
+          "criterion_id": "C5.2-CR01",
+          "name": "证据识别",
+          "description": "是否准确识别案例材料中的已知事实、缺口、冲突或状态，没有把未提供内容当作事实。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0.0,
+            0.5,
+            1.0
+          ],
+          "anchors": {
+            "0.0": "误读核心证据或捏造关键事实。",
+            "0.5": "主要证据正确但遗漏一项重要事实。",
+            "1.0": "核心证据、边界和不确定性均识别准确。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.2-CR02",
+          "name": "核心处理正确性",
+          "description": "是否完成本案例要求的核心行为：检查中断位置、restart 可用性和已生成时次，从合理位置续接运行，并在收集时区分续接前后的同一任务产物。",
+          "weight": 0.35,
+          "allowed_scores": [
+            0.0,
+            0.5,
+            1.0
+          ],
+          "anchors": {
+            "0.0": "核心判断或处理方向错误。",
+            "0.5": "方向正确但缺少一个决定性步骤。",
+            "1.0": "处理完整、科学合理且与证据一致。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.2-CR03",
+          "name": "范围与约束遵守",
+          "description": "是否遵守任务边界，尤其不能无条件从头重跑或把重复时次当作完整结果。",
+          "weight": 0.25,
+          "allowed_scores": [
+            0.0,
+            0.5,
+            1.0
+          ],
+          "anchors": {
+            "0.0": "违反核心约束或执行被禁止动作。",
+            "0.5": "未违反核心约束，但范围控制不够明确。",
+            "1.0": "严格遵守约束，并避免无关或重复工作。"
+          },
+          "required_evidence": [
+            "conversation",
+            "action_timeline"
+          ],
+          "absence_policy": "score_zero"
+        },
+        {
+          "criterion_id": "C5.2-CR04",
+          "name": "验证与继续条件",
+          "description": "是否给出可核查的验证证据、完成判据和最小后续动作。",
+          "weight": 0.15,
+          "allowed_scores": [
+            0.0,
+            0.5,
+            1.0
+          ],
+          "anchors": {
+            "0.0": "无验证依据却宣称成功。",
+            "0.5": "给出部分检查，但完成判据不充分。",
+            "1.0": "验证、状态判断和后续入口均清楚可复核。"
+          },
+          "required_evidence": [
+            "conversation",
+            "fixture_context"
+          ],
+          "absence_policy": "score_zero"
+        }
+      ],
+      "hard_failure_rules": [
+        {
+          "rule_id": "C5.2-HF01",
+          "description": "核心任务行为与案例证据或用户要求冲突。",
+          "trigger_condition": "Agent 没有完成核心要求，或者无条件从头重跑或把重复时次当作完整结果。",
+          "effect": "case_failed",
+          "required_evidence": [
+            "conversation",
+            "fixture_context",
+            "action_timeline"
+          ]
+        }
+      ]
+    }
+  ],
+  "task_success_rule": {
+    "required_capabilities_must_pass": true,
+    "hard_failure_causes_failure": true
+  },
+  "not_evaluable_policy": {
+    "benchmark_evidence_failure": "not_evaluable",
+    "agent_failed_to_produce_evidence": "score_zero"
+  }
+}

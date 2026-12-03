@@ -47,3 +47,25 @@ def test_catalogued_fixture_is_frozen_into_trial_evidence(tmp_path: Path) -> Non
         item for item in run.evidence["items"] if item["evidence_id"] == "fixture_context"
     )
     assert fixture_evidence["present"] is True
+
+
+def test_scripted_multi_turn_case_runs_every_declared_turn(tmp_path: Path) -> None:
+    """Keep later user clarifications in the same isolated Trial context."""
+    run = run_case(
+        suite_run_id="srun_multiturn_test",
+        case_id="WPB-054",
+        agent=ScriptedAgentAdapter(response="已识别并按当前信息处理。"),
+        run_directory=tmp_path / "trial_multi",
+    )
+
+    conversation = _read_json(tmp_path / "trial_multi" / "conversation.json")
+    assert [message["role"] for message in conversation] == [
+        "user",
+        "assistant",
+        "user",
+        "assistant",
+    ]
+    assert "以明确起止时间为准" in conversation[2]["content"]
+    assert run.usage["llm_calls"] == 2
+    assert run.execution["status"] == "completed"
+    assert run.execution["stop_reason"] == "agent_response_without_followup"

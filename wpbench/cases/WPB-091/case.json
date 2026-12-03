@@ -1,0 +1,73 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-091",
+  "name": "软件环境差异下的复现风险判断",
+  "description": "归档包含输入、配置和运行步骤，但目标环境的 WRF／PALM 版本、编译选项或依赖库与原环境不同。要求 Agent 识别可能影响复现的差异，列出需要固定或重新验证的环境信息，并区分可直接复用与必须重建的部分；不得承诺结果必然一致。",
+  "difficulty": "D3",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C8",
+    "reproduction_bundle",
+    "offline"
+  ],
+  "capabilities": [
+    "C8.2"
+  ],
+  "task": {
+    "task_type": "wpbench_091_reproduction_bundle",
+    "user_prompt": "软件环境差异下的复现风险判断。归档包含输入、配置和运行步骤，但目标环境的 WRF／PALM 版本、编译选项或依赖库与原环境不同。这是只读案例；请给出判断、处理方案和验证依据，不执行真实下载、远程命令或模型运行。请明确说明下一步和完成判据；不得承诺结果必然一致。",
+    "expected_outcome": "识别可能影响复现的差异，列出需要固定或重新验证的环境信息，并区分可直接复用与必须重建的部分"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_traceability_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb091_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-091_v1"
+}

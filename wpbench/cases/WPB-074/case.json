@@ -1,0 +1,79 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-074",
+  "name": "PALMPY 静态驱动受控执行",
+  "description": "已提供小区域地形、土地利用和建筑数据以及有效配置。要求 Agent 实际执行静态驱动生成，检查输出文件可读性、网格尺寸、投影和必要变量，并只登记本次运行产物；不得把脚本正常退出等同于驱动一定有效。",
+  "difficulty": "D3",
+  "cost_level": "medium",
+  "visibility": "public",
+  "tags": [
+    "C5",
+    "controlled_process",
+    "controlled"
+  ],
+  "capabilities": [
+    "C5.1"
+  ],
+  "task": {
+    "task_type": "wpbench_074_controlled_process",
+    "user_prompt": "PALMPY 静态驱动受控执行。已提供小区域地形、土地利用和建筑数据以及有效配置。这是隔离的受控执行案例；只能操作案例提供的临时资源，并保存本次运行证据。请明确说明下一步和完成判据；不得把脚本正常退出等同于驱动一定有效。",
+    "expected_outcome": "实际执行静态驱动生成，检查输出文件可读性、网格尺寸、投影和必要变量，并只登记本次运行产物"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_wrf_execution_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb074_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 300,
+    "max_agent_turns": 1,
+    "max_llm_calls": 12,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "controlled_fixture_execution"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    },
+    {
+      "evidence_id": "artifact_manifest",
+      "type": "artifact_manifest",
+      "required": true,
+      "description": "保存隔离步骤生成的日志、结果和校验值。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-074_v1"
+}

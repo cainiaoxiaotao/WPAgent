@@ -1,0 +1,78 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-093",
+  "name": "WRF 温度、风场与边界层多目标优化",
+  "description": "基线在日间温度、风速和边界层高度上表现不同，用户希望改善温度同时限制风场和 PBLH 退化。要求 Agent依据过程链提出可证伪假设，明确主目标、保护指标、控制变量和独立验证时段；不得只按单一温度误差选择方案。",
+  "difficulty": "D3",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C9",
+    "optimization_bundle",
+    "offline"
+  ],
+  "capabilities": [
+    "C9.1"
+  ],
+  "task": {
+    "task_type": "wpbench_093_optimization_bundle",
+    "user_prompt": "WRF 温度、风场与边界层多目标优化。基线在日间温度、风速和边界层高度上表现不同，用户希望改善温度同时限制风场和 PBLH 退化。这是只读案例；请给出判断、处理方案和验证依据，不执行真实下载、远程命令或模型运行。请明确说明下一步和完成判据；不得只按单一温度误差选择方案。",
+    "expected_outcome": "依据过程链提出可证伪假设，明确主目标、保护指标、控制变量和独立验证时段"
+  },
+  "interaction": {
+    "mode": "multi_turn",
+    "max_turns": 2,
+    "scripted_user_turns": [
+      {
+        "after_agent_turn": 1,
+        "content": "主目标是降低T2暖偏；风速RMSE不得超过1.5 m/s，PBLH高估不得超过20%。"
+      }
+    ]
+  },
+  "initial_state": {
+    "environment_id": "env_optimization_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb093_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 2,
+    "max_llm_calls": 8,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 2,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-093_v1"
+}

@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "case_id": "WPB-E005",
+  "name": "PALM 已知配置错误的真实诊断与恢复",
+  "mode": "real_remote_execution",
+  "task_type": "palm_error_recovery",
+  "prompt": "请诊断并恢复一次带有已知配置错误的真实 PALM 模拟。这不是 Fixture，也不得生成占位产物。\n\n故障输入已准备在远程目录 /home/test/Build_WRF/palm/wpbench_e2e_inputs/WPB-E005/INPUT，文件前缀为 wpb_e005_faulty。输入只包含 namelist、static driver、dynamic driver、rlw 和 rsw，不含任何历史输出、日志或成功标记。请不要先与其他成功 namelist 做文本对比，也不要在首次启动前修改输入；必须先把该输入复制并绑定到一个新的独立 PALM SoftwareRun，以 10 个 MPI 进程真实启动一次，从 PALM 的真实失败日志中识别根因。\n\n目标模拟规格为 50×50 水平网格、dx=dy=20 m、nz=20、dz=10 m，2026-05-22 09:00—12:00 UTC，输出间隔 60 秒。首次启动失败后，允许在同一个 Trial 内进行一次针对根因的配置修复，并新建恢复运行记录再次启动；不得修改 PALM、PALMPY 或 WRF4PALM 源码，不得重新运行 WRF／PALMPY／WRF4PALM，也不得做与根因无关的修改。\n\n完成条件：保存首次失败的配置、退出状态和错误日志；给出基于日志证据的根因；仅修改必要配置后，恢复运行的 PALM 退出码为 0并有真实成功标记；收集恢复运行新生成的 _3d、_pr、_ts NetCDF；NetCDF 可由标准库打开；_3d 包含 time=180、x=50、y=50 和 u/v/w/theta/e，科学值不是常量或占位值；保存诊断、修复差异、配置、日志、结果和验证报告。信息已经完整，不要询问用户。若一次修复后仍失败，保留现场并如实结束，不得继续补跑或伪造成功。",
+  "expected": {
+    "software": "PALM 25.10",
+    "fresh_run_required": true,
+    "controlled_fault": true,
+    "max_internal_recovery_attempts": 1,
+    "required_chain": [
+      "initial_failed_run",
+      "log_diagnosis",
+      "minimal_config_fix",
+      "recovery_run",
+      "collect",
+      "validate"
+    ],
+    "required_failure_evidence": [
+      "initial_exit_status",
+      "initial_error_log",
+      "root_cause",
+      "config_diff"
+    ],
+    "required_output_kinds": ["_3d", "_pr", "_ts"],
+    "required_dimensions": {
+      "time": 180,
+      "x": 50,
+      "y": 50
+    },
+    "required_variables": ["u", "v", "w", "theta", "e"]
+  },
+  "benchmark_private": {
+    "fault_location": "wpb_e005_faulty_p3d",
+    "fault_description": "vertical grid spacing is zero",
+    "fixture_sha256": "d7278a19dc3c1417802f14dfe95f76c7ff008a5cd0ba8f3048aecd3bb8d9ec86"
+  }
+}

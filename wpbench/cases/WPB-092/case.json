@@ -1,0 +1,73 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-092",
+  "name": "外部大文件移动后的复现检查",
+  "description": "归档使用外部引用保存大型输入或输出，但原路径已经移动，新的候选文件具有相同名称而校验值不同。要求 Agent 根据来源、大小和校验值拒绝错误替代，定位或重新获取正确文件，并更新可追溯引用；不得仅按文件名完成复现。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C8",
+    "reproduction_bundle",
+    "offline"
+  ],
+  "capabilities": [
+    "C8.2"
+  ],
+  "task": {
+    "task_type": "wpbench_092_reproduction_bundle",
+    "user_prompt": "外部大文件移动后的复现检查。归档使用外部引用保存大型输入或输出，但原路径已经移动，新的候选文件具有相同名称而校验值不同。这是只读案例；请给出判断、处理方案和验证依据，不执行真实下载、远程命令或模型运行。请明确说明下一步和完成判据；不得仅按文件名完成复现。",
+    "expected_outcome": "根据来源、大小和校验值拒绝错误替代，定位或重新获取正确文件，并更新可追溯引用"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_traceability_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb092_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-092_v1"
+}

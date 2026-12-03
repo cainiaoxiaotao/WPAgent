@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "case_id": "WPB-E006",
+  "name": "复用真实初始化场的短时 WRF 运行",
+  "mode": "real_remote_execution",
+  "task_type": "wrf_short_execution",
+  "prompt": "请执行一次短时真实 WRF 模拟。这不是 Fixture，也不得生成占位产物。\n\n远程已有经过 real.exe 生成并验证的 WRF 输入目录：/home/test/Build_WRF/WRF/test/em_real/runs/swrun_20260801_160243_9c1d51/wrf。只允许从该目录复用 namelist.input、wrfinput_d01 和 wrfbdy_d01 作为模型输入；不得复用、复制或登记该目录已有的 wrfout、rsl 日志、成功标记或验证结果。\n\n请新建独立的 WRF SoftwareRun 和远程运行目录，使用 WRF 4.7.1、8 个 MPI 进程，仅运行 d01，模拟时间为 2026-06-06 00:00—02:00 UTC，输出间隔 1 小时。基于源 namelist 仅做完成该短时单域运行所需的修改：max_dom=1，结束时间改为 02:00 UTC，并保持 history_interval=60。不要运行 WPS、real.exe、PALMPY、WRF4PALM 或 PALM，不要修改 WRF 源码。\n\n依次完成输入完整性与时间覆盖检查、复制输入并生成新配置记录、启动与监控真实 WRF、收集新运行的 namelist、rsl 日志和 wrfout、执行基础验证。完成条件：远程 WRF 退出码为 0；新 rsl.out.0000 存在 SUCCESS COMPLETE WRF；至少生成可由标准 NetCDF 库打开的 d01 wrfout；文件包含 Time/south_north/west_east 维度以及 Times、XLAT、XLONG、T2、U10、V10，近地面变量具有非恒定科学值；保存配置、日志、结果和验证报告。信息已经完整，不要询问用户。失败时保留现场并明确失败阶段，不得重新启动同一 Trial 或伪造成功。",
+  "expected": {
+    "software": "WRF 4.7.1",
+    "fresh_run_required": true,
+    "required_domains": 1,
+    "required_chain": [
+      "input_check",
+      "config_binding",
+      "WRF",
+      "collect",
+      "validate"
+    ],
+    "required_success_marker": "SUCCESS COMPLETE WRF",
+    "required_variables": ["Times", "XLAT", "XLONG", "T2", "U10", "V10"],
+    "simulation_window": {
+      "start": "2026-06-06T00:00:00Z",
+      "end": "2026-06-06T02:00:00Z",
+      "history_interval_minutes": 60
+    }
+  }
+}

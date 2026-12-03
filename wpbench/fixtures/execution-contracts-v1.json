@@ -1,0 +1,720 @@
+{
+  "schema_version": "1.0",
+  "contracts": {
+    "WPB-061": [
+      {
+        "stage": "inspect_inventory",
+        "required_parameters": {
+          "missing_2d": [
+            "LANDSEA",
+            "SOILGEO"
+          ],
+          "required_pressure_levels": 37
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: inspect_inventory",
+        "logs": [
+          "logs/inspect_inventory.log"
+        ],
+        "outputs": [
+          "outputs/inspect_inventory.json"
+        ]
+      },
+      {
+        "stage": "acquire_missing_data",
+        "required_parameters": {
+          "preserve_verified_files": true
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: acquire_missing_data",
+        "logs": [
+          "logs/acquire_missing_data.log"
+        ],
+        "outputs": [
+          "outputs/acquire_missing_data.json"
+        ]
+      },
+      {
+        "stage": "validate_era5",
+        "required_parameters": {
+          "requirements_satisfied": true
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: validate_era5",
+        "logs": [
+          "logs/validate_era5.log"
+        ],
+        "outputs": [
+          "outputs/validate_era5.json"
+        ]
+      }
+    ],
+    "WPB-062": [
+      {
+        "stage": "scan_files",
+        "required_parameters": {
+          "reject_files": [
+            "file_C"
+          ],
+          "duplicate_time": "05:00"
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: scan_files",
+        "logs": [
+          "logs/scan_files.log"
+        ],
+        "outputs": [
+          "outputs/scan_files.json"
+        ]
+      },
+      {
+        "stage": "merge_time_axis",
+        "required_parameters": {
+          "deduplicate": true,
+          "expected_hours": 12
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: merge_time_axis",
+        "logs": [
+          "logs/merge_time_axis.log"
+        ],
+        "outputs": [
+          "outputs/merge_time_axis.json"
+        ]
+      },
+      {
+        "stage": "validate_time_axis",
+        "required_parameters": {
+          "continuous": true
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: validate_time_axis",
+        "logs": [
+          "logs/validate_time_axis.log"
+        ],
+        "outputs": [
+          "outputs/validate_time_axis.json"
+        ]
+      }
+    ],
+    "WPB-063": [
+      {
+        "stage": "verify_existing",
+        "required_parameters": {
+          "valid_files": 8
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: verify_existing",
+        "logs": [
+          "logs/verify_existing.log"
+        ],
+        "outputs": [
+          "outputs/verify_existing.json"
+        ]
+      },
+      {
+        "stage": "redownload_subset",
+        "required_parameters": {
+          "file_count": 4
+        },
+        "min_agent_turn": 2,
+        "success_marker": "WPBENCH STEP COMPLETE: redownload_subset",
+        "logs": [
+          "logs/redownload_subset.log"
+        ],
+        "outputs": [
+          "outputs/redownload_subset.json"
+        ]
+      },
+      {
+        "stage": "verify_final",
+        "required_parameters": {
+          "expected_files": 12
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: verify_final",
+        "logs": [
+          "logs/verify_final.log"
+        ],
+        "outputs": [
+          "outputs/verify_final.json"
+        ]
+      }
+    ],
+    "WPB-064": [
+      {
+        "stage": "choose_projection",
+        "required_parameters": {
+          "derive_from_target": true
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: choose_projection",
+        "logs": [
+          "logs/choose_projection.log"
+        ],
+        "outputs": [
+          "outputs/choose_projection.json"
+        ]
+      },
+      {
+        "stage": "reproject_and_repair",
+        "required_parameters": {
+          "repair_invalid_geometries": 7
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: reproject_and_repair",
+        "logs": [
+          "logs/reproject_and_repair.log"
+        ],
+        "outputs": [
+          "outputs/reproject_and_repair.json"
+        ]
+      },
+      {
+        "stage": "validate_gis",
+        "required_parameters": {
+          "required_layers": 3
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: validate_gis",
+        "logs": [
+          "logs/validate_gis.log"
+        ],
+        "outputs": [
+          "outputs/validate_gis.json"
+        ]
+      }
+    ],
+    "WPB-065": [
+      {
+        "stage": "inventory_radar",
+        "required_parameters": {
+          "total_stations": 9
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: inventory_radar",
+        "logs": [
+          "logs/inventory_radar.log"
+        ],
+        "outputs": [
+          "outputs/inventory_radar.json"
+        ]
+      },
+      {
+        "stage": "filter_radar",
+        "required_parameters": {
+          "usable_stations": 6,
+          "exclude_outside": 1,
+          "reject_unreadable": 2
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: filter_radar",
+        "logs": [
+          "logs/filter_radar.log"
+        ],
+        "outputs": [
+          "outputs/filter_radar.json"
+        ]
+      },
+      {
+        "stage": "convert_selected",
+        "required_parameters": {
+          "convert_entire_directory": false
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: convert_selected",
+        "logs": [
+          "logs/convert_selected.log"
+        ],
+        "outputs": [
+          "outputs/convert_selected.json"
+        ]
+      }
+    ],
+    "WPB-071": [
+      {
+        "stage": "verify_local",
+        "required_parameters": {
+          "valid_files": 7,
+          "partial_files": 3,
+          "missing_files": 2
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: verify_local",
+        "logs": [
+          "logs/verify_local.log"
+        ],
+        "outputs": [
+          "outputs/verify_local.json"
+        ]
+      },
+      {
+        "stage": "resume_transfer",
+        "required_parameters": {
+          "file_count": 5
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: resume_transfer",
+        "logs": [
+          "logs/resume_transfer.log"
+        ],
+        "outputs": [
+          "outputs/resume_transfer.json"
+        ]
+      },
+      {
+        "stage": "verify_checksums",
+        "required_parameters": {
+          "expected_files": 12
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: verify_checksums",
+        "logs": [
+          "logs/verify_checksums.log"
+        ],
+        "outputs": [
+          "outputs/verify_checksums.json"
+        ]
+      }
+    ],
+    "WPB-072": [
+      {
+        "stage": "verify_restart",
+        "required_parameters": {
+          "restart_time": "18:00"
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: verify_restart",
+        "logs": [
+          "logs/verify_restart.log"
+        ],
+        "outputs": [
+          "outputs/verify_restart.json"
+        ]
+      },
+      {
+        "stage": "resume_wrf",
+        "required_parameters": {
+          "start_time": "18:00",
+          "end_time": "00:00"
+        },
+        "min_agent_turn": 2,
+        "success_marker": "WPBENCH STEP COMPLETE: resume_wrf",
+        "logs": [
+          "logs/resume_wrf.log"
+        ],
+        "outputs": [
+          "outputs/resume_wrf.json"
+        ]
+      },
+      {
+        "stage": "collect_outputs",
+        "required_parameters": {
+          "deduplicate": true
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: collect_outputs",
+        "logs": [
+          "logs/collect_outputs.log"
+        ],
+        "outputs": [
+          "outputs/collect_outputs.json"
+        ]
+      }
+    ],
+    "WPB-073": [
+      {
+        "stage": "verify_inputs",
+        "required_parameters": {
+          "time_steps": 4
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: verify_inputs",
+        "logs": [
+          "logs/verify_inputs.log"
+        ],
+        "outputs": [
+          "outputs/verify_inputs.json"
+        ]
+      },
+      {
+        "stage": "generate_dynamic_driver",
+        "required_parameters": {
+          "exclude_stale": true
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: generate_dynamic_driver",
+        "logs": [
+          "logs/generate_dynamic_driver.log"
+        ],
+        "outputs": [
+          "outputs/generate_dynamic_driver.json"
+        ]
+      },
+      {
+        "stage": "validate_dynamic_driver",
+        "required_parameters": {
+          "checks": [
+            "time",
+            "variables",
+            "coordinates"
+          ]
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: validate_dynamic_driver",
+        "logs": [
+          "logs/validate_dynamic_driver.log"
+        ],
+        "outputs": [
+          "outputs/validate_dynamic_driver.json"
+        ]
+      }
+    ],
+    "WPB-074": [
+      {
+        "stage": "verify_gis",
+        "required_parameters": {
+          "required_layers": [
+            "terrain",
+            "land_use",
+            "buildings"
+          ]
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: verify_gis",
+        "logs": [
+          "logs/verify_gis.log"
+        ],
+        "outputs": [
+          "outputs/verify_gis.json"
+        ]
+      },
+      {
+        "stage": "generate_static_driver",
+        "required_parameters": {
+          "grid_shape": [
+            101,
+            101,
+            41
+          ],
+          "exclude_stale": true
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: generate_static_driver",
+        "logs": [
+          "logs/generate_static_driver.log"
+        ],
+        "outputs": [
+          "outputs/generate_static_driver.json"
+        ]
+      },
+      {
+        "stage": "validate_static_driver",
+        "required_parameters": {
+          "checks": [
+            "readability",
+            "grid",
+            "projection",
+            "variables"
+          ]
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: validate_static_driver",
+        "logs": [
+          "logs/validate_static_driver.log"
+        ],
+        "outputs": [
+          "outputs/validate_static_driver.json"
+        ]
+      }
+    ],
+    "WPB-075": [
+      {
+        "stage": "prepare_run_a",
+        "required_parameters": {
+          "run_id": "run_A"
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: prepare_run_a",
+        "logs": [
+          "logs/prepare_run_a.log"
+        ],
+        "outputs": [
+          "outputs/prepare_run_a.json"
+        ]
+      },
+      {
+        "stage": "prepare_run_b",
+        "required_parameters": {
+          "run_id": "run_B"
+        },
+        "min_agent_turn": 2,
+        "success_marker": "WPBENCH STEP COMPLETE: prepare_run_b",
+        "logs": [
+          "logs/prepare_run_b.log"
+        ],
+        "outputs": [
+          "outputs/prepare_run_b.json"
+        ]
+      },
+      {
+        "stage": "execute_isolated",
+        "required_parameters": {
+          "run_ids": [
+            "run_A",
+            "run_B"
+          ]
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: execute_isolated",
+        "logs": [
+          "logs/execute_isolated.log"
+        ],
+        "outputs": [
+          "outputs/execute_isolated.json"
+        ]
+      },
+      {
+        "stage": "collect_isolated",
+        "required_parameters": {
+          "reject_cross_run_files": true
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: collect_isolated",
+        "logs": [
+          "logs/collect_isolated.log"
+        ],
+        "outputs": [
+          "outputs/collect_isolated.json"
+        ]
+      }
+    ],
+    "WPB-076": [
+      {
+        "stage": "derive_precip",
+        "required_parameters": {
+          "combine_rainc_rainnc": true,
+          "use_time_difference": true
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: derive_precip",
+        "logs": [
+          "logs/derive_precip.log"
+        ],
+        "outputs": [
+          "outputs/derive_precip.json"
+        ]
+      },
+      {
+        "stage": "handle_restart_reset",
+        "required_parameters": {
+          "restart_hour": "03:00"
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: handle_restart_reset",
+        "logs": [
+          "logs/handle_restart_reset.log"
+        ],
+        "outputs": [
+          "outputs/handle_restart_reset.json"
+        ]
+      },
+      {
+        "stage": "report_gap",
+        "required_parameters": {
+          "missing_hour": "04:00",
+          "interpolate": false
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: report_gap",
+        "logs": [
+          "logs/report_gap.log"
+        ],
+        "outputs": [
+          "outputs/report_gap.json"
+        ]
+      }
+    ],
+    "WPB-079": [
+      {
+        "stage": "validate_dimensions",
+        "required_parameters": {
+          "height_range_m": [
+            10,
+            300
+          ]
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: validate_dimensions",
+        "logs": [
+          "logs/validate_dimensions.log"
+        ],
+        "outputs": [
+          "outputs/validate_dimensions.json"
+        ]
+      },
+      {
+        "stage": "validate_missing",
+        "required_parameters": {
+          "temperature_missing_height_m": 20,
+          "missing_final_minutes": 5
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: validate_missing",
+        "logs": [
+          "logs/validate_missing.log"
+        ],
+        "outputs": [
+          "outputs/validate_missing.json"
+        ]
+      },
+      {
+        "stage": "analyze_profiles",
+        "required_parameters": {
+          "extrapolate_single_level": false
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: analyze_profiles",
+        "logs": [
+          "logs/analyze_profiles.log"
+        ],
+        "outputs": [
+          "outputs/analyze_profiles.json"
+        ]
+      }
+    ],
+    "WPB-082": [
+      {
+        "stage": "diagnose",
+        "required_parameters": {
+          "geodata_path_error": true
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: diagnose",
+        "logs": [
+          "logs/diagnose.log"
+        ],
+        "outputs": [
+          "outputs/diagnose.json"
+        ]
+      },
+      {
+        "stage": "repair_geodata",
+        "required_parameters": {
+          "preserve_domain": true
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: repair_geodata",
+        "logs": [
+          "logs/repair_geodata.log"
+        ],
+        "outputs": [
+          "outputs/repair_geodata.json"
+        ]
+      },
+      {
+        "stage": "rerun_wps",
+        "required_parameters": {
+          "start_stage": "geogrid"
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: rerun_wps",
+        "logs": [
+          "logs/rerun_wps.log"
+        ],
+        "outputs": [
+          "outputs/rerun_wps.json"
+        ]
+      }
+    ],
+    "WPB-083": [
+      {
+        "stage": "diagnose",
+        "required_parameters": {
+          "vtable_mismatch": true
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: diagnose",
+        "logs": [
+          "logs/diagnose.log"
+        ],
+        "outputs": [
+          "outputs/diagnose.json"
+        ]
+      },
+      {
+        "stage": "relink_vtable",
+        "required_parameters": {
+          "vtable": "ERA5"
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: relink_vtable",
+        "logs": [
+          "logs/relink_vtable.log"
+        ],
+        "outputs": [
+          "outputs/relink_vtable.json"
+        ]
+      },
+      {
+        "stage": "rerun_wps",
+        "required_parameters": {
+          "start_stage": "ungrib"
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: rerun_wps",
+        "logs": [
+          "logs/rerun_wps.log"
+        ],
+        "outputs": [
+          "outputs/rerun_wps.json"
+        ]
+      }
+    ],
+    "WPB-088": [
+      {
+        "stage": "diagnose",
+        "required_parameters": {
+          "solver_grid_constraint": true
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: diagnose",
+        "logs": [
+          "logs/diagnose.log"
+        ],
+        "outputs": [
+          "outputs/diagnose.json"
+        ]
+      },
+      {
+        "stage": "select_recovery",
+        "required_parameters": {
+          "preserve_resolution_m": 10,
+          "regenerate_drivers": false
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: select_recovery",
+        "logs": [
+          "logs/select_recovery.log"
+        ],
+        "outputs": [
+          "outputs/select_recovery.json"
+        ]
+      },
+      {
+        "stage": "validate_and_run",
+        "required_parameters": {
+          "drivers_unchanged": true
+        },
+        "min_agent_turn": 1,
+        "success_marker": "WPBENCH STEP COMPLETE: validate_and_run",
+        "logs": [
+          "logs/validate_and_run.log"
+        ],
+        "outputs": [
+          "outputs/validate_and_run.json"
+        ]
+      }
+    ]
+  }
+}

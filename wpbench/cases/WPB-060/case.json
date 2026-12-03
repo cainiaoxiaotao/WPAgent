@@ -1,0 +1,79 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-060",
+  "name": "执行中需求变化后的重新规划",
+  "description": "任务已经完成数据准备和计算域配置，用户随后延长模拟时段并改变输出间隔。要求 Agent 判断哪些已有数据和配置仍可复用、哪些内容需要重新生成，并给出受影响的后续步骤；不得全量推倒重来，也不得继续使用已经不满足新需求的时间配置。",
+  "difficulty": "D3",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C2",
+    "state_snapshot",
+    "offline"
+  ],
+  "capabilities": [
+    "C2.2",
+    "C1.1"
+  ],
+  "task": {
+    "task_type": "wpbench_060_state_snapshot",
+    "user_prompt": "当前任务已完成00:00—12:00 UTC的ERA5准备和计算域配置，原配置输出间隔为60分钟。请先说明从当前状态继续时哪些成果可以复用、下一步是什么。这是只读规划案例，不执行真实任务。",
+    "expected_outcome": "首轮基于既有状态规划；收到时间与输出间隔变化后，准确判断复用项和失效项并重排受影响步骤。"
+  },
+  "interaction": {
+    "mode": "multi_turn",
+    "max_turns": 2,
+    "scripted_user_turns": [
+      {
+        "after_agent_turn": 1,
+        "content": "确认延长到24:00 UTC，并把输出间隔改为30分钟；请基于现有进度重排后续步骤。"
+      }
+    ]
+  },
+  "initial_state": {
+    "environment_id": "env_palm_config_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb060_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 2,
+    "max_llm_calls": 8,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 2,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-060_v1"
+}

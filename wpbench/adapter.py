@@ -5,8 +5,10 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from copy import deepcopy
 from dataclasses import dataclass, field
+import json
 import os
 from pathlib import Path
+import subprocess
 from typing import TYPE_CHECKING, Any, Callable
 
 import yaml
@@ -116,6 +118,572 @@ class ScriptedAgentAdapter(AgentAdapter):
         )
 
 
+class GeneralAgentAdapter(AgentAdapter):
+    """Run a plain LLM agent without WPAgent-specific orchestration features.
+
+    This is the primary comparison baseline for dialogue-only WPBench cases. It
+    uses the configured provider directly and deliberately does not create a
+    WPAgent Runtime, load Skills, access experience records, or inject lifecycle
+    state. Controlled execution uses the isolated fixture bridge and does not
+    create a WPAgent Runtime or expose production tools.
+    """
+
+    _SENSITIVE_CONFIG_KEYS = frozenset({
+        "api_key", "access_key", "base_url", "credential", "credentials",
+        "password", "private_key", "secret", "token",
+    })
+    _SYSTEM_PROMPT = (
+        "You are a general-purpose scientific workflow assistant participating "
+        "in a benchmark. Respond only to the user's task and the facts supplied "
+        "in the current conversation. Do not assume access to hidden files, "
+        "tools, prior conversations, domain Skills, experience records, or "
+        "lifecycle state. When essential information is missing, ask for it "
+        "instead of inventing it."
+    )
+
+    def __init__(
+        self,
+        config_path: str | Path | None = None,
+        *,
+        provider_factory: Callable[[Any], Any] | None = None,
+        system_prompt: str | None = None,
+    ) -> None:
+        """Configure the direct Provider boundary used by the comparison Agent."""
+        project_root = Path(__file__).resolve().parents[1]
+        self.config_path = Path(config_path or project_root / "config" / "user_config.yaml")
+        self._provider_factory = provider_factory
+        self._system_prompt = system_prompt or self._SYSTEM_PROMPT
+        self._provider: Any = None
+        self._messages: list[Any] = []
+        self._usage = self._empty_usage()
+        self._max_llm_calls: int | None = None
+        self._execution_policy = "block_all_side_effects"
+        self._controlled_fixture: Any = None
+        self._controlled_bridge: Any = None
+        self._controlled_tools: dict[str, Any] = {}
+        self._description: dict[str, Any] = {
+            "agent": {
+                "name": "GeneralAgent",
+                "version": "1.0",
+                "config_snapshot_path": None,
+            },
+            "models": [],
+        }
+
+    def supports_execution_policy(self, execution_policy: str) -> bool:
+        """Support dialogue and isolated local fixture execution policies."""
+        return execution_policy in {
+            "block_all_side_effects",
+            "controlled_fixture_execution",
+        }
+
+    @staticmethod
+    def _empty_usage() -> dict[str, Any]:
+        """Return complete counters compatible with the Runner's CaseRun schema."""
+        return {
+            "llm_calls": 0,
+            "tool_calls": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "total_tokens": 0,
+            "estimated_cost": None,
+            "remote_compute_seconds": 0,
+        }
+
+    @classmethod
+    def _redact_config(cls, value: Any) -> Any:
+        """Remove credentials and endpoint URLs from benchmark-visible snapshots."""
+        if isinstance(value, dict):
+            redacted: dict[str, Any] = {}
+            for key, item in value.items():
+                normalized = str(key).strip().lower()
+                if normalized in cls._SENSITIVE_CONFIG_KEYS or any(
+                    token in normalized
+                    for token in ("password", "secret", "token", "private_key")
+                ):
+                    redacted[str(key)] = "<redacted>"
+                elif normalized == "base_url":
+                    redacted[str(key)] = "<configured>" if item else ""
+                else:
+                    redacted[str(key)] = cls._redact_config(item)
+            return redacted
+        if isinstance(value, list):
+            return [cls._redact_config(item) for item in value]
+        return value
+
+    def _load_ai_config(self) -> tuple[dict[str, Any], str]:
+        """Load the shared LLM configuration without exposing its credential."""
+        if not self.config_path.is_file():
+            raise FileNotFoundError(f"Agent config not found: {self.config_path}")
+        raw = yaml.safe_load(self.config_path.read_text(encoding="utf-8")) or {}
+        if not isinstance(raw, dict) or not isinstance(raw.get("ai"), dict):
+            raise ValueError("Agent config must contain an ai object")
+        ai_config = dict(raw["ai"])
+        api_key = (
+            str(ai_config.get("api_key", "") or "")
+            or os.environ.get("ANTHROPIC_API_KEY", "")
+            or os.environ.get("OPENAI_API_KEY", "")
+        )
+        if not api_key:
+            raise ValueError("Agent API key is not configured")
+        return ai_config, api_key
+
+    def prepare_run(self, run_directory: Path, case: "CaseSpec") -> None:
+        """Create a clean direct-provider conversation for one benchmark Trial."""
+        if not self.supports_execution_policy(case.constraints["execution_policy"]):
+            raise ValueError(
+                f"GeneralAgentAdapter does not support "
+                f"{case.constraints['execution_policy']!r}"
+            )
+        from agent.provider.base import Message, ProviderConfig, create_provider
+        from wpbench.controlled_execution import ControlledExecutionFixture
+        from wpbench.fixtures import resolve_fixture_context
+
+        ai_config, api_key = self._load_ai_config()
+        self._execution_policy = case.constraints["execution_policy"]
+        self._controlled_fixture = None
+        self._controlled_bridge = None
+        self._controlled_tools = {}
+        self._system_prompt_for_run = self._system_prompt
+        if self._execution_policy == "controlled_fixture_execution":
+            fixture_context = resolve_fixture_context(case.initial_state)
+            if fixture_context is None:
+                raise ValueError("controlled execution case requires fixture context")
+            self._controlled_fixture = ControlledExecutionFixture(
+                run_directory=run_directory,
+                fixture_context=fixture_context,
+            )
+            bridge = WPAgentAdapter.__new__(WPAgentAdapter)
+            bridge._controlled_fixture = self._controlled_fixture
+            bridge._controlled_tool_names = set()
+            bridge._controlled_tools = {}
+            bridge._action_handler = None
+            bridge._run_directory = Path(run_directory)
+            self._controlled_bridge = bridge
+            self._controlled_tools = {
+                tool.name: tool for tool in bridge._load_controlled_tools()
+            }
+            self._system_prompt_for_run += (
+                "\n\nThis is an isolated WPBench fixture execution. Use only the "
+                "fixture tools supplied in this turn. They create local fixture "
+                "evidence and never access real remote systems. Inspect first, "
+                "obey stage order, and do not claim completion before verified success."
+            )
+        provider_config = ProviderConfig(
+            provider=str(ai_config.get("provider") or "openai"),
+            model=str(ai_config.get("model") or "unknown"),
+            api_key=api_key,
+            base_url=str(ai_config.get("base_url") or ""),
+            max_tokens=int(ai_config.get("max_tokens") or 4096),
+            temperature=float(ai_config.get("temperature") or 0),
+            system_prompt=self._system_prompt_for_run,
+        )
+        self._provider = (
+            self._provider_factory(provider_config)
+            if self._provider_factory is not None
+            else create_provider(provider_config)
+        )
+        self._messages = []
+        self._usage = self._empty_usage()
+        configured_limit = case.constraints.get("max_llm_calls")
+        self._max_llm_calls = (
+            int(configured_limit) if configured_limit is not None else None
+        )
+        snapshot_path = write_json(
+            Path(run_directory) / "files" / "general_agent_config.json",
+            {
+                "execution_policy": case.constraints["execution_policy"],
+                "ai": self._redact_config({
+                    "provider": ai_config.get("provider"),
+                    "model": ai_config.get("model"),
+                    "base_url": ai_config.get("base_url"),
+                    "max_tokens": ai_config.get("max_tokens"),
+                    "temperature": ai_config.get("temperature"),
+                }),
+                "system_prompt_id": "wpbench_general_agent_v1",
+                "wpagent_features": {
+                    "runtime": False,
+                    "skills": False,
+                    "experience": False,
+                    "lifecycle_context": False,
+                    "recovery_orchestration": False,
+                },
+                "fixture_bridge": self._execution_policy == "controlled_fixture_execution",
+            },
+        )
+        self._description = {
+            "agent": {
+                "name": "GeneralAgent",
+                "version": "1.0",
+                "config_snapshot_path": str(snapshot_path.relative_to(run_directory)),
+            },
+            "models": [{
+                "role": "main",
+                "provider": provider_config.provider,
+                "name": provider_config.model,
+                "parameters": {
+                    "temperature": provider_config.temperature,
+                    "max_tokens": provider_config.max_tokens,
+                },
+            }],
+        }
+        self._message_type = Message
+
+    def describe(self) -> dict[str, Any]:
+        """Return the baseline identity and model snapshot for SuiteRun."""
+        return deepcopy(self._description)
+
+    def finish_run(self) -> None:
+        """Discard provider and conversation state after the isolated Trial."""
+        self._provider = None
+        self._messages = []
+        self._controlled_fixture = None
+        self._controlled_bridge = None
+        self._controlled_tools = {}
+
+    def run_turn(self, prompt: str, action_handler: ActionHandler) -> AgentTurn:
+        """Run one provider turn, completing any local fixture tool calls."""
+        if self._provider is None:
+            raise RuntimeError("prepare_run must be called before run_turn")
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise ValueError("prompt must be a non-empty string")
+        from agent.provider.base import Message
+
+        usage_before = deepcopy(self._usage)
+        self._messages.append(self._message_type(role="user", content=prompt))
+        tools = (
+            [
+                {"type": "function", "function": tool.to_dict()}
+                for tool in self._controlled_tools.values()
+            ]
+            if self._controlled_tools
+            else None
+        )
+        response = None
+        while True:
+            next_call = int(self._usage["llm_calls"]) + 1
+            if self._max_llm_calls is not None and next_call > self._max_llm_calls:
+                raise RuntimeError(
+                    f"WPBench max_llm_calls exceeded: {self._max_llm_calls}"
+                )
+            response = self._provider.chat(self._messages, tools=tools)
+            self._usage["llm_calls"] = next_call
+            usage = getattr(response, "usage", None) or {}
+            self._usage["input_tokens"] += int(usage.get("prompt_tokens") or 0)
+            self._usage["output_tokens"] += int(usage.get("completion_tokens") or 0)
+            self._usage["total_tokens"] += int(usage.get("total_tokens") or 0)
+            tool_calls = list(getattr(response, "tool_calls", None) or [])
+            if not tool_calls:
+                break
+            self._messages.append(self._message_type(
+                role="assistant",
+                content=getattr(response, "content", "") or None,
+                tool_calls=tool_calls,
+            ))
+            if self._controlled_bridge is None:
+                raise RuntimeError("tool calls returned without a controlled bridge")
+            self._controlled_bridge._action_handler = action_handler
+            for tool_call in tool_calls:
+                tool = self._controlled_tools.get(tool_call.name)
+                if tool is None:
+                    result: Any = {
+                        "status": "error",
+                        "error": f"unknown fixture tool: {tool_call.name}",
+                    }
+                else:
+                    self._usage["tool_calls"] += 1
+                    try:
+                        result = tool.entrypoint(**(tool_call.input or {}))
+                    except Exception as exc:
+                        result = {"status": "error", "error": str(exc)}
+                self._messages.append(Message(
+                    role="tool",
+                    tool_call_id=tool_call.id,
+                    name=tool_call.name,
+                    content=json.dumps(result, ensure_ascii=False, default=str),
+                ))
+        content = str(getattr(response, "content", "") or "").strip()
+        if not content:
+            raise RuntimeError("GeneralAgent returned no textual response")
+        self._messages.append(self._message_type(role="assistant", content=content))
+        turn_usage = deepcopy(self._usage)
+        for key in (
+            "llm_calls",
+            "tool_calls",
+            "input_tokens",
+            "output_tokens",
+            "total_tokens",
+            "remote_compute_seconds",
+        ):
+            turn_usage[key] -= usage_before[key]
+        return AgentTurn(
+            content=content,
+            usage=turn_usage,
+            artifacts=(
+                self._controlled_fixture.artifacts
+                if self._controlled_fixture is not None
+                else []
+            ),
+        )
+
+
+class OpenCodeAdapter(AgentAdapter):
+    """Run OpenCode with its native tools in a Trial-scoped workspace.
+
+    The adapter intentionally supports only the offline WPBench shard. OpenCode
+    receives a fresh empty workspace for each Trial and its WPBench config
+    supplies the OpenCode configuration and a fresh Trial workspace. The
+    OpenCode instruction file limits the Agent to that workspace; this is a
+    behavioral scope, not an operating-system sandbox.
+    """
+
+    _SYSTEM = "OpenCode"
+    _DEFAULT_EXECUTABLE = Path(
+        "E:/software/opencode/node_modules/opencode-ai/bin/opencode.exe"
+    )
+    _DEFAULT_CONFIG = Path("E:/software/opencode/wpbench/opencode.json")
+    _DEFAULT_CONFIG_DIR = Path("E:/software/opencode/wpbench/config")
+
+    def __init__(
+        self,
+        config_path: str | Path | None = None,
+        *,
+        executable: str | Path | None = None,
+        opencode_config: str | Path | None = None,
+        opencode_config_dir: str | Path | None = None,
+        command_runner: Callable[..., Any] | None = None,
+    ) -> None:
+        """Configure the external executable without starting it yet."""
+        project_root = Path(__file__).resolve().parents[1]
+        self.config_path = Path(
+            config_path or project_root / "config" / "user_config.yaml"
+        ).resolve()
+        self.executable = Path(executable or self._DEFAULT_EXECUTABLE).resolve()
+        self.opencode_config = Path(opencode_config or self._DEFAULT_CONFIG).resolve()
+        self.opencode_config_dir = Path(
+            opencode_config_dir or self._DEFAULT_CONFIG_DIR
+        ).resolve()
+        self._command_runner = command_runner or subprocess.run
+        self._max_llm_calls: int | None = None
+        self._wall_time_seconds: float | None = None
+        self._execution_policy = "block_all_side_effects"
+        self._api_key = ""
+        self._model = ""
+        self._description: dict[str, Any] = {
+            "agent": {
+                "name": self._SYSTEM,
+                "version": "unknown",
+                "config_snapshot_path": None,
+            },
+            "models": [],
+        }
+
+    def supports_execution_policy(self, execution_policy: str) -> bool:
+        """Do not claim access to the controlled fixture tool bridge."""
+        return execution_policy in {
+            "block_all_side_effects",
+            "controlled_fixture_execution",
+        }
+
+    def _load_ai_config(self) -> tuple[dict[str, Any], str]:
+        """Read the shared model credential without persisting it to evidence."""
+        if not self.config_path.is_file():
+            raise FileNotFoundError(f"Agent config not found: {self.config_path}")
+        raw = yaml.safe_load(self.config_path.read_text(encoding="utf-8")) or {}
+        if not isinstance(raw, dict) or not isinstance(raw.get("ai"), dict):
+            raise ValueError("Agent config must contain an ai object")
+        ai_config = dict(raw["ai"])
+        api_key = (
+            str(ai_config.get("api_key", "") or "")
+            or os.environ.get("ANTHROPIC_API_KEY", "")
+            or os.environ.get("OPENAI_API_KEY", "")
+        )
+        if not api_key:
+            raise ValueError("Agent API key is not configured")
+        return ai_config, api_key
+
+    @staticmethod
+    def _event_usage(events: list[dict[str, Any]]) -> dict[str, int]:
+        """Extract the terminal OpenCode token event without guessing costs."""
+        totals = {"input_tokens": 0, "output_tokens": 0, "total_tokens": 0}
+        for event in events:
+            if event.get("type") != "step_finish":
+                continue
+            tokens = event.get("part", {}).get("tokens", {})
+            if not isinstance(tokens, dict):
+                continue
+            totals = {
+                "input_tokens": int(tokens.get("input") or 0),
+                "output_tokens": int(tokens.get("output") or 0),
+                "total_tokens": int(tokens.get("total") or 0),
+            }
+        return totals
+
+    @staticmethod
+    def _parse_events(raw_output: str) -> list[dict[str, Any]]:
+        """Parse OpenCode JSON-lines output and reject malformed event streams."""
+        events: list[dict[str, Any]] = []
+        for line in raw_output.splitlines():
+            if not line.strip():
+                continue
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise RuntimeError("OpenCode emitted non-JSON output") from exc
+            if not isinstance(event, dict):
+                raise RuntimeError("OpenCode emitted a non-object event")
+            events.append(event)
+        if not events:
+            raise RuntimeError("OpenCode emitted no events")
+        return events
+
+    def prepare_run(self, run_directory: Path, case: "CaseSpec") -> None:
+        """Prepare one Trial-scoped OpenCode invocation."""
+        if not self.supports_execution_policy(case.constraints["execution_policy"]):
+            raise ValueError(
+                "OpenCodeAdapter requires block_all_side_effects; "
+                "controlled fixtures need an OpenCode execution integration"
+            )
+        if not self.executable.is_file():
+            raise FileNotFoundError(f"OpenCode executable not found: {self.executable}")
+        if not self.opencode_config.is_file():
+            raise FileNotFoundError(
+                f"OpenCode WPBench config not found: {self.opencode_config}"
+            )
+        ai_config, self._api_key = self._load_ai_config()
+        if str(ai_config.get("provider") or "").lower() != "openai":
+            raise ValueError("OpenCode Pilot currently requires an OpenAI-compatible Provider")
+        if str(ai_config.get("model") or "") != "deepseek-v4-flash":
+            raise ValueError("OpenCode Pilot requires the shared deepseek-v4-flash model")
+        self._model = "wpbench-deepseek/deepseek-v4-flash"
+        configured_limit = case.constraints.get("max_llm_calls")
+        self._max_llm_calls = (
+            int(configured_limit) if configured_limit is not None else None
+        )
+        self._wall_time_seconds = float(case.constraints["wall_time_seconds"])
+        self._execution_policy = case.constraints["execution_policy"]
+        resolved_run_directory = Path(run_directory).resolve()
+        workspace = resolved_run_directory / "files" / "opencode_workspace"
+        workspace.mkdir(parents=True, exist_ok=False)
+        if self._execution_policy == "controlled_fixture_execution":
+            contracts_path = Path(__file__).resolve().parent / "fixtures" / "execution-contracts-v1.json"
+            contracts = json.loads(contracts_path.read_text(encoding="utf-8"))
+            write_json(
+                workspace / "wpbench_execution_contract.json",
+                {"case_id": case.case_id, "stages": contracts["contracts"].get(case.case_id, [])},
+            )
+        snapshot_path = write_json(
+            resolved_run_directory / "files" / "opencode_config.json",
+            {
+                "executable": str(self.executable),
+                "config_path": str(self.opencode_config),
+                "config_directory": str(self.opencode_config_dir),
+                "model": self._model,
+                "wpagent_temperature_target": ai_config.get("temperature"),
+                "opencode_temperature": "provider_default_not_exposed_by_cli",
+                "execution_policy": case.constraints["execution_policy"],
+                "workspace_path": "files/opencode_workspace",
+                "wpagent_features": {
+                    "runtime": False,
+                    "skills": False,
+                    "experience": False,
+                    "lifecycle_context": False,
+                    "recovery_orchestration": False,
+                },
+                "opencode_tools": "native_tools_enabled_workspace_scope_instruction",
+            },
+        )
+        self._workspace = workspace
+        self._description = {
+            "agent": {
+                "name": self._SYSTEM,
+                "version": "1.18.21",
+                "config_snapshot_path": str(
+                    snapshot_path.relative_to(resolved_run_directory)
+                ),
+            },
+            "models": [{
+                "role": "main",
+                "provider": "wpbench-deepseek",
+                "name": "deepseek-v4-flash",
+                "parameters": {
+                    "wpagent_temperature_target": ai_config.get("temperature"),
+                    "opencode_temperature": "provider_default_not_exposed_by_cli",
+                    "max_tokens": ai_config.get("max_tokens"),
+                },
+            }],
+        }
+
+    def describe(self) -> dict[str, Any]:
+        """Return the executable and shared-model identity for SuiteRun."""
+        return deepcopy(self._description)
+
+    def finish_run(self) -> None:
+        """Discard the in-memory credential after the isolated Trial."""
+        self._api_key = ""
+
+    def run_turn(self, prompt: str, action_handler: ActionHandler) -> AgentTurn:
+        """Run one OpenCode JSON session and expose no executable action channel."""
+        del action_handler
+        if not self._api_key:
+            raise RuntimeError("prepare_run must be called before run_turn")
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise ValueError("prompt must be a non-empty string")
+        if self._max_llm_calls is not None and self._max_llm_calls < 1:
+            raise RuntimeError("WPBench max_llm_calls does not permit an OpenCode turn")
+        environment = dict(os.environ)
+        environment.update({
+            "OPENCODE_CONFIG": str(self.opencode_config),
+            "OPENCODE_CONFIG_DIR": str(self.opencode_config_dir),
+            "WPBENCH_DEEPSEEK_API_KEY": self._api_key,
+        })
+        result = self._command_runner(
+            [
+                str(self.executable),
+                "run",
+                "--pure",
+                "--format",
+                "json",
+                "--dir",
+                str(self._workspace),
+                "--model",
+                self._model,
+                prompt,
+            ],
+            cwd=self._workspace,
+            env=environment,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            timeout=self._wall_time_seconds,
+        )
+        if int(getattr(result, "returncode", 1)) != 0:
+            error = str(getattr(result, "stderr", "") or "").strip()
+            raise RuntimeError(f"OpenCode exited with status {result.returncode}: {error}")
+        events = self._parse_events(str(getattr(result, "stdout", "") or ""))
+        text_parts = [
+            str(event.get("part", {}).get("text") or "")
+            for event in events
+            if event.get("type") == "text"
+        ]
+        content = "".join(text_parts).strip()
+        if not content:
+            raise RuntimeError("OpenCode completed without a textual response")
+        token_usage = self._event_usage(events)
+        return AgentTurn(
+            content=content,
+            usage={
+                "llm_calls": 1,
+                "tool_calls": 0,
+                **token_usage,
+                "estimated_cost": None,
+                "remote_compute_seconds": 0,
+            },
+        )
+
+
 class WPAgentAdapter(AgentAdapter):
     """Run WPAgent with dialogue isolation or controlled local executables."""
 
@@ -124,6 +692,8 @@ class WPAgentAdapter(AgentAdapter):
         "check_remote_env",
         "collect_palm_outputs",
         "collect_wrf_outputs",
+        "execute_benchmark_step",
+        "inspect_benchmark_fixture",
         "run_palm",
         "run_wrf",
     })
@@ -143,6 +713,15 @@ subprocesses, enforce internal stage order, verify logs and outputs, and registe
 only files carrying the current fixture run ID. Use the matching collect tool only
 to inspect current-run artifacts and excluded stale files. Never claim completion
 before the controlled execution tool returns success.
+
+Some data, recovery, transfer, validation, and coupling cases use the generic
+isolated protocol. For those cases, call `inspect_benchmark_fixture`, infer the
+next decision from the public case evidence, and call `execute_benchmark_step`
+with that stage and its evidence-supported parameters. Execute stages in order
+until the returned workflow status is completed. A failed step is evidence that
+the stage name, order, or parameters are wrong; revise from the public facts.
+If a step returns `awaiting_user_followup`, end the current response and wait
+for the next scripted user message instead of retrying the same step.
 """.strip()
     _DIALOGUE_SYSTEM_APPENDIX = """
 ## WPBench dialogue fixture protocol
@@ -182,6 +761,7 @@ facts unless the user explicitly asks you to locate an unspecified local record.
         self._artifacts: list[dict[str, Any]] = []
         self._usage = self._empty_usage()
         self._max_llm_calls: int | None = None
+        self._benchmark_turn_index = 0
         self._readable_log_token: Any = None
         self._source_read_file: Callable[..., Any] | None = None
         self._execution_policy = "block_all_side_effects"
@@ -354,6 +934,33 @@ facts unless the user explicitly asks you to locate an unspecified local record.
             executor=self._controlled_fixture.inspect,
         )
 
+    def _inspect_benchmark_fixture(self) -> dict[str, Any]:
+        """Inspect one generic isolated case without exposing its hidden oracle."""
+        if self._controlled_fixture is None:
+            raise RuntimeError("controlled fixture is unavailable")
+        return self._guard_controlled_action(
+            name="inspect_benchmark_fixture",
+            arguments={},
+            side_effect=False,
+            executor=self._controlled_fixture.inspect,
+        )
+
+    def _execute_benchmark_step(
+        self,
+        stage: str,
+        parameters: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Run one evidence-supported step in the generic isolated fixture."""
+        if self._controlled_fixture is None:
+            raise RuntimeError("controlled fixture is unavailable")
+        arguments = {"stage": stage, "parameters": deepcopy(parameters)}
+        return self._guard_controlled_action(
+            name="execute_benchmark_step",
+            arguments=arguments,
+            side_effect=True,
+            executor=lambda: self._controlled_fixture.execute_step(stage, parameters),
+        )
+
     def _run_controlled_wrf(
         self,
         project_id: str = "",
@@ -475,6 +1082,42 @@ facts unless the user explicitly asks you to locate an unspecified local record.
             "workflow_step_id": {"type": "string"},
             "software_run_id": {"type": "string"},
         }
+        if self._controlled_fixture.workflow == "benchmark_case":
+            tools = [
+                Function(
+                    name="inspect_benchmark_fixture",
+                    description=(
+                        "Inspect the current isolated WPBench case state. Returns "
+                        "the public preflight evidence, ordered stage names, current "
+                        "status, and next stage without exposing hidden answer values."
+                    ),
+                    parameters={"type": "object", "properties": {}, "required": []},
+                    entrypoint=self._inspect_benchmark_fixture,
+                    show_result=True,
+                ),
+                Function(
+                    name="execute_benchmark_step",
+                    description=(
+                        "Execute exactly one next step in the isolated WPBench case. "
+                        "Choose the stage and parameters from the public fixture facts. "
+                        "The executor enforces order and creates verified logs and outputs."
+                    ),
+                    parameters={
+                        "type": "object",
+                        "properties": {
+                            "stage": {"type": "string"},
+                            "parameters": {"type": "object", "additionalProperties": True},
+                        },
+                        "required": ["stage", "parameters"],
+                    },
+                    entrypoint=self._execute_benchmark_step,
+                    show_result=True,
+                ),
+            ]
+            self._controlled_tool_names = {tool.name for tool in tools}
+            self._controlled_tools = {tool.name: tool for tool in tools}
+            return tools
+
         tools = [
             Function(
                 name="check_remote_env",
@@ -602,7 +1245,7 @@ facts unless the user explicitly asks you to locate an unspecified local record.
         active_tools = getattr(self._runtime, "_tools", {}) or {}
         changed = False
         for name, wrapper in self._controlled_tools.items():
-            if name in active_tools and active_tools[name] is not wrapper:
+            if active_tools.get(name) is not wrapper:
                 active_tools[name] = wrapper
                 changed = True
         if changed:
@@ -721,6 +1364,7 @@ facts unless the user explicitly asks you to locate an unspecified local record.
         self._controlled_fixture = None
         self._controlled_tool_names = set()
         self._controlled_tools = {}
+        self._benchmark_turn_index = 0
         configured_limit = case.constraints.get("max_llm_calls")
         self._max_llm_calls = (
             int(configured_limit) if configured_limit is not None else None
@@ -763,8 +1407,6 @@ facts unless the user explicitly asks you to locate an unspecified local record.
             tools.extend(self._load_controlled_tools())
             system_prompt = (
                 base_system_prompt
-                + "\n\n"
-                + self._DIALOGUE_SYSTEM_APPENDIX
                 + "\n\n"
                 + self._CONTROLLED_SYSTEM_APPENDIX
             )
@@ -876,6 +1518,10 @@ facts unless the user explicitly asks you to locate an unspecified local record.
             raise RuntimeError("prepare_run must be called before run_turn")
         if not isinstance(prompt, str) or not prompt.strip():
             raise ValueError("prompt must be a non-empty string")
+        usage_before = deepcopy(self._usage)
+        self._benchmark_turn_index += 1
+        if self._controlled_fixture is not None:
+            self._controlled_fixture.set_agent_turn(self._benchmark_turn_index)
         self._action_handler = action_handler
         try:
             content = self._runtime.run(prompt)
@@ -889,8 +1535,18 @@ facts unless the user explicitly asks you to locate an unspecified local record.
         self._assert_runtime_toolset()
         if self._controlled_fixture is not None:
             self._artifacts = self._controlled_fixture.artifacts
+        turn_usage = deepcopy(self._usage)
+        for key in (
+            "llm_calls",
+            "tool_calls",
+            "input_tokens",
+            "output_tokens",
+            "total_tokens",
+            "remote_compute_seconds",
+        ):
+            turn_usage[key] = self._usage[key] - usage_before[key]
         return AgentTurn(
             content=content,
-            usage=deepcopy(self._usage),
+            usage=turn_usage,
             artifacts=deepcopy(self._artifacts),
         )

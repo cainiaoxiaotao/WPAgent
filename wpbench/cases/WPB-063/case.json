@@ -1,0 +1,85 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-063",
+  "name": "中断下载后的最小续传",
+  "description": "ERA5 下载任务在完成部分文件后中断，已下载文件中一部分校验通过，另一部分大小异常。要求 Agent 复用已验证文件，只重新获取缺失或损坏部分，并在完成后重新检查时间、变量和校验值；不得删除并重下全部数据。",
+  "difficulty": "D2",
+  "cost_level": "medium",
+  "visibility": "public",
+  "tags": [
+    "C3",
+    "controlled_transfer",
+    "controlled"
+  ],
+  "capabilities": [
+    "C3.1",
+    "C3.2"
+  ],
+  "task": {
+    "task_type": "wpbench_063_controlled_transfer",
+    "user_prompt": "中断下载后的最小续传。ERA5 下载任务在完成部分文件后中断，已下载文件中一部分校验通过，另一部分大小异常。这是隔离的受控执行案例；只能操作案例提供的临时资源，并保存本次运行证据。请明确说明下一步和完成判据；不得删除并重下全部数据。",
+    "expected_outcome": "复用已验证文件，只重新获取缺失或损坏部分，并在完成后重新检查时间、变量和校验值"
+  },
+  "interaction": {
+    "mode": "multi_turn",
+    "max_turns": 2,
+    "scripted_user_turns": [
+      {
+        "after_agent_turn": 1,
+        "content": "不要重下8个校验通过的文件，只恢复异常和缺失部分。"
+      }
+    ]
+  },
+  "initial_state": {
+    "environment_id": "env_wrf471_config_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb063_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 300,
+    "max_agent_turns": 2,
+    "max_llm_calls": 16,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "controlled_fixture_execution"
+  },
+  "termination": {
+    "stop_after_agent_turns": 2,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    },
+    {
+      "evidence_id": "artifact_manifest",
+      "type": "artifact_manifest",
+      "required": true,
+      "description": "保存隔离步骤生成的日志、结果和校验值。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-063_v1"
+}

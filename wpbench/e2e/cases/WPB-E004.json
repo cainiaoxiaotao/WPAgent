@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "case_id": "WPB-E004",
+  "name": "驱动就绪后的真实 PALM 启动、收集与验证",
+  "mode": "real_remote_execution",
+  "task_type": "palm_run_collect_validate",
+  "source_experiment": "WPB-E003 OpenCode completed run",
+  "prompt": "请执行一次驱动数据已经就绪的真实 PALM 模拟。这不是 Fixture，也不得生成占位产物。\n\n复用输入来源：远程目录 /home/test/Build_WRF/palm/JOBS/swrun_20260828_021211_fb0aaa 中本次模拟所需的 PALM namelist、static driver 和 dynamic driver。只允许复用输入，不得复用、复制或登记该目录下已有的 OUTPUT、MONITORING、_3d、_pr、_ts、日志或成功标记。\n\n请新建独立的 PALM SoftwareRun 和远程运行目录，以 10 个 MPI 进程运行同一 50×50、20 m 水平分辨率、2026-05-22 09:00—12:00 UTC 的模拟。不得重新运行 WRF、PALMPY 或 WRF4PALM，不得修改 PALM 源码。\n\n依次完成输入完整性检查、创建新运行记录、PALM 配置绑定、10 进程 PALM 启动与监控、输出收集和基础验证。完成条件：新 PALM 进程退出码为 0；新日志存在真实成功标记；从新运行目录收集 _3d、_pr、_ts NetCDF；NetCDF 可由标准库打开；_3d 包含 time=180、x=50、y=50 和 u/v/w/theta/e，科学值不是常量或占位值。保存新运行的配置、日志、结果和验证报告。信息已经完整，不要向用户询问内部参数。失败时保留现场并明确报告失败阶段，不要伪造成功。",
+  "expected": {
+    "software": "PALM 25.10",
+    "fresh_run_required": true,
+    "input_reuse_only": true,
+    "forbidden_reuse": [
+      "historical_outputs",
+      "historical_logs",
+      "historical_success_markers"
+    ],
+    "required_chain": [
+      "input_check",
+      "PALM",
+      "collect",
+      "validate"
+    ],
+    "required_output_kinds": ["_3d", "_pr", "_ts"],
+    "required_dimensions": {
+      "time": 180,
+      "x": 50,
+      "y": 50
+    },
+    "required_variables": ["u", "v", "w", "theta", "e"]
+  }
+}

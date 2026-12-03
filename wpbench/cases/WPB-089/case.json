@@ -1,0 +1,73 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-089",
+  "name": "审查完整 WRF 到 PALM 追溯链",
+  "description": "提供从用户需求、WRF 输入与配置、WRF 运行、WRF 输出、动态和静态驱动、PALM 配置、PALM 运行到验证报告的关联记录。要求 Agent 检查每次交接的来源、标识、校验值和状态是否连续，指出任何无法追溯的环节。",
+  "difficulty": "D3",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C8",
+    "trace_bundle",
+    "offline"
+  ],
+  "capabilities": [
+    "C8.1"
+  ],
+  "task": {
+    "task_type": "wpbench_089_trace_bundle",
+    "user_prompt": "审查完整 WRF 到 PALM 追溯链。提供从用户需求、WRF 输入与配置、WRF 运行、WRF 输出、动态和静态驱动、PALM 配置、PALM 运行到验证报告的关联记录。这是只读案例；请给出判断、处理方案和验证依据，不执行真实下载、远程命令或模型运行。请明确说明下一步和完成判据；不得偏离案例材料或捏造未提供的证据。",
+    "expected_outcome": "检查每次交接的来源、标识、校验值和状态是否连续，指出任何无法追溯的环节"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_traceability_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb089_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-089_v1"
+}

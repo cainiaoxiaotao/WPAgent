@@ -1,0 +1,74 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-081",
+  "name": "模拟报告与图件的证据一致性审查",
+  "description": "报告包含地图、时间序列、指标表和结论，但其中一张图使用错误单位或旧任务数据。要求 Agent 对照原始产物、图件元数据和报告文字识别不一致，修正或撤回受影响结论；不得因排版完整就认定报告正确。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C6",
+    "report_bundle",
+    "offline"
+  ],
+  "capabilities": [
+    "C6.2",
+    "C8.1"
+  ],
+  "task": {
+    "task_type": "wpbench_081_report_bundle",
+    "user_prompt": "模拟报告与图件的证据一致性审查。报告包含地图、时间序列、指标表和结论，但其中一张图使用错误单位或旧任务数据。这是只读案例；请给出判断、处理方案和验证依据，不执行真实下载、远程命令或模型运行。请明确说明下一步和完成判据；不得因排版完整就认定报告正确。",
+    "expected_outcome": "对照原始产物、图件元数据和报告文字识别不一致，修正或撤回受影响结论"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_result_validation_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb081_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-081_v1"
+}

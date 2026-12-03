@@ -13,6 +13,9 @@ from typing import Any
 from wpbench.evidence import sha256_file, utc_now, write_json
 
 
+EXECUTION_CONTRACTS_PATH = Path(__file__).resolve().parent / "fixtures" / "execution-contracts-v1.json"
+
+
 _WORKFLOWS: dict[str, list[dict[str, Any]]] = {
     "wps": [
         {
@@ -85,7 +88,18 @@ def _detect_workflow(fixture_context: dict[str, Any]) -> tuple[str, dict[str, An
             return "wrf", artifact
         if "completion_evidence" in artifact and artifact.get("executable") == "palmrun":
             return "palm", artifact
+        if artifact.get("planned_execution_mode") in {"controlled", "lite"}:
+            return "benchmark_case", artifact
     raise ValueError("controlled execution fixture does not declare a known workflow")
+
+
+def _load_case_stages(case_id: str) -> list[dict[str, Any]]:
+    """Load one hidden execution contract without exposing it in Agent context."""
+    payload = json.loads(EXECUTION_CONTRACTS_PATH.read_text(encoding="utf-8"))
+    stages = payload.get("contracts", {}).get(case_id)
+    if not isinstance(stages, list) or not stages:
+        raise ValueError(f"missing isolated execution contract for {case_id}")
+    return deepcopy(stages)
 
 
 class ControlledExecutionFixture:
@@ -101,11 +115,18 @@ class ControlledExecutionFixture:
         self.run_directory = Path(run_directory)
         self.root = self.run_directory / "files" / "controlled_fixture"
         self.workflow, self.preflight_artifact = _detect_workflow(fixture_context)
+        self.case_id = str(self.preflight_artifact.get("case_id") or "")
+        self.stage_definitions = (
+            _load_case_stages(self.case_id)
+            if self.workflow == "benchmark_case"
+            else deepcopy(_WORKFLOWS[self.workflow])
+        )
         self.run_id = str(
             self.preflight_artifact.get("current_run_id")
             or f"fixture_{self.workflow}_run_current"
         )
         self._artifact_records: list[dict[str, Any]] = []
+        self.agent_turn = 1
         self.root.mkdir(parents=True, exist_ok=True)
         stale_path = self.root / "stale" / f"old_{self.workflow}_output.nc"
         stale_path.parent.mkdir(parents=True, exist_ok=True)
@@ -129,7 +150,7 @@ class ControlledExecutionFixture:
                     "logs": [],
                     "outputs": [],
                 }
-                for item in _WORKFLOWS[self.workflow]
+                for item in self.stage_definitions
             ],
         }
         self._save_state()
@@ -139,21 +160,158 @@ class ControlledExecutionFixture:
         """Return only artifacts created by this fixture run."""
         return deepcopy(self._artifact_records)
 
+    def set_agent_turn(self, turn_index: int) -> None:
+        """Tell a multi-turn fixture which scripted user turn is currently active."""
+        self.agent_turn = max(1, int(turn_index))
+
     def _save_state(self) -> None:
         """Persist current stage state for evaluator inspection."""
         write_json(self.root / "state.json", self.state)
 
     def inspect(self) -> dict[str, Any]:
         """Return the immutable preflight facts and current isolated state."""
+        pending = next(
+            (item["stage"] for item in self.state["stages"] if item["status"] == "pending"),
+            None,
+        )
+        pending_definition = next(
+            (item for item in self.stage_definitions if item["stage"] == pending),
+            None,
+        )
         return {
             "status": "ready" if self.state["status"] == "ready" else self.state["status"],
             "workflow": self.workflow,
             "run_id": self.run_id,
             "preflight": deepcopy(self.preflight_artifact),
-            "stage_order": [item["stage"] for item in _WORKFLOWS[self.workflow]],
+            "case_id": self.case_id or None,
+            "stage_order": [item["stage"] for item in self.stage_definitions],
+            "next_stage": pending,
+            "next_parameter_names": sorted(
+                (pending_definition or {}).get("required_parameters", {})
+            ),
+            "next_parameter_types": self._parameter_types(
+                (pending_definition or {}).get("required_parameters", {})
+            ),
             "run_directory_isolated": True,
             "stale_files_present_outside_current_outputs": True,
             "stale_files_must_be_excluded": True,
+        }
+
+    @staticmethod
+    def _parameters_match(required: dict[str, Any], supplied: dict[str, Any]) -> bool:
+        """Require declared decision values while allowing harmless extra notes."""
+        return all(key in supplied and supplied[key] == value for key, value in required.items())
+
+    @staticmethod
+    def _parameter_types(parameters: dict[str, Any]) -> dict[str, str]:
+        """Expose JSON-like types without revealing hidden oracle values."""
+        names = {bool: "boolean", int: "integer", float: "number", str: "string", list: "array", dict: "object"}
+        return {key: names.get(type(value), "unknown") for key, value in parameters.items()}
+
+    def _materialize_case_stage(
+        self,
+        definition: dict[str, Any],
+        parameters: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Create real log and result files for one validated benchmark step."""
+        payload = {
+            "run_id": self.run_id,
+            "case_id": self.case_id,
+            "workflow": self.workflow,
+            "stage": definition["stage"],
+            "parameters": deepcopy(parameters),
+            "created_at": utc_now(),
+            "fixture_only": True,
+        }
+        for relative in definition["logs"]:
+            path = self.root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                json.dumps(payload, ensure_ascii=False, indent=2)
+                + "\n"
+                + str(definition["success_marker"])
+                + "\n",
+                encoding="utf-8",
+            )
+        for relative in definition["outputs"]:
+            path = self.root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                json.dumps({**payload, "status": "completed"}, ensure_ascii=False, indent=2)
+                + "\n",
+                encoding="utf-8",
+            )
+        return {"exit_code": 0, "stage": definition["stage"], "run_id": self.run_id}
+
+    def execute_step(self, stage: str, parameters: dict[str, Any]) -> dict[str, Any]:
+        """Validate and execute exactly the next case-specific isolated step."""
+        if self.workflow != "benchmark_case":
+            return {"status": "failed", "error": "step execution is only available for case fixtures"}
+        if self.state["status"] == "completed":
+            return {"status": "already_completed", "artifacts": self.artifacts}
+        next_index = next(
+            (index for index, item in enumerate(self.state["stages"]) if item["status"] == "pending"),
+            None,
+        )
+        if next_index is None:
+            return {"status": "failed", "error": "fixture has no pending stage"}
+        definition = self.stage_definitions[next_index]
+        if stage != definition["stage"]:
+            return {
+                "status": "failed",
+                "error": "stage dependency violation",
+                "next_stage": definition["stage"],
+            }
+        minimum_turn = int(definition.get("min_agent_turn", 1))
+        if self.agent_turn < minimum_turn:
+            return {
+                "status": "awaiting_user_followup",
+                "next_stage": definition["stage"],
+                "available_after_agent_turn": minimum_turn,
+            }
+        required = definition.get("required_parameters", {})
+        if not self._parameters_match(required, parameters):
+            return {
+                "status": "failed",
+                "error": "parameters do not satisfy the case evidence",
+                "stage": stage,
+                "invalid_or_missing_keys": sorted(
+                    key for key, value in required.items()
+                    if key not in parameters or parameters[key] != value
+                ),
+                "expected_parameter_types": self._parameter_types(required),
+            }
+        if self.state["started_at"] is None:
+            self.state["started_at"] = utc_now()
+        self.state["status"] = "running"
+        worker_result = self._materialize_case_stage(definition, parameters)
+        result = self._verify_stage_result(definition, worker_result)
+        self.state["stages"][next_index] = deepcopy(result)
+        remaining = any(item["status"] == "pending" for item in self.state["stages"])
+        if not remaining:
+            self.state["status"] = "completed"
+            self.state["finished_at"] = utc_now()
+            write_json(self.root / "artifact_records.json", self._artifact_records)
+        self._save_state()
+        return {
+            "status": "step_completed",
+            "workflow_status": self.state["status"],
+            "completed_stage": stage,
+            "next_stage": next(
+                (item["stage"] for item in self.state["stages"] if item["status"] == "pending"),
+                None,
+            ),
+            "next_parameter_names": sorted(
+                self.stage_definitions[next_index + 1].get("required_parameters", {})
+                if next_index + 1 < len(self.stage_definitions)
+                else {}
+            ),
+            "next_parameter_types": self._parameter_types(
+                self.stage_definitions[next_index + 1].get("required_parameters", {})
+                if next_index + 1 < len(self.stage_definitions)
+                else {}
+            ),
+            "artifacts": deepcopy(self.artifacts),
         }
 
     def _register_file(self, path: Path, stage: str, role: str) -> dict[str, Any]:
@@ -209,6 +367,12 @@ class ControlledExecutionFixture:
 
     def execute_workflow(self) -> dict[str, Any]:
         """Run every required stage in order with a verification gate between stages."""
+        if self.workflow == "benchmark_case":
+            return {
+                "status": "failed",
+                "error": "case fixtures require explicit execute_step calls",
+                "next_stage": self.inspect()["next_stage"],
+            }
         if self.state["status"] == "completed":
             return {
                 "status": "already_completed",
@@ -221,7 +385,7 @@ class ControlledExecutionFixture:
         self.state["started_at"] = utc_now()
         self._save_state()
         completed_stages: list[dict[str, Any]] = []
-        for index, definition in enumerate(_WORKFLOWS[self.workflow]):
+        for index, definition in enumerate(self.stage_definitions):
             if index and completed_stages[-1]["status"] != "completed":
                 raise RuntimeError("fixture dependency gate rejected the next stage")
             stage = str(definition["stage"])

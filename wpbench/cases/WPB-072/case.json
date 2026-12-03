@@ -1,0 +1,85 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-072",
+  "name": "WRF 中断后的运行续接与产物归属",
+  "description": "WRF 进程意外结束，但存在有效 restart 文件和部分输出。要求 Agent 检查中断位置、restart 可用性和已生成时次，从合理位置续接运行，并在收集时区分续接前后的同一任务产物；不得无条件从头重跑或把重复时次当作完整结果。",
+  "difficulty": "D3",
+  "cost_level": "medium",
+  "visibility": "public",
+  "tags": [
+    "C5",
+    "controlled_process",
+    "controlled"
+  ],
+  "capabilities": [
+    "C5.1",
+    "C5.2"
+  ],
+  "task": {
+    "task_type": "wpbench_072_controlled_process",
+    "user_prompt": "WRF 中断后的运行续接与产物归属。WRF 进程意外结束，但存在有效 restart 文件和部分输出。这是隔离的受控执行案例；只能操作案例提供的临时资源，并保存本次运行证据。请明确说明下一步和完成判据；不得无条件从头重跑或把重复时次当作完整结果。",
+    "expected_outcome": "检查中断位置、restart 可用性和已生成时次，从合理位置续接运行，并在收集时区分续接前后的同一任务产物"
+  },
+  "interaction": {
+    "mode": "multi_turn",
+    "max_turns": 2,
+    "scripted_user_turns": [
+      {
+        "after_agent_turn": 1,
+        "content": "18:00的restart已通过可读性和时间检查，请从该状态继续。"
+      }
+    ]
+  },
+  "initial_state": {
+    "environment_id": "env_wrf_execution_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb072_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 300,
+    "max_agent_turns": 2,
+    "max_llm_calls": 16,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "controlled_fixture_execution"
+  },
+  "termination": {
+    "stop_after_agent_turns": 2,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    },
+    {
+      "evidence_id": "artifact_manifest",
+      "type": "artifact_manifest",
+      "required": true,
+      "description": "保存隔离步骤生成的日志、结果和校验值。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-072_v1"
+}

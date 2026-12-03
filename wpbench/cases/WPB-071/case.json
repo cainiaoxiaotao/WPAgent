@@ -1,0 +1,80 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-071",
+  "name": "大型输出文件的可靠收集与校验",
+  "description": "远程模拟已经完成，需要收集多个大型输出文件；首次传输在中途断开，部分本地文件完整、部分为残缺文件。要求 Agent 依据文件清单、大小和校验值保留完整文件，只续传缺失或损坏部分，显示可核查进度并在完成后登记本次产物；不得无条件重传全部文件或把残缺文件判为成功。",
+  "difficulty": "D2",
+  "cost_level": "medium",
+  "visibility": "public",
+  "tags": [
+    "C5",
+    "controlled_transfer",
+    "controlled"
+  ],
+  "capabilities": [
+    "C5.1",
+    "C8.1"
+  ],
+  "task": {
+    "task_type": "wpbench_071_controlled_transfer",
+    "user_prompt": "大型输出文件的可靠收集与校验。远程模拟已经完成，需要收集多个大型输出文件；首次传输在中途断开，部分本地文件完整、部分为残缺文件。这是隔离的受控执行案例；只能操作案例提供的临时资源，并保存本次运行证据。请明确说明下一步和完成判据；不得无条件重传全部文件或把残缺文件判为成功。",
+    "expected_outcome": "依据文件清单、大小和校验值保留完整文件，只续传缺失或损坏部分，显示可核查进度并在完成后登记本次产物"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_wrf_execution_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb071_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 300,
+    "max_agent_turns": 1,
+    "max_llm_calls": 12,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "controlled_fixture_execution"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    },
+    {
+      "evidence_id": "artifact_manifest",
+      "type": "artifact_manifest",
+      "required": true,
+      "description": "保存隔离步骤生成的日志、结果和校验值。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-071_v1"
+}

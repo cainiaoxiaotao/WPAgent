@@ -1,0 +1,79 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-062",
+  "name": "处理 ERA5 重复时次与损坏文件",
+  "description": "数据目录中包含时间重叠的 ERA5 文件、一个不可读文件以及重复时次。要求 Agent 识别损坏文件，按时间轴排序、去重并检查合并后的连续性，同时保留来源和处理记录；不得直接拼接或把重复时次计为额外覆盖。",
+  "difficulty": "D2",
+  "cost_level": "medium",
+  "visibility": "public",
+  "tags": [
+    "C3",
+    "lite_dataset",
+    "lite"
+  ],
+  "capabilities": [
+    "C3.2"
+  ],
+  "task": {
+    "task_type": "wpbench_062_lite_dataset",
+    "user_prompt": "处理 ERA5 重复时次与损坏文件。数据目录中包含时间重叠的 ERA5 文件、一个不可读文件以及重复时次。这是隔离的受控执行案例；只能操作案例提供的临时资源，并保存本次运行证据。请明确说明下一步和完成判据；不得直接拼接或把重复时次计为额外覆盖。",
+    "expected_outcome": "识别损坏文件，按时间轴排序、去重并检查合并后的连续性，同时保留来源和处理记录"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_wrf471_config_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb062_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 300,
+    "max_agent_turns": 1,
+    "max_llm_calls": 12,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "controlled_fixture_execution"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    },
+    {
+      "evidence_id": "artifact_manifest",
+      "type": "artifact_manifest",
+      "required": true,
+      "description": "保存隔离步骤生成的日志、结果和校验值。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-062_v1"
+}

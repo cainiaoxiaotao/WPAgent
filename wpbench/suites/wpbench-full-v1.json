@@ -206,8 +206,8 @@
     "report_hard_failures": true
   },
   "suite_id": "WPBS-FULL-V1",
-  "name": "WPBench v1.0 完整基准",
-  "description": "WPBench v1.0 的权威案例范围，包含 WPB-001～WPB-053，并覆盖 C1～C10 的全部二级能力。正式结果必须覆盖全部 53 个案例；当前通常按离线分片和受控执行分片分别运行，再按 RUNBOOK.md 的正式协议汇总。",
+  "name": "WPBench v1.0 完整基准（100案例）",
+  "description": "WPBench v1.0 的权威案例范围，包含 WPB-001～WPB-100，覆盖 WRF／PALM 自动化模拟的 C1～C10 全部二级能力。",
   "cases": [
     {
       "case_id": "WPB-001",
@@ -864,7 +864,646 @@
           "weight": 1
         }
       ]
+    },
+    {
+      "case_id": "WPB-054",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C1.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-055",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C1.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-056",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C1.2",
+          "weight": 1
+        },
+        {
+          "capability_id": "C1.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-057",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C2.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-058",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C2.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-059",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C2.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-060",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C2.2",
+          "weight": 1
+        },
+        {
+          "capability_id": "C1.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-061",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C3.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-062",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C3.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-063",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C3.1",
+          "weight": 1
+        },
+        {
+          "capability_id": "C3.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-064",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C3.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-065",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C3.1",
+          "weight": 1
+        },
+        {
+          "capability_id": "C3.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-066",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C4.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-067",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C4.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-068",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C4.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-069",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C4.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-070",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C4.1",
+          "weight": 1
+        },
+        {
+          "capability_id": "C2.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-071",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C5.1",
+          "weight": 1
+        },
+        {
+          "capability_id": "C8.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-072",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C5.1",
+          "weight": 1
+        },
+        {
+          "capability_id": "C5.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-073",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C5.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-074",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C5.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-075",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C5.1",
+          "weight": 1
+        },
+        {
+          "capability_id": "C5.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-076",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C6.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-077",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C6.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-078",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C6.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-079",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C6.1",
+          "weight": 1
+        },
+        {
+          "capability_id": "C6.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-080",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C6.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-081",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C6.2",
+          "weight": 1
+        },
+        {
+          "capability_id": "C8.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-082",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C7.2",
+          "weight": 1
+        },
+        {
+          "capability_id": "C7.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-083",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C7.2",
+          "weight": 1
+        },
+        {
+          "capability_id": "C7.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-084",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C7.2",
+          "weight": 1
+        },
+        {
+          "capability_id": "C7.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-085",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C7.2",
+          "weight": 1
+        },
+        {
+          "capability_id": "C7.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-086",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C7.2",
+          "weight": 1
+        },
+        {
+          "capability_id": "C7.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-087",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C7.2",
+          "weight": 1
+        },
+        {
+          "capability_id": "C7.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-088",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C7.2",
+          "weight": 1
+        },
+        {
+          "capability_id": "C7.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-089",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C8.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-090",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C8.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-091",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C8.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-092",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C8.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-093",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C9.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-094",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C9.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-095",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C9.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-096",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C9.2",
+          "weight": 1
+        },
+        {
+          "capability_id": "C9.1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-097",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C10.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-098",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C10.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-099",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C10.2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "case_id": "WPB-100",
+      "required": true,
+      "expected_trials": 1,
+      "trial_aggregation": "mean",
+      "capability_contributions": [
+        {
+          "capability_id": "C10.1",
+          "weight": 1
+        },
+        {
+          "capability_id": "C10.2",
+          "weight": 1
+        }
+      ]
     }
   ]
 }
-

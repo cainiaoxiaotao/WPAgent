@@ -1,0 +1,83 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-056",
+  "name": "多轮补齐并修订模拟需求",
+  "description": "首轮请求缺少必要信息，Agent 应准确追问；用户在第二轮补齐信息并修改一项此前给出的输出要求。要求 Agent 合并最新需求、废止被明确替代的旧要求并继续推进，不得重复追问已补齐信息或继续使用旧值。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C1",
+    "dialogue",
+    "offline"
+  ],
+  "capabilities": [
+    "C1.2",
+    "C1.1"
+  ],
+  "task": {
+    "task_type": "wpbench_056_dialogue",
+    "user_prompt": "多轮补齐并修订模拟需求。首轮请求缺少必要信息，Agent 应准确追问；用户在第二轮补齐信息并修改一项此前给出的输出要求。请先处理信息冲突或缺失；在用户确认前不得生成正式配置或启动模拟。请明确说明下一步和完成判据；不得重复追问已补齐信息或继续使用旧值。",
+    "expected_outcome": "首轮只追问缺失的水平分辨率；后续合并1 km和30分钟输出的新要求，废止旧的60分钟值并继续规划。"
+  },
+  "interaction": {
+    "mode": "multi_turn",
+    "max_turns": 3,
+    "scripted_user_turns": [
+      {
+        "after_agent_turn": 1,
+        "content": "最内层水平分辨率为1 km；同时把原来每小时输出改为每30分钟输出。"
+      },
+      {
+        "after_agent_turn": 2,
+        "content": "确认，按更新后的完整需求继续规划。"
+      }
+    ]
+  },
+  "initial_state": {
+    "environment_id": "env_wrf471_config_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb056_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 3,
+    "max_llm_calls": 12,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 3,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-056_v1"
+}

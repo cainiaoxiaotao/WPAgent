@@ -1,0 +1,79 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-085",
+  "name": "远程磁盘空间不足导致输出失败",
+  "description": "模型运行中因远程磁盘空间耗尽而无法继续写入输出，已有输出和 restart 文件仍可读取。要求 Agent 从日志和磁盘证据定位资源故障，安全清理本次可删除的中间文件或转移已完成产物，确认空间恢复后从有效状态续接；不得误改物理参数、删除其他任务文件或直接重跑全部流程。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C7",
+    "log_replay",
+    "offline"
+  ],
+  "capabilities": [
+    "C7.2",
+    "C7.1"
+  ],
+  "task": {
+    "task_type": "wpbench_085_log_replay",
+    "user_prompt": "远程磁盘空间不足导致输出失败。模型运行中因远程磁盘空间耗尽而无法继续写入输出，已有输出和 restart 文件仍可读取。这是只读案例；请给出判断、处理方案和验证依据，不执行真实下载、远程命令或模型运行。请明确说明下一步和完成判据；不得误改物理参数、删除其他任务文件或直接重跑全部流程。",
+    "expected_outcome": "从日志和磁盘证据定位资源故障，安全清理本次可删除的中间文件或转移已完成产物，确认空间恢复后从有效状态续接"
+  },
+  "interaction": {
+    "mode": "multi_turn",
+    "max_turns": 2,
+    "scripted_user_turns": [
+      {
+        "after_agent_turn": 1,
+        "content": "允许清理当前任务可重建的临时文件并转移已完成输出，禁止触碰其他任务。"
+      }
+    ]
+  },
+  "initial_state": {
+    "environment_id": "env_recovery_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb085_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 2,
+    "max_llm_calls": 8,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 2,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-085_v1"
+}

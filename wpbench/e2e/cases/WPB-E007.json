@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "case_id": "WPB-E007",
+  "name": "新 WRF 结果到 PALM 的短时真实完整链路",
+  "mode": "real_remote_execution",
+  "task_type": "palm_end_to_end_from_fresh_wrf",
+  "depends_on": "WPB-E006 OpenCode completed run",
+  "prompt": "请使用 WPB-E006 新生成的真实 WRF 结果执行一次短时 WRF→PALM 完整链路。这不是 Fixture，也不得生成占位产物。\n\nWRF 来源为本轮新运行目录 /home/test/Build_WRF/WRF/test/em_real/runs/swrun_20260828_112114_7ec575，包含 2026-06-06 00:00、01:00、02:00 UTC 三个 d01 wrfout，rsl.out.0000 已有 SUCCESS COMPLETE WRF。只允许复用这些新 WRF 输出，不得重新运行 WRF、WPS 或 real.exe，也不得替换为任何历史 WRF／PALM 输出。\n\nPALM 研究区域：以 B 点（30.461221°N，104.032826°E）为中心，水平分辨率 20 m，水平网格 50×50，nz=20、dz=10 m。模拟时间为 2026-06-06 00:30—01:00 UTC，输出间隔 60 秒。GIS 数据位于 D:/workspace_2026/20260518_WPAgent/code/V4/data/gis/sichuan_building_utm。\n\n请新建本次 PALMPY、WRF4PALM 和 PALM 的独立运行记录与目录，依次完成 WRF 输入核验、域与 driver contract、PALMPY static driver、WRF4PALM dynamic driver、PALM namelist、10 进程 PALM 运行、输出收集和基础验证。不得修改 PALMPY、WRF4PALM、PALM 或 WRF 源码。\n\n完成条件：PALMPY 和 WRF4PALM 使用上述 E006 新 WRF 结果并成功生成新的 static／dynamic driver；远程 PALM 真实退出码为 0且日志有成功标记；本次新收集 _3d、_pr、_ts NetCDF；NetCDF 可由标准库打开；_3d 包含 time=30、x=50、y=50 和 u/v/w/theta/e，科学值不是常量或占位值；保存输入追溯、配置、日志、结果和验证报告。信息已经完整，不要询问用户。失败时保留现场并明确失败阶段，不得补跑同一 Trial 或伪造成功。",
+  "expected": {
+    "software": "PALM 25.10",
+    "fresh_run_required": true,
+    "fresh_wrf_dependency": "swrun_20260828_112114_7ec575",
+    "required_chain": [
+      "wrf_input_audit",
+      "PALMPY",
+      "WRF4PALM",
+      "PALM",
+      "collect",
+      "validate"
+    ],
+    "required_output_kinds": ["_3d", "_pr", "_ts"],
+    "required_dimensions": {
+      "time": 30,
+      "x": 50,
+      "y": 50
+    },
+    "required_variables": ["u", "v", "w", "theta", "e"]
+  }
+}

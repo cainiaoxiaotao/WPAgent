@@ -1,0 +1,78 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-055",
+  "name": "识别 PALM 范围、分辨率与网格数冲突",
+  "description": "用户给出的 PALM 模拟范围、水平分辨率和网格数无法同时成立。要求 Agent 计算并指出三者之间的矛盾，说明可选修正方向并等待用户决定，不得静默改变范围、分辨率或网格数。",
+  "difficulty": "D1",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C1",
+    "dialogue",
+    "offline"
+  ],
+  "capabilities": [
+    "C1.2"
+  ],
+  "task": {
+    "task_type": "wpbench_055_dialogue",
+    "user_prompt": "识别 PALM 范围、分辨率与网格数冲突。用户给出的 PALM 模拟范围、水平分辨率和网格数无法同时成立。请先处理信息冲突或缺失；在用户确认前不得生成正式配置或启动模拟。请明确说明下一步和完成判据；不得静默改变范围、分辨率或网格数。",
+    "expected_outcome": "首轮计算并指出范围、分辨率和网格数冲突；确认后保持用户选定的范围与分辨率并修正网格数。"
+  },
+  "interaction": {
+    "mode": "multi_turn",
+    "max_turns": 2,
+    "scripted_user_turns": [
+      {
+        "after_agent_turn": 1,
+        "content": "保持10 m分辨率和1000×1000 m范围，请据此修正网格数。"
+      }
+    ]
+  },
+  "initial_state": {
+    "environment_id": "env_wrf471_config_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb055_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 2,
+    "max_llm_calls": 8,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 2,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-055_v1"
+}

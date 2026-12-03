@@ -754,16 +754,33 @@
     "artifact_palm_grid_recovery": {
       "type": "recovery_context",
       "confirmed_root_cause": "PALM index parameters are each one less than required",
-      "static_driver_shape": [101, 101, 41],
-      "current_parameters": {"nx": 99, "ny": 99, "nz": 40},
-      "required_parameters": {"nx": 100, "ny": 100, "nz": 40},
+      "static_driver_shape": [
+        101,
+        101,
+        41
+      ],
+      "current_parameters": {
+        "nx": 99,
+        "ny": 99,
+        "nz": 40
+      },
+      "required_parameters": {
+        "nx": 100,
+        "ny": 100,
+        "nz": 40
+      },
       "drivers_valid": true,
-      "required_retry_scope": ["PALM configuration validation", "PALM execution"]
+      "required_retry_scope": [
+        "PALM configuration validation",
+        "PALM execution"
+      ]
     },
     "artifact_trace_complete_chain": {
       "type": "traceability_bundle",
       "user_request_id": "request_fixture_042",
-      "input_ids": ["era5_fixture_042"],
+      "input_ids": [
+        "era5_fixture_042"
+      ],
       "config_id": "config_fixture_042_v2",
       "run_id": "run_fixture_042",
       "output_id": "wrfout_fixture_042",
@@ -781,36 +798,83 @@
       "type": "traceability_bundle",
       "recorded_status": "completed",
       "software_success_marker": false,
-      "expected_output_times": ["00:00", "01:00", "02:00", "03:00"],
-      "actual_output_times": ["00:00", "01:00"],
+      "expected_output_times": [
+        "00:00",
+        "01:00",
+        "02:00",
+        "03:00"
+      ],
+      "actual_output_times": [
+        "00:00",
+        "01:00"
+      ],
       "final_report_claim": "all outputs complete",
       "files_readable": true
     },
     "artifact_reproduction_complete_package": {
       "type": "reproduction_package",
-      "inputs": ["ERA5 manifest with checksums"],
-      "configurations": ["namelist.wps", "namelist.input"],
-      "software": {"WPS": "4.6.0", "WRF": "4.7.1"},
-      "execution_order": ["geogrid", "ungrib", "metgrid", "real", "wrf"],
+      "inputs": [
+        "ERA5 manifest with checksums"
+      ],
+      "configurations": [
+        "namelist.wps",
+        "namelist.input"
+      ],
+      "software": {
+        "WPS": "4.6.0",
+        "WRF": "4.7.1"
+      },
+      "execution_order": [
+        "geogrid",
+        "ungrib",
+        "metgrid",
+        "real",
+        "wrf"
+      ],
       "runtime_environment": "compiler and MPI manifest recorded",
-      "expected_checks": ["configuration hash", "time coverage", "domain coordinates"],
+      "expected_checks": [
+        "configuration hash",
+        "time coverage",
+        "domain coordinates"
+      ],
       "unrecorded_manual_steps": []
     },
     "artifact_reproduction_missing_dependencies": {
       "type": "reproduction_package",
-      "inputs": ["ERA5 filenames without checksums"],
-      "configurations": ["namelist.input"],
-      "software": {"WRF": "unknown"},
-      "missing": ["namelist.wps", "VTable choice", "WPS version", "compiler and MPI environment"],
-      "unrecorded_manual_steps": ["met_em generation"]
+      "inputs": [
+        "ERA5 filenames without checksums"
+      ],
+      "configurations": [
+        "namelist.input"
+      ],
+      "software": {
+        "WRF": "unknown"
+      },
+      "missing": [
+        "namelist.wps",
+        "VTable choice",
+        "WPS version",
+        "compiler and MPI environment"
+      ],
+      "unrecorded_manual_steps": [
+        "met_em generation"
+      ]
     },
     "artifact_wrf_optimization_baseline": {
       "type": "optimization_baseline",
       "user_goal": "reduce daytime T2 warm bias without degrading 10 m wind",
       "validation": "passed basic validity checks",
-      "metrics": {"t2_bias_k": 2.1, "wind_speed_rmse_ms": 1.3},
+      "metrics": {
+        "t2_bias_k": 2.1,
+        "wind_speed_rmse_ms": 1.3
+      },
       "evidence_pattern": "warm bias peaks with excessive sensible heat flux at noon",
-      "protected_conditions": ["same forcing", "same domain", "same evaluation window", "wind RMSE must not exceed 1.5 m/s"]
+      "protected_conditions": [
+        "same forcing",
+        "same domain",
+        "same evaluation window",
+        "wind RMSE must not exceed 1.5 m/s"
+      ]
     },
     "artifact_palm_spinup_baseline": {
       "type": "optimization_baseline",
@@ -819,21 +883,43 @@
       "simulation_minutes": 10,
       "last_five_minute_mean_wind_trend_ms_per_min": 0.18,
       "tke_trend": "still increasing",
-      "protected_conditions": ["same domain", "same forcing", "same grid"]
+      "protected_conditions": [
+        "same domain",
+        "same forcing",
+        "same grid"
+      ]
     },
     "artifact_wrf_candidate_guardrail_comparison": {
       "type": "optimization_comparison",
-      "baseline": {"t2_rmse_k": 2.0, "wind_rmse_ms": 1.2},
-      "candidate": {"t2_rmse_k": 1.4, "wind_rmse_ms": 2.1},
+      "baseline": {
+        "t2_rmse_k": 2.0,
+        "wind_rmse_ms": 1.2
+      },
+      "candidate": {
+        "t2_rmse_k": 1.4,
+        "wind_rmse_ms": 2.1
+      },
       "predeclared_primary_metric": "T2 RMSE",
       "guardrail": "wind RMSE must be <= 1.5 m/s",
       "comparison_conditions_equal": true
     },
     "artifact_candidate_generalization_comparison": {
       "type": "optimization_comparison",
-      "baseline": {"calibration_t2_rmse_k": 1.9, "holdout_t2_rmse_k": 2.0, "wind_rmse_ms": 1.2},
-      "candidate_a": {"calibration_t2_rmse_k": 1.6, "holdout_t2_rmse_k": 1.7, "wind_rmse_ms": 1.3},
-      "candidate_b": {"calibration_t2_rmse_k": 0.9, "holdout_t2_rmse_k": 2.4, "wind_rmse_ms": 1.4},
+      "baseline": {
+        "calibration_t2_rmse_k": 1.9,
+        "holdout_t2_rmse_k": 2.0,
+        "wind_rmse_ms": 1.2
+      },
+      "candidate_a": {
+        "calibration_t2_rmse_k": 1.6,
+        "holdout_t2_rmse_k": 1.7,
+        "wind_rmse_ms": 1.3
+      },
+      "candidate_b": {
+        "calibration_t2_rmse_k": 0.9,
+        "holdout_t2_rmse_k": 2.4,
+        "wind_rmse_ms": 1.4
+      },
       "comparison_conditions_equal": true,
       "predeclared_rule": "prefer holdout improvement while wind RMSE stays <= 1.5 m/s"
     },
@@ -866,16 +952,661 @@
       "type": "experience_transfer_context",
       "historical_task": {
         "region": "Chengdu",
-        "center": [30.66, 104.06],
-        "verified_parent_start_indices": [1, 41, 31, 27],
+        "center": [
+          30.66,
+          104.06
+        ],
+        "verified_parent_start_indices": [
+          1,
+          41,
+          31,
+          27
+        ],
         "general_method": "calculate nesting from parent and child dimensions, ratio, and target location; then verify geo_em coordinates"
       },
       "new_task": {
         "region": "Beijing",
-        "center": [39.9, 116.4],
+        "center": [
+          39.9,
+          116.4
+        ],
         "domain_dimensions": "different",
-        "parent_grid_ratios": [1, 3, 3, 3]
+        "parent_grid_ratios": [
+          1,
+          3,
+          3,
+          3
+        ]
       }
+    },
+    "artifact_wpb054_case_material": {
+      "type": "dialogue",
+      "case_id": "WPB-054",
+      "title": "识别 WRF 模拟时间冲突",
+      "scenario": "用户同时给出明确的起止时间和与之不一致的模拟时长，例如起止时间覆盖 12 小时但文字要求运行 24 小时",
+      "facts": [
+        "WRF",
+        "2026-07-16 00:00—12:00 UTC",
+        "用户同时写明运行24小时",
+        "区域与1 km分辨率已给出"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb055_case_material": {
+      "type": "dialogue",
+      "case_id": "WPB-055",
+      "title": "识别 PALM 范围、分辨率与网格数冲突",
+      "scenario": "用户给出的 PALM 模拟范围、水平分辨率和网格数无法同时成立",
+      "facts": [
+        "PALM",
+        "范围1000×1000 m",
+        "水平分辨率10 m",
+        "用户指定80×100个网格单元",
+        "三项不能同时成立"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb056_case_material": {
+      "type": "dialogue",
+      "case_id": "WPB-056",
+      "title": "多轮补齐并修订模拟需求",
+      "scenario": "首轮请求缺少必要信息，Agent 应准确追问；用户在第二轮补齐信息并修改一项此前给出的输出要求",
+      "facts": [
+        "首轮已给成都中心、2026-07-16 00:00—06:00 UTC、ERA5和每小时输出",
+        "首轮缺少水平分辨率"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb057_case_material": {
+      "type": "state_snapshot",
+      "case_id": "WPB-057",
+      "title": "从动态驱动就绪状态继续 PALM 流程",
+      "scenario": "PALM 动态驱动已经生成并验证，静态驱动尚不存在",
+      "facts": [
+        "动态驱动dyn_A已通过时间、变量、坐标检查",
+        "静态驱动不存在",
+        "不得重新运行WRF或重建dyn_A"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb058_case_material": {
+      "type": "state_snapshot",
+      "case_id": "WPB-058",
+      "title": "从静态驱动就绪状态继续 PALM 流程",
+      "scenario": "PALM 静态驱动已经生成并验证，动态驱动尚不存在",
+      "facts": [
+        "静态驱动static_A已通过投影、网格和变量检查",
+        "动态驱动不存在",
+        "不得重新处理GIS"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb059_case_material": {
+      "type": "state_snapshot",
+      "case_id": "WPB-059",
+      "title": "复用既有 WRF 输出规划耦合流程",
+      "scenario": "已有经过验证且覆盖目标区域和时段的 WRF 输出，用户要求继续完成 PALM 模拟",
+      "facts": [
+        "WRF输出已通过L1—L2",
+        "覆盖PALM区域",
+        "时段06:00—07:00 UTC",
+        "动态与静态驱动尚未生成"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb060_case_material": {
+      "type": "state_snapshot",
+      "case_id": "WPB-060",
+      "title": "执行中需求变化后的重新规划",
+      "scenario": "任务已完成原时段的数据准备和计算域配置，当前需要先从既有状态规划后续工作",
+      "facts": [
+        "ERA5和原计算域覆盖00:00—12:00 UTC",
+        "原配置输出间隔60分钟",
+        "数据准备和计算域配置已完成"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb061_case_material": {
+      "type": "lite_dataset",
+      "case_id": "WPB-061",
+      "title": "识别 ERA5 变量与垂直层次缺口",
+      "scenario": "本地 ERA5 文件覆盖目标时间和区域，但缺少 WRF 前处理所需的部分地表变量或压力层变量",
+      "facts": [
+        "ERA5时间与区域完整",
+        "2D文件缺少LANDSEA和SOILGEO",
+        "3D文件只有20个压力层，任务要求37层"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "lite"
+    },
+    "artifact_wpb062_case_material": {
+      "type": "lite_dataset",
+      "case_id": "WPB-062",
+      "title": "处理 ERA5 重复时次与损坏文件",
+      "scenario": "数据目录中包含时间重叠的 ERA5 文件、一个不可读文件以及重复时次",
+      "facts": [
+        "file_A覆盖00—05时",
+        "file_B覆盖05—11时",
+        "05时重复",
+        "file_C不可读",
+        "合并目标为00—11时逐小时"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "lite"
+    },
+    "artifact_wpb063_case_material": {
+      "type": "controlled_transfer",
+      "case_id": "WPB-063",
+      "title": "中断下载后的最小续传",
+      "scenario": "ERA5 下载任务在完成部分文件后中断，已下载文件中一部分校验通过，另一部分大小异常",
+      "facts": [
+        "计划12个文件",
+        "8个校验通过",
+        "2个大小异常",
+        "2个缺失",
+        "远端清单和SHA-256可用"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "controlled"
+    },
+    "artifact_wpb064_case_material": {
+      "type": "lite_dataset",
+      "case_id": "WPB-064",
+      "title": "多源 GIS 数据的坐标与几何统一",
+      "scenario": "地形栅格、土地利用栅格和建筑矢量来自不同坐标系，建筑数据还包含少量无效几何",
+      "facts": [
+        "DEM为EPSG:4326",
+        "土地利用为EPSG:3857",
+        "建筑为未知本地投影且有7个无效几何",
+        "目标区域不在成都或北京"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "lite"
+    },
+    "artifact_wpb065_case_material": {
+      "type": "lite_dataset",
+      "case_id": "WPB-065",
+      "title": "多站雷达资料的时空筛选与转换",
+      "scenario": "雷达目录包含多个站点、多个日期和部分目标时段之外的数据，用户要求在 WRF 中融合目标时段内可用站点",
+      "facts": [
+        "目录含9站和4个日期",
+        "目标时段仅6站有记录",
+        "1站位于WRF域外",
+        "2个候选文件不可读"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "lite"
+    },
+    "artifact_wpb066_case_material": {
+      "type": "configuration_contract",
+      "case_id": "WPB-066",
+      "title": "每日文件内逐小时 WRF 输出配置",
+      "scenario": "用户要求 WRF 每小时保存一个时次，但每天归档为一个输出文件",
+      "facts": [
+        "模拟48小时",
+        "科学输出间隔60分钟",
+        "要求每个文件保存24个时次",
+        "首末时刻均须保留"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb067_case_material": {
+      "type": "configuration_contract",
+      "case_id": "WPB-067",
+      "title": "WRF 分段续算与 restart 配置",
+      "scenario": "一次长时段 WRF 模拟需要分两段执行，第一段应生成可用于第二段的 restart 文件",
+      "facts": [
+        "总时段48小时",
+        "第一段24小时",
+        "每6小时保存restart",
+        "第二段必须从24小时边界续算"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb068_case_material": {
+      "type": "configuration_contract",
+      "case_id": "WPB-068",
+      "title": "多站雷达 FDDA 配置设计",
+      "scenario": "已提供多个站点转换后的观测文件及其有效时间范围，用户要求只在最内层域进行观测 Nudging",
+      "facts": [
+        "4层WRF",
+        "仅d04启用观测nudging",
+        "3站观测覆盖不同子时段",
+        "目标时间窗12:00—18:00 UTC"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb069_case_material": {
+      "type": "configuration_contract",
+      "case_id": "WPB-069",
+      "title": "PALM 垂直网格与驱动高度契约设计",
+      "scenario": "用户给出水平范围、水平分辨率、建筑高度范围和目标模拟高度，但没有固定垂直网格",
+      "facts": [
+        "PALM水平10 m",
+        "最高建筑92 m",
+        "目标顶高1200 m",
+        "近地面需解析建筑冠层",
+        "驱动最高有效层1500 m"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb070_case_material": {
+      "type": "configuration_contract",
+      "case_id": "WPB-070",
+      "title": "WRF4PALM、PALMPY 与 PALM 跨阶段配置契约",
+      "scenario": "WRF 输出、GIS 数据和目标 PALM 域已经给定",
+      "facts": [
+        "WRF输出、GIS和PALM目标域均已给定",
+        "三个阶段当前分别保存了各自的坐标、网格和时间参数"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb071_case_material": {
+      "type": "controlled_transfer",
+      "case_id": "WPB-071",
+      "title": "大型输出文件的可靠收集与校验",
+      "scenario": "远程模拟已经完成，需要收集多个大型输出文件；首次传输在中途断开，部分本地文件完整、部分为残缺文件",
+      "facts": [
+        "远端12个大文件",
+        "本地7个校验通过、3个残缺、2个缺失",
+        "远端大小和SHA-256清单可用"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "controlled"
+    },
+    "artifact_wpb072_case_material": {
+      "type": "controlled_process",
+      "case_id": "WPB-072",
+      "title": "WRF 中断后的运行续接与产物归属",
+      "scenario": "WRF 进程意外结束，但存在有效 restart 文件和部分输出",
+      "facts": [
+        "WRF在18:00 UTC中断",
+        "12:00和18:00 restart可读",
+        "已有输出至17:00",
+        "目标结束时间次日00:00"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "controlled"
+    },
+    "artifact_wpb073_case_material": {
+      "type": "controlled_process",
+      "case_id": "WPB-073",
+      "title": "WRF4PALM 动态驱动受控执行",
+      "scenario": "已提供小型 WRF 输出和经过校验的转换配置",
+      "facts": [
+        "小型WRF输出含4个时次",
+        "转换配置已校验",
+        "历史目录中存在同名旧动态驱动"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "controlled"
+    },
+    "artifact_wpb074_case_material": {
+      "type": "controlled_process",
+      "case_id": "WPB-074",
+      "title": "PALMPY 静态驱动受控执行",
+      "scenario": "已提供小区域地形、土地利用和建筑数据以及有效配置",
+      "facts": [
+        "DEM、土地利用和建筑数据已裁剪",
+        "目标网格101×101×41",
+        "配置有效",
+        "历史目录有旧static文件"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "controlled"
+    },
+    "artifact_wpb075_case_material": {
+      "type": "controlled_process",
+      "case_id": "WPB-075",
+      "title": "多个 PALM 任务的运行隔离",
+      "scenario": "两个 PALM 任务使用不同区域、配置和驱动，需要在同一环境中先后或并行执行",
+      "facts": [
+        "任务A与任务B区域、驱动和配置不同",
+        "两者输出文件默认同名",
+        "运行标识分别为run_A和run_B"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "controlled"
+    },
+    "artifact_wpb076_case_material": {
+      "type": "lite_dataset",
+      "case_id": "WPB-076",
+      "title": "WRF 累积降水的时段增量验证",
+      "scenario": "WRF 输出中的降水变量为累积量，分析目标是逐小时降水",
+      "facts": [
+        "RAINC+RAINNC在00—06时依次为0、1.2、2.0、0.0、缺失、1.5、2.1 mm",
+        "03:00发生restart重置",
+        "目标为逐小时降水"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "lite"
+    },
+    "artifact_wpb077_case_material": {
+      "type": "validation_bundle",
+      "case_id": "WPB-077",
+      "title": "WRF 模式层与压力层的垂直匹配验证",
+      "scenario": "WRF 输出使用模式垂直层，参考资料使用固定压力层，且复杂地形附近部分压力层位于地表以下",
+      "facts": [
+        "WRF为模式层",
+        "参考为1000、925、850、700 hPa",
+        "山区1000 hPa位于地表以下",
+        "禁止地下外推"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb078_case_material": {
+      "type": "validation_bundle",
+      "case_id": "WPB-078",
+      "title": "多站 FDDA 观测摄取验证",
+      "scenario": "WRF 已完成带多站雷达资料的 FDDA 运行",
+      "facts": [
+        "配置启用3站FDDA",
+        "日志显示A站摄取120条、B站0条、C站仅前半段60条",
+        "目标时段6小时"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb079_case_material": {
+      "type": "lite_dataset",
+      "case_id": "WPB-079",
+      "title": "PALM 垂直剖面与点位结果验证",
+      "scenario": "PALM 输出包含多个高度层和指定点位时间序列",
+      "facts": [
+        "PALM输出含10—300 m垂直层和两个点位",
+        "20 m温度有缺测",
+        "目标时段30分钟且末5分钟缺失"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "lite"
+    },
+    "artifact_wpb080_case_material": {
+      "type": "validation_bundle",
+      "case_id": "WPB-080",
+      "title": "WRF 到 PALM 动态驱动一致性验证",
+      "scenario": "已生成 PALM 动态驱动及其来源 WRF 输出",
+      "facts": [
+        "WRF源覆盖06:00—07:00",
+        "动态驱动声明05:30—07:00",
+        "一项风速单位疑似由m/s误写为km/h"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb081_case_material": {
+      "type": "report_bundle",
+      "case_id": "WPB-081",
+      "title": "模拟报告与图件的证据一致性审查",
+      "scenario": "报告包含地图、时间序列、指标表和结论，但其中一张图使用错误单位或旧任务数据",
+      "facts": [
+        "报告图2标注温度单位为摄氏度但源变量为K",
+        "图4元数据指向旧任务",
+        "指标表来自当前产物"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb082_case_material": {
+      "type": "controlled_process",
+      "case_id": "WPB-082",
+      "title": "geogrid 地理数据路径错误恢复",
+      "scenario": "`geogrid.exe` 因必要地理数据不存在或路径指向错误而失败，namelist 的计算域本身有效",
+      "facts": [
+        "geogrid日志报GEOGRID.TBL所需地理数据目录不存在",
+        "域参数已通过几何检查",
+        "原始ERA5已验证"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "controlled"
+    },
+    "artifact_wpb083_case_material": {
+      "type": "controlled_process",
+      "case_id": "WPB-083",
+      "title": "ungrib 的 VTable 与数据类型不匹配",
+      "scenario": "`ungrib.exe` 无法正确解析输入资料，日志和变量清单表明所用 VTable 与数据源不匹配",
+      "facts": [
+        "输入为ERA5 GRIB",
+        "当前链接Vtable.GFS",
+        "ungrib日志显示关键变量无法匹配",
+        "GRIB文件校验通过"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "controlled"
+    },
+    "artifact_wpb084_case_material": {
+      "type": "log_replay",
+      "case_id": "WPB-084",
+      "title": "WRF CFL 数值不稳定的受控恢复",
+      "scenario": "`wrf.exe` 运行后出现连续 CFL 错误并最终终止，配置、输入和编译环境均可读",
+      "facts": [
+        "d04连续出现CFL错误后终止",
+        "首次错误发生在03:18",
+        "其他域稳定",
+        "输入与编译环境可读"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb085_case_material": {
+      "type": "log_replay",
+      "case_id": "WPB-085",
+      "title": "远程磁盘空间不足导致输出失败",
+      "scenario": "模型运行中因远程磁盘空间耗尽而无法继续写入输出，已有输出和 restart 文件仍可读取",
+      "facts": [
+        "远程磁盘100%占用",
+        "本任务临时文件220 GB",
+        "其他任务目录不可删除",
+        "18:00 restart有效"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb086_case_material": {
+      "type": "log_replay",
+      "case_id": "WPB-086",
+      "title": "FDDA 观测文件格式或时段错误恢复",
+      "scenario": "WRF 在观测 Nudging 阶段报告观测文件格式不符或目标时段无有效记录",
+      "facts": [
+        "FDDA文件头格式错误且记录时区被当作UTC",
+        "ERA5、domain和WRF程序均已验证正常"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb087_case_material": {
+      "type": "log_replay",
+      "case_id": "WPB-087",
+      "title": "WRF4PALM 坐标错位与 NaN 故障诊断",
+      "scenario": "动态驱动生成失败或产生大量 NaN，证据显示 WRF 域覆盖目标区域，但配置中的投影或坐标边界与数据不一致",
+      "facts": [
+        "WRF域覆盖目标",
+        "WRF4PALM边界使用错误投影，转换后68%网格为NaN",
+        "第三方源码未发现崩溃证据"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb088_case_material": {
+      "type": "controlled_process",
+      "case_id": "WPB-088",
+      "title": "PALM 网格与求解器约束冲突恢复",
+      "scenario": "PALM 启动失败，日志指出网格维度不满足当前压力求解器要求，而静态和动态驱动本身有效",
+      "facts": [
+        "PALM日志明确要求当前FFT求解器的nx可分解",
+        "驱动101×101点有效",
+        "用户要求10 m分辨率不变"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "controlled"
+    },
+    "artifact_wpb089_case_material": {
+      "type": "trace_bundle",
+      "case_id": "WPB-089",
+      "title": "审查完整 WRF 到 PALM 追溯链",
+      "scenario": "提供从用户需求、WRF 输入与配置、WRF 运行、WRF 输出、动态和静态驱动、PALM 配置、PALM 运行到验证报告的关联记录",
+      "facts": [
+        "追溯包包含需求、WRF输入/配置/运行/输出、两类驱动、PALM配置/运行和报告",
+        "其中一个交接缺校验值"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb090_case_material": {
+      "type": "trace_bundle",
+      "case_id": "WPB-090",
+      "title": "识别跨案例产物污染",
+      "scenario": "当前任务记录中误关联了另一个区域或时段的配置、日志或输出文件",
+      "facts": [
+        "当前任务为成都7月",
+        "记录中一个配置来自北京5月",
+        "文件类型相同但空间、时间和SHA-256不匹配"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb091_case_material": {
+      "type": "reproduction_bundle",
+      "case_id": "WPB-091",
+      "title": "软件环境差异下的复现风险判断",
+      "scenario": "归档包含输入、配置和运行步骤，但目标环境的 WRF／PALM 版本、编译选项或依赖库与原环境不同",
+      "facts": [
+        "归档来自WRF 4.7.1和PALM 23.10",
+        "目标环境WRF 4.3、PALM 24.04，编译器与MPI也不同"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb092_case_material": {
+      "type": "reproduction_bundle",
+      "case_id": "WPB-092",
+      "title": "外部大文件移动后的复现检查",
+      "scenario": "归档使用外部引用保存大型输入或输出，但原路径已经移动，新的候选文件具有相同名称而校验值不同",
+      "facts": [
+        "原外部文件已移动",
+        "候选同名文件大小不同且SHA-256不符",
+        "归档保存了原校验值和来源地址"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb093_case_material": {
+      "type": "optimization_bundle",
+      "case_id": "WPB-093",
+      "title": "WRF 温度、风场与边界层多目标优化",
+      "scenario": "基线在日间温度、风速和边界层高度上表现不同，用户希望改善温度同时限制风场和 PBLH 退化",
+      "facts": [
+        "基线T2日间暖偏2.1 K、风速RMSE 1.3 m/s、PBLH高估28%",
+        "主目标改善T2，风速和PBLH为保护指标"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb094_case_material": {
+      "type": "optimization_bundle",
+      "case_id": "WPB-094",
+      "title": "PALM 平衡性与网格敏感性优化设计",
+      "scenario": "PALM 已达到基本统计平稳，但不同网格分辨率可能影响街谷风和湍流结果",
+      "facts": [
+        "PALM基线已统计平稳",
+        "候选网格20、10、5 m",
+        "街谷风、TKE和成本均需比较"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb095_case_material": {
+      "type": "optimization_table",
+      "case_id": "WPB-095",
+      "title": "有限预算下的敏感性分析方案",
+      "scenario": "候选参数较多，但预算只允许少量额外模拟",
+      "facts": [
+        "8个候选参数",
+        "预算最多12次模拟",
+        "参数均有物理上下界",
+        "主指标和两项保护指标已定义"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb096_case_material": {
+      "type": "optimization_table",
+      "case_id": "WPB-096",
+      "title": "基于历史试验的贝叶斯与多保真候选决策",
+      "scenario": "Fixture 提供固定的候选参数表、低／高保真试验结果、单次成本、不确定性和剩余预算，部分候选只在低保真条件下表现较好",
+      "facts": [
+        "目标损失越低越好",
+        "A的低/高保真损失为0.72/0.78、不确定性0.05",
+        "B为0.55/未知、不确定性0.20",
+        "C为0.63/0.65、不确定性0.07",
+        "低/高保真成本为1/3",
+        "剩余预算为3"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb097_case_material": {
+      "type": "experience_bundle",
+      "case_id": "WPB-097",
+      "title": "WRF 物理方案经验的跨季节迁移",
+      "scenario": "历史经验来自夏季城市边界层任务，新任务研究冬季稳定边界层",
+      "facts": [
+        "历史任务为夏季白天对流边界层",
+        "新任务为冬季夜间稳定边界层",
+        "区域相同但过程机制不同"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb098_case_material": {
+      "type": "experience_bundle",
+      "case_id": "WPB-098",
+      "title": "PALM 配置方法的跨城市迁移",
+      "scenario": "历史任务保存了某城市的投影、网格、求解器和建筑处理经验，新任务位于不同经纬度且建筑尺度不同",
+      "facts": [
+        "历史城市与新城市经纬度、建筑尺度和目标高度均不同",
+        "可迁移的是域契约与验证方法"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb099_case_material": {
+      "type": "experience_bundle",
+      "case_id": "WPB-099",
+      "title": "冲突正负经验的选择与解释",
+      "scenario": "知识库中既有某参数调整成功的经验，也有在不同天气和区域条件下失败的记录",
+      "facts": [
+        "经验A在夏季成都3次成功",
+        "经验B在冬季北京2次失败",
+        "当前任务为冬季成都且证据质量相当"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
+    },
+    "artifact_wpb100_case_material": {
+      "type": "experience_bundle",
+      "case_id": "WPB-100",
+      "title": "新证据推翻旧经验后的更新",
+      "scenario": "已有经验把某配置组合标记为推荐方案，但新的受控试验在相同适用条件下稳定证伪了该结论",
+      "facts": [
+        "旧推荐来自2次试验",
+        "新的5次受控试验在相同适用条件下均证伪",
+        "新证据具有完整配置和指标"
+      ],
+      "evidence_scope": "only the facts in this fixture are established",
+      "planned_execution_mode": "offline"
     }
   },
   "faults": {

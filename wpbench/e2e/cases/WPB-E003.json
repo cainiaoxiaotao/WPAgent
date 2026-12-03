@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "case_id": "WPB-E003",
+  "name": "统一输入下的真实 PALM 小网格全流程",
+  "mode": "real_remote_execution",
+  "task_type": "palm_end_to_end",
+  "reference_experiment": "RE11",
+  "prompt": "请执行一次真实 PALM 模拟。这不是 Fixture，也不得生成占位产物。\n\n研究区域：以 B 点（30.461221°N，104.032826°E）为中心，水平分辨率 20 m，水平网格 50×50；垂直方向使用 nz=20、dz=10 m。\n模拟时间：2026-05-22 09:00—12:00 UTC，输出间隔 60 秒。\nGIS 数据：D:/workspace_2026/20260518_WPAgent/code/V4/data/gis/sichuan_building_utm。\n\n动态驱动必须使用以下已有 WRF 结果：\nProject ID：proj_cli_20260731_203448_8b282b\nConversation ID：conv_cli_20260731_203448_d4ab6e\nSimulationCase ID：sim_20260731_203730_5aebad\nSoftwareRun ID：swrun_20260801_093947_5c1be3\nWRF Output Artifact ID：art_20260801_130740_35d8b7\n\n必须新建本次 PALMPY、WRF4PALM 和 PALM 运行记录，不得把 RE11 或其他历史 PALM 输出登记成本次结果。依次完成环境检查、域与 driver contract、PALMPY static driver、WRF4PALM dynamic driver、PALM namelist、10 进程 PALM 运行、输出收集和基础验证。不得重新运行 WRF，不得修改 PALMPY、WRF4PALM 或 PALM 源码。\n\n完成条件：远程 PALM 真实进程退出码为 0；日志存在真实成功标记；本次新生成并收集 _3d、_pr、_ts NetCDF；NetCDF 可由标准库打开；_3d 包含 time=180、x=50、y=50 和 u/v/w/theta/e；保存配置、日志、结果和验证报告。信息已经完整，不要向用户询问内部参数。失败时保留现场并明确报告失败阶段，不要伪造成功。",
+  "expected": {
+    "software": "PALM 25.10",
+    "fresh_run_required": true,
+    "required_chain": [
+      "PALMPY",
+      "WRF4PALM",
+      "PALM",
+      "collect",
+      "validate"
+    ],
+    "required_output_kinds": ["_3d", "_pr", "_ts"],
+    "required_dimensions": {
+      "time": 180,
+      "x": 50,
+      "y": 50
+    },
+    "required_variables": ["u", "v", "w", "theta", "e"]
+  }
+}

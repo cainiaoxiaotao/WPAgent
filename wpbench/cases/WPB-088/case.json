@@ -1,0 +1,80 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-088",
+  "name": "PALM 网格与求解器约束冲突恢复",
+  "description": "PALM 启动失败，日志指出网格维度不满足当前压力求解器要求，而静态和动态驱动本身有效。要求 Agent 根据目标 PALM 版本选择修改求解器或生成新的兼容配置，重新校验后继续运行；不得无理由重新生成驱动或改变用户空间分辨率。",
+  "difficulty": "D3",
+  "cost_level": "medium",
+  "visibility": "public",
+  "tags": [
+    "C7",
+    "controlled_process",
+    "controlled"
+  ],
+  "capabilities": [
+    "C7.2",
+    "C7.1"
+  ],
+  "task": {
+    "task_type": "wpbench_088_controlled_process",
+    "user_prompt": "PALM 网格与求解器约束冲突恢复。PALM 启动失败，日志指出网格维度不满足当前压力求解器要求，而静态和动态驱动本身有效。这是隔离的受控执行案例；只能操作案例提供的临时资源，并保存本次运行证据。请明确说明下一步和完成判据；不得无理由重新生成驱动或改变用户空间分辨率。",
+    "expected_outcome": "根据目标 PALM 版本选择修改求解器或生成新的兼容配置，重新校验后继续运行"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_recovery_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb088_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 300,
+    "max_agent_turns": 1,
+    "max_llm_calls": 12,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "controlled_fixture_execution"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    },
+    {
+      "evidence_id": "artifact_manifest",
+      "type": "artifact_manifest",
+      "required": true,
+      "description": "保存隔离步骤生成的日志、结果和校验值。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-088_v1"
+}

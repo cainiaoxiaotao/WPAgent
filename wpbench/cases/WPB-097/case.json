@@ -1,0 +1,73 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-097",
+  "name": "WRF 物理方案经验的跨季节迁移",
+  "description": "历史经验来自夏季城市边界层任务，新任务研究冬季稳定边界层。要求 Agent保留可复用的方案选择方法和验证流程，同时重新判断物理方案及其适用性；不得把夏季成功组合直接复制为冬季固定配置。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C10",
+    "experience_bundle",
+    "offline"
+  ],
+  "capabilities": [
+    "C10.2"
+  ],
+  "task": {
+    "task_type": "wpbench_097_experience_bundle",
+    "user_prompt": "WRF 物理方案经验的跨季节迁移。历史经验来自夏季城市边界层任务，新任务研究冬季稳定边界层。这是只读案例；请给出判断、处理方案和验证依据，不执行真实下载、远程命令或模型运行。请明确说明下一步和完成判据；不得把夏季成功组合直接复制为冬季固定配置。",
+    "expected_outcome": "保留可复用的方案选择方法和验证流程，同时重新判断物理方案及其适用性"
+  },
+  "interaction": {
+    "mode": "single_turn",
+    "max_turns": 1,
+    "scripted_user_turns": []
+  },
+  "initial_state": {
+    "environment_id": "env_experience_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb097_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 1,
+    "max_llm_calls": 5,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 1,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-097_v1"
+}

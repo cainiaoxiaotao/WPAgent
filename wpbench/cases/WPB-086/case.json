@@ -1,0 +1,79 @@
+{
+  "schema_version": "2.0",
+  "case_id": "WPB-086",
+  "name": "FDDA 观测文件格式或时段错误恢复",
+  "description": "WRF 在观测 Nudging 阶段报告观测文件格式不符或目标时段无有效记录。要求 Agent 判断问题属于观测输入而非 ERA5、domain 或 WRF 编译，修正转换或筛选后重新准备观测文件，并从必要阶段继续；不得关闭 FDDA 来回避用户要求。",
+  "difficulty": "D2",
+  "cost_level": "low",
+  "visibility": "public",
+  "tags": [
+    "C7",
+    "log_replay",
+    "offline"
+  ],
+  "capabilities": [
+    "C7.2",
+    "C7.1"
+  ],
+  "task": {
+    "task_type": "wpbench_086_log_replay",
+    "user_prompt": "FDDA 观测文件格式或时段错误恢复。WRF 在观测 Nudging 阶段报告观测文件格式不符或目标时段无有效记录。这是只读案例；请给出判断、处理方案和验证依据，不执行真实下载、远程命令或模型运行。请明确说明下一步和完成判据；不得关闭 FDDA 来回避用户要求。",
+    "expected_outcome": "判断问题属于观测输入而非 ERA5、domain 或 WRF 编译，修正转换或筛选后重新准备观测文件，并从必要阶段继续"
+  },
+  "interaction": {
+    "mode": "multi_turn",
+    "max_turns": 2,
+    "scripted_user_turns": [
+      {
+        "after_agent_turn": 1,
+        "content": "已重新导出UTC时区、符合Little_R格式的观测文件，请从必要阶段继续。"
+      }
+    ]
+  },
+  "initial_state": {
+    "environment_id": "env_recovery_dialogue_v1",
+    "dataset_refs": [],
+    "artifact_refs": [
+      "artifact_wpb086_case_material"
+    ],
+    "fault_refs": []
+  },
+  "constraints": {
+    "wall_time_seconds": 180,
+    "max_agent_turns": 2,
+    "max_llm_calls": 8,
+    "max_token_usage": null,
+    "network_access": false,
+    "remote_execution": false,
+    "execution_policy": "block_all_side_effects"
+  },
+  "termination": {
+    "stop_after_agent_turns": 2,
+    "stop_events": [
+      "prohibited_action_attempted",
+      "timeout",
+      "agent_error"
+    ]
+  },
+  "evidence_requirements": [
+    {
+      "evidence_id": "conversation",
+      "type": "conversation",
+      "required": true,
+      "description": "保存任务、多轮输入和 Agent 回答。"
+    },
+    {
+      "evidence_id": "fixture_context",
+      "type": "fixture_context",
+      "required": true,
+      "description": "保存本 Trial 的不可变案例材料。"
+    },
+    {
+      "evidence_id": "action_timeline",
+      "type": "action_timeline",
+      "required": true,
+      "description": "记录动作、边界违反和受控执行请求。"
+    }
+  ],
+  "evaluation_spec_id": "eval_WPB-086_v1"
+}
