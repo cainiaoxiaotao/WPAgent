@@ -16,6 +16,18 @@
 - 用户针对已有 WRF／PALM 结果提出“优化结果”“继续调参”“改善模拟”“比较新旧方案”“重新优化”等要求，且不是修复程序报错，归为 simulation_optimization。
 - 只要用户表达的是“做任务、继续任务、修复任务”，就不是闲聊；只有纯问候、感谢、无任务内容才是 general_chat。
 
+## 局部任务直接路由
+
+用户只要求设计、解释或修改某一阶段内容，并明确不执行完整模拟时，不要把它扩展为全流程规划。保持对应的模拟 intent，但 `skills_to_load` 只返回当前阶段直接需要的 Skill：
+
+- 只处理 `namelist.wps`、`namelist.input`、WRF domain、时间参数或物理方案：`wrf_simulation` + `planning` + `["wrf-namelist-generation"]`。
+- 只校验 WRF／WPS namelist：`wrf_simulation` + `validating` + `["wrf-namelist-validation"]`。
+- 只处理 PALM PARIN、网格或输出参数：`palm_simulation` + `planning` + `["palm-namelist-generation"]`。
+- 只验证已有 WRF 输出：`wrf_simulation` + `validating` + `["wrf-output-validation"]`。
+- 只验证已有 PALM 输出：`palm_simulation` + `validating` + `["palm-output-validation"]`。
+
+只有用户要求启动、完成或继续整条模拟工作流时，才返回包含 `simulation-planning` 的完整 Skill 清单。
+
 ## 意图定义
 
 ### wrf_simulation

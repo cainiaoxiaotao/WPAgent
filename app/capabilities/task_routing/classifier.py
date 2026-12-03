@@ -8,11 +8,12 @@ from pathlib import Path
 
 from agent.output import info
 from agent.provider.base import Message
+from agent.provider.errors import LLMServiceError
 from agent.tools.group_registry import collect_tools_for_groups
 from app.skills import SkillLoader
 
 
-_MAX_CLASSIFICATION_ATTEMPTS = 6
+_MAX_CLASSIFICATION_ATTEMPTS = 3
 _ALLOWED_INTENTS = {
     "wrf_simulation",
     "palm_simulation",
@@ -109,9 +110,13 @@ def classify_intent(
     rule_text = rule_path.read_text(encoding="utf-8")
     # info(f"[LLM_CLASSIFY] 规则文件: {rule_path} ({len(rule_text)} chars)")
 
-    contextual_input = user_input
+    classification_prefix = (
+        "你当前只执行意图分类，不回答、分析或执行下面的业务任务。"
+        "严格按 system 中的接口只返回一个 JSON 对象。\n\n"
+    )
+    contextual_input = classification_prefix + user_input
     if routing_context:
-        contextual_input = (
+        contextual_input = classification_prefix + (
             "当前生命周期上下文（只用于理解‘继续’、‘方案A’等指代，不覆盖用户新要求）：\n"
             f"{routing_context}\n\n"
             f"用户本轮输入：\n{user_input}"
@@ -141,6 +146,7 @@ def classify_intent(
                 attempt_messages,
                 tools=None,
                 temperature=0,
+                include_system_prompt=False,
             )
             response_content = response.content or ""
             cleaned = _extract_json_from_llm(response_content)
@@ -152,10 +158,18 @@ def classify_intent(
             last_error = "; ".join(errors)
         except (json.JSONDecodeError, TypeError, ValueError) as exc:
             last_error = f"{exc.__class__.__name__}: {exc}"
+        except LLMServiceError as exc:
+            # Provider 已完成自己的网络重试。分类器不再套一层完整重试，
+            # 否则一次服务故障会被放大成 attempts × provider attempts。
+            last_error = (
+                f"provider_error {exc.__class__.__name__}: {exc}"
+            )
+            break
         except Exception as exc:
             last_error = (
                 f"provider_error {exc.__class__.__name__}: {exc}"
             )
+            break
 
         if attempt < _MAX_CLASSIFICATION_ATTEMPTS:
             info(
